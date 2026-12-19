@@ -28,6 +28,7 @@ val libraryModule = module {
             streamUrlResolver = get(),
             externalPlayerLauncher = get(),
             subtitleController = get(),
+            streamSubtitles = get(),
             metadata = get(),
             session = get(),
             liveTuner = get(),

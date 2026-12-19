@@ -84,6 +84,9 @@ val playerModule = module {
     // the settings page deletes from. Bound here rather than with the rest of the subtitle stack
     // because it takes the player, which is this module's.
     single { SubtitleController(get(), get(), get(), get()) }
+    // Streamed films/episodes: attaches the matching file from Download/자막 when the player opens
+    // the VOD. Takes the controller so it is built first and its own file-loaded hook can be chained.
+    single { tv.own.owntv.mobile.playback.StreamSubtitleAttacher(get(), get()) }
     // Skip intro & credits: reads the playing title from the subtitle context above (player, subtitles,
     // TheIntroDB repository, settings).
     single { tv.own.owntv.player.SkipSegmentController(get(), get(), get(), get()) }

@@ -5,10 +5,14 @@
     <!-- INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC and
          POST_NOTIFICATIONS merge in from :core, which does the networking and runs the sync and
          download workers. MODIFY_AUDIO_SETTINGS merges in from :player-core, which owns VolumeBoost.
-         Three of the TV app's permissions are still deliberately absent:
+         Two of the TV app's permissions are still deliberately absent:
            - WRITE_EPG_DATA — Watch Next is an Android TV surface,
-           - MANAGE/READ/WRITE_EXTERNAL_STORAGE — a phone has a document picker; use SAF,
-           - the leanback / optional-touchscreen uses-feature pair — this app is touch-first. -->
+           - the leanback / optional-touchscreen uses-feature pair — this app is touch-first.
+
+         External storage is here for one thing only: a streamed film or episode looks for its subtitle
+         in the phone's own Download/자막 folder by path (BundledSubtitles), which scoped storage
+         allows only with All-files access. Without the grant the scan finds nothing and playback is
+         exactly as before. -->
 
     <!-- The in-app updater, the same one the television has: distribution is sideloaded, so the app
          is the only thing that can tell you a new version exists. This was once listed above as a
@@ -17,6 +21,11 @@
          scope, and an update nobody hears about is not an update. **If this app ever goes to Play,
          this line and the update rows in Settings → App come out together.** -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Reading the phone's subtitle folder by path: READ through API 32, All files access from 11. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
 
     <!-- androidx.tvprovider declares both TV-provider permissions in its own manifest, and :core
          depends on it because LauncherIntegrationRepository (the facade core's sync worker calls)

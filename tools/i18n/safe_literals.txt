@@ -45,12 +45,39 @@
 2	mime	app/src/main/java/tv/own/owntv/mobile/cast/CastRequest.kt	video/mp4
 1	mime	app/src/main/java/tv/own/owntv/mobile/cast/CastRequest.kt	video/webm
 1	mime	app/src/main/java/tv/own/owntv/mobile/cast/CastRequest.kt	video/x-matroska
+1	empty	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	\0
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	$kind $title -> ${file.name}
+1	technical	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	%dx%02d
+1	technical	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	()[]{}.,;:!?_~
+1	regex	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	(19|20)\\d{2}
+1	file-path	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	/sdcard/Download/자막
+1	file-path	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	/storage/emulated/0/Download/Subtitles
+1	file-path	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	/storage/emulated/0/Download/자막
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	AMBIGUOUS $key (${pool.size}개) -> 자동 첨부 안 함
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	AMBIGUOUS episode (${cands.size}개) -> 자동 첨부 안 함
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	EPISODE $title S${season}E$episode -> ${file.name}
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	EXACT
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	NOMATCH $title
+5	log	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	PARTIAL
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	SubMatch
+1	file-path	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	ass
+1	technical	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	s%02de%02d
+1	technical	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	s%de%d
+1	file-path	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	smi
+1	file-path	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	srt
+1	file-path	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	ssa
+1	file-path	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	sub
+1	file-path	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	vtt
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/BundledSubtitles.kt	자막 폴더 없음/권한 없음
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/playback/PlaybackService.kt	owntv_playback
 1	technical	app/src/main/java/tv/own/owntv/mobile/playback/PlaybackService.kt	tv.own.owntv.mobile.AUDIO_ONLY
 1	technical	app/src/main/java/tv/own/owntv/mobile/playback/PlaybackService.kt	tv.own.owntv.mobile.SKIP_BACK
 1	technical	app/src/main/java/tv/own/owntv/mobile/playback/PlaybackService.kt	tv.own.owntv.mobile.SKIP_FORWARD
 1	protocol	app/src/main/java/tv/own/owntv/mobile/playback/PlaybackService.kt	tv.own.owntv.mobile.STOP
 1	protocol	app/src/main/java/tv/own/owntv/mobile/playback/PlaybackService.kt	tv.own.owntv.mobile.TOGGLE
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/StreamSubtitleAttacher.kt	SubMatch
+1	compiler	app/src/main/java/tv/own/owntv/mobile/playback/StreamSubtitleAttacher.kt	UNUSED_PARAMETER
+1	log	app/src/main/java/tv/own/owntv/mobile/playback/StreamSubtitleAttacher.kt	attach ${file.name} -> ${t.title}
 1	technical	app/src/main/java/tv/own/owntv/mobile/reminder/ReminderNotifier.kt	owntv_reminders
 1	empty	app/src/main/java/tv/own/owntv/mobile/reminder/ReminderPrompt.kt	\0
 1	empty	app/src/main/java/tv/own/owntv/mobile/ui/LocalizedContent.kt	\0

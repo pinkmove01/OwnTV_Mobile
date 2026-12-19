@@ -50,6 +50,7 @@ import tv.own.owntv.mobile.cast.CastHandoff
 import tv.own.owntv.mobile.cast.CastRequest
 import tv.own.owntv.mobile.playback.DataSaverGate
 import tv.own.owntv.mobile.playback.PlaybackService
+import tv.own.owntv.mobile.playback.StreamSubtitleAttacher
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
 import tv.own.owntv.player.MediaMeta
 import tv.own.owntv.player.MpvPlaybackEngine
@@ -112,6 +113,8 @@ class VodTuner(
     private val streamUrlResolver: StreamUrlResolver,
     private val externalPlayerLauncher: ExternalPlayerLauncher,
     private val subtitleController: SubtitleController,
+    /** Attaches the matching local subtitle from Download/자막 to every streamed film/episode. */
+    private val streamSubtitles: StreamSubtitleAttacher,
     private val metadata: MetadataRepository,
     private val session: PlaybackSession,
     private val liveTuner: LiveTuner,
@@ -201,6 +204,8 @@ class VodTuner(
                     q.show.categoryId,
                 )
                 playingProfileId = q.profileId
+                // Next/previous/auto-advance: retarget the folder subtitle before the new episode loads.
+                streamSubtitles.begin(q.show.name, q.show.year, episode.seasonNumber, episode.episodeNumber)
                 subtitleController.setEpisode(q.profileId, q.show, episode, q.parentTmdbId)
                 recordHistory(q.profileId, MediaType.EPISODE, episode.id)
             }
@@ -262,6 +267,9 @@ class VodTuner(
             ),
         )
         if (!handedOver) {
+            // Before play(): the title is already known here, so the folder subtitle is matched even
+            // when the file loads before the TMDB lookup below lets setMovie() set the context.
+            streamSubtitles.begin(movie.name, movie.year)
             player.play(
                 url = url,
                 title = movie.name,
@@ -341,6 +349,7 @@ class VodTuner(
                 drm = episode.drmConfig != null,
             ),
         )
+        if (!handedOver) streamSubtitles.begin(title, show.year, episode.seasonNumber, episode.episodeNumber)
         if (!handedOver) player.playEpisodes(
             items = episodes.map { ep ->
                 PlaylistItem(
@@ -702,6 +711,8 @@ class VodTuner(
         // The player's ADD SUBTITLES entry exists only for a film or an episode. Left set, it would
         // still be offering to search OpenSubtitles for the film while a channel is playing.
         subtitleController.clear()
+        // No VOD of ours is playing any more: a later file-loaded hook must not attach a subtitle.
+        streamSubtitles.cancel()
     }
 
     private suspend fun handOver(
