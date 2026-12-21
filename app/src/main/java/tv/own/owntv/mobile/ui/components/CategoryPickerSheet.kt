@@ -43,7 +43,7 @@ fun CategoryPickerSheet(
         labels.withIndex().filter { (_, label) -> label.contains(query.trim(), ignoreCase = true) }
     }
     val title = stringResource(R.string.content_category_browser_title)
-    MobileBottomSheet(onDismissRequest = onDismiss, title = title) {
+    MobileBottomSheet(onDismissRequest = onDismiss, title = title, centered = true) {
         tv.own.owntv.mobile.ui.stage.StageSheetHeader(title = title, extra = stringResource(R.string.common_nav_live_tv))
         tv.own.owntv.mobile.ui.stage.StageSearchField(
             value = query,

@@ -79,7 +79,7 @@ internal fun LiveCategoriesSheet(
     }
     fun countOf(key: LiveKey) = counts[key]?.takeIf { showCounts }?.let(::formatCount)
 
-    MobileBottomSheet(onDismissRequest = onDismiss, title = title) {
+    MobileBottomSheet(onDismissRequest = onDismiss, title = title, centered = true) {
         StageSheetHeader(title = title, extra = extra)
         StageSearchField(
             value = query,

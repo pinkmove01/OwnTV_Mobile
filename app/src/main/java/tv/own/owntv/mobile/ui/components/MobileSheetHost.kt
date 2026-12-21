@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -76,6 +77,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tv.own.owntv.core.theme.AnimationLevel
+import tv.own.owntv.mobile.ui.nav.windowHeightDp
 import tv.own.owntv.mobile.ui.theme.LocalAnimations
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageRadii
@@ -104,11 +106,13 @@ internal class SheetEntry(
     modifier: Modifier,
     title: String?,
     content: @Composable ColumnScope.() -> Unit,
+    centered: Boolean = false,
 ) {
     var onDismissRequest by mutableStateOf(onDismissRequest)
     var modifier by mutableStateOf(modifier)
     var title by mutableStateOf(title)
     var content by mutableStateOf(content)
+    var centered by mutableStateOf(centered)
 }
 
 /**
@@ -182,9 +186,13 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
     val animations = LocalAnimations.current
     val scope = rememberCoroutineScope()
     val state = remember { AnchoredDraggableState(SheetAnchor.HIDDEN) }
+    val centered = entry.centered
 
     var containerHeight by remember { mutableIntStateOf(0) }
     var sheetHeight by remember { mutableIntStateOf(0) }
+    // Anchors are set after the first measurement; a centred sheet stays invisible until then so it
+    // cannot flash at its resting spot before the opening animation takes it there.
+    var ready by remember { mutableStateOf(false) }
 
     // Anchors are translations downward from the resting position, so the sheet is simply laid out
     // at the bottom of the screen and pushed off it by its own height.
@@ -192,20 +200,34 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
     // Only the anchors are keyed on the measurement. An effect keyed on a size is created before the
     // size is known, so its first run always carries the pre-measurement zeroes and it is always
     // restarted once — which would cancel anything longer-lived started here.
-    LaunchedEffect(sheetHeight, containerHeight) {
+    LaunchedEffect(sheetHeight, containerHeight, centered) {
         if (sheetHeight <= 0 || containerHeight <= 0) return@LaunchedEffect
         val full = sheetHeight.toFloat()
-        val half = (containerHeight / 2f).coerceAtMost(full)
-        state.updateAnchors(
-            DraggableAnchors {
-                SheetAnchor.EXPANDED at 0f
-                // A sheet shorter than half the screen is already at its half, so it has no middle
-                // rest to fall to — two names for one position would only make the drag stutter.
-                if (full - half > 1f) SheetAnchor.HALF at full - half
-                SheetAnchor.HIDDEN at full
-            },
-            state.targetValue,
-        )
+        if (centered) {
+            // Resting top is (container - sheet) / 2; hiding means moving the top to the bottom edge.
+            val top = ((containerHeight - sheetHeight) / 2f).coerceAtLeast(0f)
+            val hidden = containerHeight - top
+            state.updateAnchors(
+                DraggableAnchors {
+                    SheetAnchor.EXPANDED at 0f
+                    if (hidden > 1f) SheetAnchor.HIDDEN at hidden
+                },
+                state.targetValue,
+            )
+        } else {
+            val half = (containerHeight / 2f).coerceAtMost(full)
+            state.updateAnchors(
+                DraggableAnchors {
+                    SheetAnchor.EXPANDED at 0f
+                    // A sheet shorter than half the screen is already at its half, so it has no middle
+                    // rest to fall to — two names for one position would only make the drag stutter.
+                    if (full - half > 1f) SheetAnchor.HALF at full - half
+                    SheetAnchor.HIDDEN at full
+                },
+                state.targetValue,
+            )
+        }
+        ready = true
     }
 
     // Set the moment the opening is over, however it ended. The keyboard effect below waits for it:
@@ -299,13 +321,26 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
 
     // Read only from the draw and placement lambdas below: the offset changes every frame of a drag
     // or animation, and reading it here would recompose the whole host each frame.
-    val offset = { if (state.anchors.size > 0) state.requireOffset() else sheetHeight.toFloat() }
+    val hiddenDistance = if (centered && containerHeight > 0) {
+        val top = ((containerHeight - sheetHeight) / 2f).coerceAtLeast(0f)
+        containerHeight - top
+    } else {
+        sheetHeight.toFloat()
+    }
+    val offset = { if (state.anchors.size > 0) state.requireOffset() else hiddenDistance }
     val stagePalette = LocalStagePalette.current
     // A Stage sheet (`.ph .sheet`) runs edge to edge at the bottom with only its top corners curved, and
-    // keeps 30 dp under its last row — never less than the gesture bar.
-    val stageShape = RoundedCornerShape(topStart = StageRadii.Sheet, topEnd = StageRadii.Sheet)
+    // keeps 30 dp under its last row — never less than the gesture bar. A centred sheet keeps a
+    // rounded outline on every corner instead.
+    val stageShape = if (centered) {
+        RoundedCornerShape(StageRadii.Sheet)
+    } else {
+        RoundedCornerShape(topStart = StageRadii.Sheet, topEnd = StageRadii.Sheet)
+    }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val shown = { if (sheetHeight > 0) (1f - offset() / sheetHeight).coerceIn(0f, 1f) else 0f }
+    val shown = {
+        if (sheetHeight > 0) (1f - offset() / hiddenDistance.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f
+    }
 
     Box(
         Modifier
@@ -353,23 +388,27 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
 
     Column(
         entry.modifier
-            .align(Alignment.BottomCenter)
+            .align(if (centered) Alignment.Center else Alignment.BottomCenter)
             .widthIn(max = SheetMaxWidth)
             .fillMaxWidth()
+            .then(
+                if (centered) Modifier.heightIn(max = (windowHeightDp() * 0.86f).dp) else Modifier,
+            )
             // Measured with its bottom margin included, so "pushed off by its own height" still
             // clears the screen now that the sheet rests above the edge rather than on it.
             .onSizeChanged { sheetHeight = it.height }
             .imePadding()
-            // A tall sheet with the keyboard up is the one case that reaches the top of the screen,
-            // and its title must not end up printed across the clock.
-            .statusBarsPadding()
+            // A tall bottom sheet with the keyboard up is the one case that reaches the top of the
+            // screen, and its title must not end up printed across the clock. A centred sheet keeps a
+            // margin on every side, so its glass is not pushed down by the status bar inset.
+            .then(if (centered) Modifier else Modifier.statusBarsPadding())
             .offset { IntOffset(0, offset().roundToInt()) }
             .graphicsLayer {
                 val shrink = lerp(1f, BACK_SCALE, backProgress.value)
                 scaleX = shrink
                 scaleY = shrink
-                alpha = 1f - backProgress.value * 0.4f
-                transformOrigin = TransformOrigin(0.5f, 1f)
+                alpha = (1f - backProgress.value * 0.4f) * (if (centered && !ready) 0f else 1f)
+                transformOrigin = if (centered) TransformOrigin.Center else TransformOrigin(0.5f, 1f)
             }
             // A fling that hands over to the sheet obeys the animation setting the same way a
             // dismissal does: off means it arrives, it does not travel.

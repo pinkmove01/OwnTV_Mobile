@@ -66,18 +66,22 @@ fun SheetScroll(content: @Composable ColumnScope.() -> Unit) {
  * It is drawn as a Stage sheet (`.ph .sheet`): edge to edge, Stage glass, the content laid out with the
  * Stage parts (StageSheetHeader, StageGroupLabel, StageMenuItem). [title] only names the pane for a
  * screen reader; the sheet's own header is a StageSheetHeader in [content].
+ *
+ * [centered] presents the same sheet as a centred panel instead of a bottom sheet (used by the
+ * category browsers); drag-to-dismiss, scrim tap and back all work the same way.
  */
 @Composable
 fun MobileBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
+    centered: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val host = checkNotNull(LocalSheetHost.current) {
         "MobileBottomSheet needs a MobileSheetHost above it"
     }
-    val entry = remember { SheetEntry(onDismissRequest, modifier, title, content) }
+    val entry = remember { SheetEntry(onDismissRequest, modifier, title, content, centered) }
     // The caller recomposes with new lambdas and a new title on every frame it feels like; the entry
     // is the same open sheet throughout, so it is updated in place rather than replaced.
     SideEffect {
@@ -85,6 +89,7 @@ fun MobileBottomSheet(
         entry.modifier = modifier
         entry.title = title
         entry.content = content
+        entry.centered = centered
     }
     DisposableEffect(host) {
         host.entries.add(entry)
