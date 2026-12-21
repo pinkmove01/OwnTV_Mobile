@@ -73,9 +73,11 @@ import tv.own.owntv.mobile.ui.theme.SquircleShape
  * cannot frost the *video*. With Glass on it gets the glass's light instead — the moulded rim, the
  * top sheen, the far edge and the cast shadow — over the same black fill.
  */
-// Custom 버전03: lighter, more transparent control panes over the picture (was 0.55).
-private val DockFill = Color.Black.copy(alpha = 0.30f)
-private val DockRim = Color.White.copy(alpha = 0.10f)
+// Custom 버전04: the control panes over the picture use the same translucent light-lavender glass
+// (옅은 보라 반투명) as the bottom navigation bar, so the video shows through while white icons and text
+// stay crisp (was black at 0.30 in 버전03, 0.55 before that).
+private val DockFill = tv.own.owntv.mobile.ui.shell.LavenderGlassFill
+private val DockRim = tv.own.owntv.mobile.ui.shell.LavenderGlassRim
 
 internal val DockShape: Shape = SquircleShape(22.dp)
 internal val CapsuleShape: Shape = SquircleShape(44.dp)

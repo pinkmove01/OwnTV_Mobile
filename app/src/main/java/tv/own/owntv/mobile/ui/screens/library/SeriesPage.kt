@@ -363,18 +363,26 @@ internal fun SeriesPage(
             items(shown, key = { it.id }, contentType = { "row" }) { ep ->
                 val epMeta = seasonMeta[ep.id]
                 val watched = ep.id in completedIds
-                EpisodeRow(
-                    number = episodeNumber(ep.episodeNumber),
-                    title = titleOf(ep, epMeta),
-                    line = episodeLine(rememberAirDateLabel(ep, epMeta), durationSecs(ep), secondsLeft(ep), watched),
-                    plot = (if (page.tmdbWins) epMeta?.overview ?: ep.plot else ep.plot ?: epMeta?.overview)?.takeIf { it.isNotBlank() },
-                    still = episodeStillUrl(ep, epMeta, series),
-                    watched = watched,
-                    progress = progressOf(ep),
-                    current = ep.id == target?.id,
-                    onClick = { play(ep) },
-                    onLongClick = { optionsFor = ep },
-                )
+                // Custom 버전04: on a wide (tablet) screen the episode list rows take half the
+                // page's width, left-aligned with the resume button above (was full width).
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val wide = maxWidth >= WIDE_EPISODES_DP
+                    Box(Modifier.padding(horizontal = if (wide) 18.dp else 12.dp)) {
+                        EpisodeRow(
+                            number = episodeNumber(ep.episodeNumber),
+                            title = titleOf(ep, epMeta),
+                            line = episodeLine(rememberAirDateLabel(ep, epMeta), durationSecs(ep), secondsLeft(ep), watched),
+                            plot = (if (page.tmdbWins) epMeta?.overview ?: ep.plot else ep.plot ?: epMeta?.overview)?.takeIf { it.isNotBlank() },
+                            still = episodeStillUrl(ep, epMeta, series),
+                            watched = watched,
+                            progress = progressOf(ep),
+                            current = ep.id == target?.id,
+                            onClick = { play(ep) },
+                            onLongClick = { optionsFor = ep },
+                            modifier = if (wide) Modifier.fillMaxWidth(0.5f) else Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         }
         item(key = "bottom") { Spacer(Modifier.height(22.dp)) }
@@ -588,10 +596,11 @@ private fun EpisodeRow(
     current: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalStagePalette.current
     StageRow(
-        modifier = Modifier.padding(horizontal = 12.dp),
+        modifier = modifier,
         onClick = onClick,
         onLongClick = onLongClick,
         current = current,
@@ -862,6 +871,9 @@ private fun episodeNumber(n: Int): String = NumberFormat.getIntegerInstance().ap
 
 /** Where the crumb starts, from the top of the screen (`top: 200px` of the frame). */
 private val CRUMB_TOP = 200.dp
+
+/** Custom 버전04: from this width the episode list rows take half the page (a tablet / wide window). */
+private val WIDE_EPISODES_DP = 600.dp
 
 private const val GROUP_WATCH = 0
 private const val GROUP_LIBRARY = 1

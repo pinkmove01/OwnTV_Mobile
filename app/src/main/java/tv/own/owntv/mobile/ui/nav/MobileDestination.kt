@@ -59,6 +59,13 @@ enum class MobileDestination(
             listOf(HOME, LIVE, SPORTS, GUIDE, MOVIES, SERIES, DOWNLOADS, FILES, MORE)
 
         /**
+         * Custom 버전04: the bottom bar's places at every width, in order — Home first, then Live TV,
+         * Movies, Series and Files (filtered by the playlist's visible sections). The bar draws Search
+         * at the far right itself, and More moved to the top-right cluster, so neither is in this list.
+         */
+        val bar: List<MobileDestination> = listOf(HOME, LIVE, MOVIES, SERIES, FILES)
+
+        /**
          * The place selected for [route] when its own is not shown: a film under Movies keeps Library lit on
          * the bar, and a page under Library keeps Movies lit on the rail, so turning the phone keeps a place.
          */

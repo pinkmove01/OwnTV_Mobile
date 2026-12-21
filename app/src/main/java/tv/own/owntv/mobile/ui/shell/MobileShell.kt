@@ -201,14 +201,14 @@ fun MobileShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    // 600dp is Material's compact/medium boundary: below it the phone's five-place bottom bar is
-    // used; from there up (a tablet, or a phone held sideways) the wide bottom bar spans the screen
-    // with the tablet's places — Search and Home icon-only, the rest with a label beside the icon.
+    // 600dp is Material's compact/medium boundary: below it the phone's slim bottom bar is used;
+    // from there up (a tablet, or a phone held sideways) the wide bottom bar spans the screen.
+    // Custom 버전04: both draw the same places — [🏠] [실시간 TV] [영화] [시리즈] [파일] [🔍] —
+    // with More (더보기) moved off the bar up into the top-right cluster.
     val wideBar = windowWidthDp >= 600
     // A phone held sideways (409 dp tall) gets the compact bar and the one-line header.
     val compactBar = windowHeightDp() < 600
-    val destinations =
-        (if (wideBar) MobileDestination.rail else MobileDestination.bottomBar).visible(sections)
+    val destinations = MobileDestination.bar.visible(sections)
     // A detail route ("live/42/false") keeps its tab selected and its tab's title: on a phone the
     // channel you opened is still Live TV, and the bottom bar must not go blank while you watch it.
     val current = destinations.firstOrNull { it.route == currentRoute }
@@ -497,6 +497,7 @@ fun MobileShell(
                             !onTitlePage && moreLeaf == null,
                         onPlaylist = { if (playlists.size > 1) playlistSheet = true },
                         onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
+                        onMore = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
                         onAvatar = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
                         extra = {
                             // Home's Resume pill, while its hero is in view (the scrolled heading has
@@ -522,11 +523,11 @@ fun MobileShell(
                     Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = if (wideBar) 28.dp else 14.dp,
-                            end = if (wideBar) 28.dp else 14.dp,
-                            bottom = maxOf(18.dp, navBottom),
+                            start = if (wideBar) 20.dp else 10.dp,
+                            end = if (wideBar) 20.dp else 10.dp,
+                            bottom = maxOf(10.dp, navBottom),
                         ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (dockedMini) {
                         // A channel wins when there is one, because the two tuners cannot both be
@@ -560,6 +561,7 @@ fun MobileShell(
                             destinations = destinations,
                             current = current,
                             labels = navLabels,
+                            onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
                             onClick = onDestinationClick,
                             onLongClick = { shellViewModel.requestScrollToTop(it.route) },
                         )

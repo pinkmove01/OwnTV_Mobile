@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.Flow
 import org.koin.compose.koinInject
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.settings.SubtitleStyle
+import tv.own.owntv.mobile.ui.theme.asAndroidTypeface
 import tv.own.owntv.mobile.ui.theme.asComposeFamily
 import org.koin.compose.koinInject
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
@@ -329,32 +332,58 @@ private fun SubtitleOverlay(player: OwnTVPlayer, modifier: Modifier = Modifier, 
     }
     val anchor = if (styled) position else SubtitleStyle.Position.DEFAULT
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(
-                horizontal = 24.dp * sizeScale,
-                vertical = (if (anchor.isTop) 24.dp else 32.dp) * sizeScale,
-            ),
-        contentAlignment = anchor.alignment(),
-    ) {
-        Text(
-            text = line,
-            textAlign = anchor.textAlign(),
-            style = TextStyle(
-                color = textColor,
-                fontSize = (18 * textScale * sizeScale).sp,
-                lineHeight = (23 * textScale * sizeScale).sp,
-                fontFamily = if (styled) font?.asComposeFamily() ?: FontFamily.SansSerif else FontFamily.SansSerif,
-                fontWeight = FontWeight.Medium,
-                shadow = Shadow(color = Color.Black, offset = Offset(0f, 2f), blurRadius = 6f),
-            ),
+    // Custom 버전04: the fine vertical offset slider and the picked .ttf/.otf font, shared with
+    // ExoPlayer's SubtitleView through SubtitleTuningStore.
+    val appContext = LocalContext.current.applicationContext
+    val tuning = remember(appContext) { SubtitleTuningStore.get(appContext) }
+    val bottomPercent by tuning.bottomPercent.collectAsStateWithLifecycle()
+    val customFontName by tuning.fontName.collectAsStateWithLifecycle()
+    val fontRevision by tuning.fontRevision.collectAsStateWithLifecycle()
+    val customFamily = remember(customFontName, fontRevision) {
+        if (customFontName != null) tuning.typeface()?.let { FontFamily(it) } else null
+    }
+    val family = when {
+        !styled -> FontFamily.SansSerif
+        customFamily != null -> customFamily
+        else -> font?.asComposeFamily() ?: FontFamily.SansSerif
+    }
+    val verticalShiftPercent = if (styled) bottomPercent.coerceIn(
+        SubtitleTuningStore.MIN_BOTTOM_PERCENT, SubtitleTuningStore.MAX_BOTTOM_PERCENT,
+    ) else 0
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // The offset is a share of the picture's own height, so it scales with the screen.
+        val shift = maxHeight * (verticalShiftPercent / 100f)
+        val edge = (if (anchor.isTop) 24.dp else 32.dp) * sizeScale
+        Box(
             modifier = Modifier
-                .widthIn(max = 600.dp * sizeScale)
-                .clip(RoundedCornerShape(8.dp))
-                .background(boxColor)
-                .padding(horizontal = 12.dp * sizeScale, vertical = 4.dp * sizeScale),
-        )
+                .fillMaxSize()
+                .padding(
+                    start = 24.dp * sizeScale,
+                    end = 24.dp * sizeScale,
+                    top = if (anchor.isTop) edge + shift else edge,
+                    bottom = if (anchor.isTop) edge else edge + shift,
+                ),
+            contentAlignment = anchor.alignment(),
+        ) {
+            Text(
+                text = line,
+                textAlign = anchor.textAlign(),
+                style = TextStyle(
+                    color = textColor,
+                    fontSize = (18 * textScale * sizeScale).sp,
+                    lineHeight = (23 * textScale * sizeScale).sp,
+                    fontFamily = family,
+                    fontWeight = FontWeight.Medium,
+                    shadow = Shadow(color = Color.Black, offset = Offset(0f, 2f), blurRadius = 6f),
+                ),
+                modifier = Modifier
+                    .widthIn(max = 600.dp * sizeScale)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(boxColor)
+                    .padding(horizontal = 12.dp * sizeScale, vertical = 4.dp * sizeScale),
+            )
+        }
     }
 }
 
@@ -363,15 +392,34 @@ private fun SubtitleOverlay(player: OwnTVPlayer, modifier: Modifier = Modifier, 
 @Composable
 private fun StyledSubtitleView(cues: List<Cue>, modifier: Modifier = Modifier) {
     val settings = koinInject<SettingsRepository>()
+    val context = LocalContext.current
+    val tuning = remember(context) { SubtitleTuningStore.get(context) }
     val styleOn by settings.subtitleStyleEnabled.collectAsStateWithLifecycle(initialValue = false)
     val scale by settings.subtitleScaleExo.collectAsStateWithLifecycle(initialValue = SubtitleStyle.SCALE_DEFAULT)
+    val font by settings.subtitleFont.collectAsStateWithLifecycle(initialValue = null)
     val colorHex by settings.subtitleColor.collectAsStateWithLifecycle(initialValue = SubtitleStyle.COLOR_DEFAULT)
     val bgOpacity by settings.subtitleBgOpacity
         .collectAsStateWithLifecycle(initialValue = SubtitleStyle.OPACITY_DEFAULT)
+    // Custom 버전04: the fine vertical offset slider and the picked .ttf/.otf font.
+    val bottomPercent by tuning.bottomPercent.collectAsStateWithLifecycle()
+    val customFontName by tuning.fontName.collectAsStateWithLifecycle()
+    val fontRevision by tuning.fontRevision.collectAsStateWithLifecycle()
 
     val customColor = styleOn && SubtitleStyle.hasColor(colorHex)
     val customBackground = styleOn && SubtitleStyle.hasOpacity(bgOpacity)
     val textScale = if (styleOn) scale else SubtitleStyle.SCALE_DEFAULT
+    val subtitleTypeface: android.graphics.Typeface? = remember(styleOn, font, customFontName, fontRevision) {
+        when {
+            !styleOn -> null
+            customFontName != null -> tuning.typeface()
+            else -> font?.asAndroidTypeface(context)
+        }
+    }
+    val bottomFraction = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION + if (styleOn) {
+        bottomPercent.coerceIn(SubtitleTuningStore.MIN_BOTTOM_PERCENT, SubtitleTuningStore.MAX_BOTTOM_PERCENT) / 100f
+    } else {
+        0f
+    }
 
     AndroidView(
         modifier = modifier,
@@ -384,10 +432,11 @@ private fun StyledSubtitleView(cues: List<Cue>, modifier: Modifier = Modifier) {
                 setApplyEmbeddedStyles(true)
                 setStyle(cleanCaptionStyle())
                 setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION)
+                setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
             }
         },
         update = { view ->
-            if (customColor || customBackground) {
+            if (customColor || customBackground || subtitleTypeface != null) {
                 view.setApplyEmbeddedStyles(false)
                 view.setStyle(
                     CaptionStyleCompat(
@@ -396,7 +445,7 @@ private fun StyledSubtitleView(cues: List<Cue>, modifier: Modifier = Modifier) {
                         android.graphics.Color.TRANSPARENT,
                         CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                         android.graphics.Color.BLACK,
-                        null,
+                        subtitleTypeface,
                     ),
                 )
             } else {
@@ -404,6 +453,7 @@ private fun StyledSubtitleView(cues: List<Cue>, modifier: Modifier = Modifier) {
                 view.setStyle(cleanCaptionStyle())
             }
             view.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * textScale)
+            view.setBottomPaddingFraction(bottomFraction.coerceAtMost(0.9f))
             view.setCues(cues)
         },
     )

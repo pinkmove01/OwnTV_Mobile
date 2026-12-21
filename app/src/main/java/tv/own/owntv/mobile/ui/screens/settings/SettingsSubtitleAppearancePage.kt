@@ -1,5 +1,8 @@
 package tv.own.owntv.mobile.ui.screens.settings
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -7,9 +10,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import tv.own.owntv.core.settings.SubtitleStyle
+import tv.own.owntv.mobile.ui.player.SubtitleTuningStore
 import tv.own.owntv.core.theme.AppFontFamily
 import tv.own.owntv.core.theme.parseAccentHex
 import tv.own.owntv.mobile.R
@@ -27,7 +33,7 @@ import tv.own.owntv.mobile.ui.stage.StageButtonStyle
 import tv.own.owntv.mobile.ui.stage.StageField
 
 /** Which appearance picker is open. One at a time, so one nullable holds them all. */
-private enum class SubtitleSheet { SIZE, FONT, COLOR, POSITION, BACKGROUND }
+private enum class SubtitleSheet { FONT, COLOR, POSITION, BACKGROUND }
 
 /**
  * How subtitles are drawn — size, colour, where they sit and how solid their backing is.
@@ -44,8 +50,23 @@ fun SettingsSubtitleAppearancePage(
     val s = vm.settings
     var sheet by remember { mutableStateOf<SubtitleSheet?>(null) }
 
+    val context = LocalContext.current
+    val tuning = remember(context) { SubtitleTuningStore.get(context) }
+    val bottomPercent by tuning.bottomPercent.collectAsStateWithLifecycle()
+    val customFontName by tuning.fontName.collectAsStateWithLifecycle()
+    val fontFailed = stringResource(R.string.settings_subtitle_external_font_failed)
+    // Custom 버전04: pick a .ttf / .otf from the device (SAF). The copy lands in filesDir as
+    // custom_subtitle_font.ttf and the chosen name is remembered by SubtitleTuningStore.
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !tuning.importFont(uri)) {
+            Toast.makeText(context, fontFailed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val enabled = s.subtitleStyleEnabled.pref(false)
     val scale = s.subtitleScaleExo.pref(SubtitleStyle.SCALE_DEFAULT)
+    val sizePercent = kotlin.math.round(scale * 100f).toInt()
+        .coerceIn(SubtitleTuningStore.MIN_SIZE_PERCENT, SubtitleTuningStore.MAX_SIZE_PERCENT)
     val font = s.subtitleFont.pref(null)
     val color = s.subtitleColor.pref(SubtitleStyle.COLOR_DEFAULT)
     val position = s.subtitlePosition.pref(SubtitleStyle.Position.DEFAULT)
@@ -62,11 +83,23 @@ fun SettingsSubtitleAppearancePage(
         }
         if (enabled) {
             settingsGroup(key = "sub-size") {
-                StageSettingRow(
+                // Custom 버전04: a continuous 50 %–200 % size slider (step 5 %) with the current
+                // percentage beside it. It writes core's own per-engine scale, so mpv's sub-scale, the
+                // app's Compose subtitle layer and Media3's SubtitleView all follow it.
+                SettingsSlider(
                     title = stringResource(R.string.settings_subtitle_size),
                     subtitle = stringResource(R.string.settings_subtitle_size_description),
-                    onClick = { sheet = SubtitleSheet.SIZE },
-                ) { StageRowValue(stringResource(subSizeLabelRes(scale)), StageChevron.DOWN) }
+                    value = sizePercent,
+                    range = SubtitleTuningStore.MIN_SIZE_PERCENT..SubtitleTuningStore.MAX_SIZE_PERCENT,
+                    steps = stepsFor(SubtitleTuningStore.MIN_SIZE_PERCENT, SubtitleTuningStore.MAX_SIZE_PERCENT, 5),
+                    onValueChange = { pct ->
+                        val picked = pct / 100f
+                        vm.edit {
+                            setSubtitleScaleExo(picked)
+                            setSubtitleScaleMpv(picked)
+                        }
+                    },
+                )
 
                 // The face a subtitle is drawn in, both by the engine and by this app's own subtitle
                 // layer. The row was missing while all six font files were already in the APK, so a
@@ -77,6 +110,23 @@ fun SettingsSubtitleAppearancePage(
                     onClick = { sheet = SubtitleSheet.FONT },
                 ) { StageRowValue(font?.let { stringResource(it.labelRes()) }
                         ?: stringResource(R.string.settings_subtitle_default), StageChevron.DOWN) }
+
+                // Custom 버전04: an external font file (.ttf / .otf) picked from the device.
+                StageSettingRow(
+                    title = stringResource(R.string.settings_subtitle_external_font),
+                    subtitle = stringResource(R.string.settings_subtitle_external_font_desc),
+                    onClick = { fontPicker.launch(arrayOf("*/*")) },
+                ) { StageRowValue(
+                    customFontName ?: stringResource(R.string.settings_subtitle_external_font_none),
+                    StageChevron.DOWN,
+                ) }
+                if (customFontName != null) {
+                    StageSettingRow(
+                        title = stringResource(R.string.settings_subtitle_external_font_clear),
+                        subtitle = stringResource(R.string.settings_subtitle_external_font_clear_desc),
+                        onClick = { tuning.clearCustomFont() },
+                    ) { StageRowValue(stringResource(R.string.settings_subtitle_default), StageChevron.NONE) }
+                }
 
                 StageSettingRow(
                     title = stringResource(R.string.settings_subtitle_color_short),
@@ -89,6 +139,16 @@ fun SettingsSubtitleAppearancePage(
                     subtitle = stringResource(R.string.settings_subtitle_position_description),
                     onClick = { sheet = SubtitleSheet.POSITION },
                 ) { StageRowValue(stringResource(position.labelRes()), StageChevron.DOWN) }
+
+                // Custom 버전04: a fine vertical offset slider (0–40 % of the picture's height),
+                // applied above the bottom edge (or below the top anchor) in both subtitle layers.
+                SettingsSlider(
+                    title = stringResource(R.string.settings_subtitle_vertical_position),
+                    subtitle = stringResource(R.string.settings_subtitle_vertical_position_desc),
+                    value = bottomPercent,
+                    range = SubtitleTuningStore.MIN_BOTTOM_PERCENT..SubtitleTuningStore.MAX_BOTTOM_PERCENT,
+                    onValueChange = { pct -> tuning.setBottomPercent(pct) },
+                )
 
                 StageSettingRow(
                     title = stringResource(R.string.settings_subtitle_background_transparency),
@@ -103,6 +163,8 @@ fun SettingsSubtitleAppearancePage(
                     title = stringResource(R.string.settings_subtitle_reset_all),
                     subtitle = stringResource(R.string.settings_subtitle_use_default),
                     onClick = {
+                        tuning.setBottomPercent(SubtitleTuningStore.DEFAULT_BOTTOM_PERCENT)
+                        tuning.clearCustomFont()
                         vm.edit {
                             setSubtitleScaleExo(SubtitleStyle.SCALE_DEFAULT)
                             setSubtitleScaleMpv(SubtitleStyle.SCALE_DEFAULT)
@@ -122,20 +184,9 @@ fun SettingsSubtitleAppearancePage(
 
     val dismiss = { sheet = null }
     when (sheet) {
-        // One size for both engines: a phone has one screen, and the TV app's split exists because
-        // ExoPlayer and mpv measure text differently on a ten-foot one, not because a user wants
-        // subtitles that change size when the stream falls back to the other engine.
-        SubtitleSheet.SIZE -> SettingsChoiceSheet(
-            title = stringResource(R.string.settings_subtitle_size),
-            choices = SUB_SIZES.map { (value, labelRes) ->
-                SettingsChoice(value, stringResource(labelRes))
-            },
-            selected = nearestSubSize(scale),
-            onSelect = { picked -> vm.edit { setSubtitleScaleExo(picked); setSubtitleScaleMpv(picked) } },
-            onDismiss = dismiss,
-        )
         // Default first, then the six families. Default means "whatever the stream or the engine
         // would have used", which is not the same as picking the system sans face by hand.
+        // Picking any built-in face also clears an external .ttf/.otf font (Custom 버전04).
         SubtitleSheet.FONT -> SettingsChoiceSheet(
             title = stringResource(R.string.settings_subtitle_font),
             choices = listOf(
@@ -143,8 +194,11 @@ fun SettingsSubtitleAppearancePage(
             ) + AppFontFamily.entries.map {
                 SettingsChoice<AppFontFamily?>(it, stringResource(it.labelRes()))
             },
-            selected = font,
-            onSelect = { picked -> vm.edit { setSubtitleFont(picked) } },
+            selected = if (customFontName != null) null else font,
+            onSelect = { picked ->
+                tuning.clearCustomFont()
+                vm.edit { setSubtitleFont(picked) }
+            },
             onDismiss = dismiss,
         )
         SubtitleSheet.COLOR -> SubtitleColorSheet(
@@ -258,20 +312,6 @@ private fun SubtitleColorSheet(
         )
     }
 }
-
-private val SUB_SIZES = listOf(
-    0.8f to R.string.settings_subtitle_small,
-    1.0f to R.string.settings_subtitle_normal,
-    1.3f to R.string.settings_subtitle_large,
-    1.6f to R.string.settings_subtitle_extra_large,
-)
-
-private fun nearestSubSize(scale: Float): Float =
-    SUB_SIZES.minByOrNull { kotlin.math.abs(it.first - scale) }?.first ?: SubtitleStyle.SCALE_DEFAULT
-
-private fun subSizeLabelRes(scale: Float): Int =
-    SUB_SIZES.minByOrNull { kotlin.math.abs(it.first - scale) }?.second
-        ?: R.string.settings_subtitle_normal
 
 /** The text-colour presets, as "#RRGGBB" — the quick answers, with the picker and a hex field behind
  *  them for the colour a list of five cannot express. */

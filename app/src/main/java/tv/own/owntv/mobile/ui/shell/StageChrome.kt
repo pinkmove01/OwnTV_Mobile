@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,11 +13,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +45,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -68,7 +73,6 @@ import tv.own.owntv.mobile.ui.stage.StagePill
 import tv.own.owntv.mobile.ui.stage.StageRadii
 import tv.own.owntv.mobile.ui.stage.stageAccent
 import tv.own.owntv.mobile.ui.stage.stageClickable
-import tv.own.owntv.mobile.ui.stage.stageGlass
 import tv.own.owntv.mobile.ui.stage.stageShadow
 import tv.own.owntv.mobile.ui.stage.stageText
 
@@ -240,34 +244,56 @@ private fun HomeHeadingText(heading: HomeHeading) {
 }
 
 /**
- * The bottom bar (`.ph .nav`): a floating glass capsule, 64 dp (56 icons only), its items 64 × 52 on an
- * 18 dp radius. The current place is the accent with a 14% tile and a glowing 5 dp dot under it. A tap on
- * the current place sends its list to the top, as does a long press on any place.
+ * Custom 버전04: the bottom bar and the player chrome share one translucent light-lavender glass
+ * (옅은 보라 반투명) so the page or the picture shows through while white / soft-lavender glyphs stay
+ * crisp.
+ */
+internal val LavenderGlassFill = Color(0xFFBFA8FF).copy(alpha = 0.22f)
+internal val LavenderGlassRim = Color(0xFFD6C8FF).copy(alpha = 0.28f)
+internal val LavenderActiveTile = Color(0xFFD6C8FF).copy(alpha = 0.22f)
+internal val LavenderInk = Color(0xFFF3EEFF).copy(alpha = 0.86f)
+internal val LavenderInkActive = Color.White
+
+/** A translucent light-lavender pane: the same fill and rim the player's dock uses (버전04). */
+private fun Modifier.lavenderBar(shape: Shape): Modifier =
+    this
+        .clip(shape)
+        .background(LavenderGlassFill, shape)
+        .border(1.dp, LavenderGlassRim, shape)
+
+/**
+ * The bottom bar (`.ph .nav`): a floating translucent light-lavender capsule, 48 dp (42 icons only),
+ * its items 38 dp on a 14 dp radius. Custom 버전04: slimmer than before, Home at the far left and
+ * Search at the far right (where More used to be); the middle tabs keep their Korean labels. The
+ * current place is white on a soft-lavender tile with a 4 dp dot under it. A tap on the current place
+ * sends its list to the top, as does a long press on any place.
  */
 @Composable
 fun StageNavBar(
     destinations: List<MobileDestination>,
     current: MobileDestination?,
     labels: Boolean,
+    onSearch: () -> Unit,
     onClick: (MobileDestination) -> Unit,
     onLongClick: (MobileDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalStagePalette.current
-    val accent = stageAccent.accent
     val shape = RoundedCornerShape(StageRadii.BottomBar)
+    val searchLabel = stringResource(R.string.common_nav_search)
     Row(
         modifier
             .fillMaxWidth()
-            .height(if (labels) 64.dp else 56.dp)
-            .stageGlass(shape)
-            .padding(horizontal = 6.dp),
+            .height(if (labels) 48.dp else 42.dp)
+            .lavenderBar(shape)
+            .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         destinations.forEach { destination ->
             val on = destination == current
             val label = stringResource(destination.barLabelRes)
+            // Custom 버전04: Home (🏠) is icon-only; the middle tabs keep their labels.
+            val showLabel = labels && destination != MobileDestination.HOME
             val interaction = remember { MutableInteractionSource() }
             // Each place takes an equal share of the bar (64 dp in English) so a longer word —
             // "Startseite", "Programmführer" — has the room there is before it has to shrink.
@@ -275,57 +301,73 @@ fun StageNavBar(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .then(if (on) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
+                        .height(if (labels) 38.dp else 34.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .then(if (on) Modifier.background(LavenderActiveTile) else Modifier)
                         .stageClickable(interaction, { onClick(destination) }, { onLongClick(destination) }, Role.Tab)
                         .semantics {
                             selected = on
-                            if (!labels) contentDescription = label
+                            if (!showLabel) contentDescription = label
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                    verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
                 ) {
-                    val tint = if (on) accent else palette.navText
-                    StageIcon(destination.icon, 22.dp, tint)
-                    if (labels) {
+                    val tint = if (on) LavenderInkActive else LavenderInk
+                    StageIcon(destination.icon, 20.dp, tint)
+                    if (showLabel) {
                         // Any language, any text size: a two-word label may take a second line, and a label
-                        // still too wide shrinks (to 8 sp) before it would cut a word (German at 130%).
+                        // still too wide shrinks (to 7.5 sp) before it would cut a word (German at 130%).
                         BasicText(
                             label,
-                            style = stageText(10.5f, 700, lineHeight = 1f).copy(color = tint, textAlign = TextAlign.Center),
+                            style = stageText(9.5f, 700, lineHeight = 1f).copy(color = tint, textAlign = TextAlign.Center),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 10.5.sp, stepSize = 0.25.sp),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 7.5.sp, maxFontSize = 9.5.sp, stepSize = 0.25.sp),
                             modifier = Modifier.padding(horizontal = 1.dp),
                         )
                     }
                 }
-                // `.it.on::after`: 5 dp, 6 dp below the item, glowing.
+                // `.it.on::after`: 4 dp, 1 dp above the bottom edge, glowing.
                 if (on) {
                     Box(
                         Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(top = 52.dp + 1.dp)
-                            .stageShadow(accent, 8.dp, shape = CircleShape)
-                            .size(5.dp)
-                            .background(accent, CircleShape),
+                            .padding(bottom = 1.dp)
+                            .stageShadow(LavenderInkActive, 6.dp, shape = CircleShape)
+                            .size(4.dp)
+                            .background(LavenderInkActive, CircleShape),
                     )
                 }
+            }
+        }
+        // 🔍 moved from the far left to the far right, where More (더보기) used to be.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            val interaction = remember { MutableInteractionSource() }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .height(if (labels) 38.dp else 34.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .stageClickable(interaction, onSearch, null, Role.Button)
+                    .semantics { contentDescription = searchLabel },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                StageIcon(MobileIcons.Search, 20.dp, LavenderInk)
             }
         }
     }
 }
 
 /**
- * The wide bottom bar (a tablet, or a phone held sideways): a floating glass capsule spanning the
- * width of the screen along the bottom, with generous spacing between its places. Search (🔍) and
- * Home (🏠) are icon-only; every other place carries its short label beside the icon so passengers
- * can find it. The current place sits on the accent 14 % tile with an accent icon and label, the
- * same highlight as the phone's bar. No logo above Search.
+ * The wide bottom bar (a tablet, or a phone held sideways): a slim translucent light-lavender capsule
+ * spanning the width of the screen along the bottom (Custom 버전04). Home (🏠) sits at the far left and
+ * Search (🔍) at the far right, both icon-only; the places in between carry their short label beside
+ * the icon so passengers can find them. The current place sits on a soft-lavender tile with white
+ * glyphs, the same highlight as the phone's bar.
  *
- * [compact] (a phone held sideways) and a narrow split-screen fall back to the larger icon-only
- * bar so nothing is cramped. Each labelled item takes room in proportion to its word's length, so
+ * [compact] (a phone held sideways) and a narrow split-screen fall back to the icon-only bar so
+ * nothing is cramped. Each labelled item takes room in proportion to its word's length, so
  * "실시간 TV" is not squeezed into the same cell as "영화".
  */
 @Composable
@@ -339,65 +381,54 @@ fun StageWideNavBar(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(StageRadii.BottomBar)
+    val searchLabel = stringResource(R.string.common_nav_search)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(if (compact) 58.dp else 72.dp)
-            .stageGlass(shape),
+            .height(if (compact) 46.dp else 54.dp)
+            .lavenderBar(shape),
     ) {
         // A label beside every icon needs a tablet's width; compact and narrow windows keep icons only.
         val labelled = !compact && maxWidth >= 720.dp
         val roomy = labelled && maxWidth >= 1000.dp
         val iconSize = when {
-            compact -> 24.dp
-            roomy -> 28.dp
-            labelled -> 22.dp
-            else -> 24.dp
+            compact -> 20.dp
+            roomy -> 22.dp
+            labelled -> 20.dp
+            else -> 21.dp
         }
         val itemHeight = when {
-            compact -> 46.dp
-            roomy -> 58.dp
-            labelled -> 48.dp
-            else -> 46.dp
+            compact -> 36.dp
+            roomy -> 42.dp
+            labelled -> 38.dp
+            else -> 36.dp
         }
         val iconOnlyWidth = when {
-            compact -> 46.dp
-            labelled -> 50.dp
-            else -> 48.dp
+            compact -> 40.dp
+            labelled -> 44.dp
+            else -> 42.dp
         }
-        val labelSize = if (roomy) 14f else 12f
+        val labelSize = if (roomy) 12.5f else 10.5f
         val gap = when {
-            roomy -> 6.dp
+            roomy -> 5.dp
             labelled -> 4.dp
             else -> 0.dp
         }
         val itemPad = when {
-            roomy -> 10.dp
+            roomy -> 9.dp
             labelled -> 6.dp
             else -> 0.dp
         }
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (roomy) 12.dp else 6.dp),
+                .padding(horizontal = if (roomy) 10.dp else 5.dp),
             horizontalArrangement = Arrangement.spacedBy(if (roomy) 4.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            WideNavItem(
-                icon = MobileIcons.Search,
-                label = stringResource(R.string.common_nav_search),
-                on = false,
-                labelled = false,
-                iconSize = iconSize,
-                labelSize = labelSize,
-                itemHeight = itemHeight,
-                gap = gap,
-                horizontalPadding = itemPad,
-                modifier = if (labelled) Modifier.width(iconOnlyWidth) else Modifier.weight(1f),
-                onTap = onSearch,
-            )
             destinations.forEach { destination ->
                 val label = stringResource(destination.labelRes)
+                // 🏠 is icon-only; every other place keeps its short label beside the icon.
                 val withLabel = labelled && destination != MobileDestination.HOME
                 WideNavItem(
                     icon = destination.navIcon,
@@ -418,6 +449,21 @@ fun StageWideNavBar(
                     onLongClick = { onLongClick(destination) },
                 )
             }
+            // 🔍 at the far right (Custom 버전04: was at the far left).
+            WideNavItem(
+                icon = MobileIcons.Search,
+                label = searchLabel,
+                on = false,
+                labelled = false,
+                iconSize = iconSize,
+                labelSize = labelSize,
+                itemHeight = itemHeight,
+                gap = gap,
+                horizontalPadding = itemPad,
+                modifier = if (labelled) Modifier.width(iconOnlyWidth) else Modifier.weight(1f),
+                onTap = onSearch,
+                role = Role.Button,
+            )
         }
     }
 }
@@ -436,17 +482,16 @@ private fun WideNavItem(
     modifier: Modifier = Modifier,
     onTap: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    role: Role = Role.Tab,
 ) {
-    val palette = LocalStagePalette.current
-    val accent = stageAccent.accent
     val interaction = remember { MutableInteractionSource() }
-    val tint = if (on) accent else palette.navText
+    val tint = if (on) LavenderInkActive else LavenderInk
     Row(
         modifier
             .height(itemHeight)
-            .clip(RoundedCornerShape(18.dp))
-            .then(if (on) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
-            .stageClickable(interaction, onTap, onLongClick, Role.Tab)
+            .clip(RoundedCornerShape(14.dp))
+            .then(if (on) Modifier.background(LavenderActiveTile) else Modifier)
+            .stageClickable(interaction, onTap, onLongClick, role)
             .semantics {
                 selected = on
                 if (!labelled) contentDescription = label
@@ -463,11 +508,15 @@ private fun WideNavItem(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = labelSize.sp, stepSize = 0.25.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.5.sp, maxFontSize = labelSize.sp, stepSize = 0.25.sp),
             )
         }
     }
 }
+
+/** Custom 버전04: the title page's back pill starts about here from the top of the screen, so it
+ *  lands just above the title art / crumb (which start at ~200 dp). */
+private val BACK_PILL_TOP = 128.dp
 
 /** More is the four tiles (`more`); everything else keeps its own icon. */
 private val MobileDestination.navIcon
@@ -495,10 +544,12 @@ fun StagePageHeader(
 ) {
     val palette = LocalStagePalette.current
     if (backPill) {
-        Row(
-            modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        // Custom 버전04: the back pill sits just above the title block (about 200 dp from the top of
+        // the screen) instead of pinned under the status bar, which left a big gap before the title.
+        // The shell places the header below the status bar, so take that inset out of the target.
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val pillTop = (BACK_PILL_TOP - statusBar).coerceAtLeast(12.dp)
+        Box(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp)) {
             // Custom 버전03: a larger back pill on a film's or show's title page (was 36 dp).
             StagePill(
                 onClick = onBack,
@@ -506,9 +557,9 @@ fun StagePageHeader(
                 contentDescription = backLabel,
                 squareSize = 52.dp,
                 iconSize = 28.dp,
+                modifier = Modifier.padding(top = pillTop),
             )
-            Box(Modifier.weight(1f))
-            cluster()
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 12.dp)) { cluster() }
         }
         return
     }
@@ -589,10 +640,12 @@ private fun PageCrumbRow(crumb: PageCrumb, modifier: Modifier = Modifier) {
 }
 
 /**
- * The top-right cluster (`.cl`): the playlist pill, search and the avatar that opens More. [playlist] is
- * the pill's state: null hides it (settings and More pages), [ClusterPlaylist.iconOnly] is Home's layers
- * pill. [extra] takes anything that must stay reachable from every page (the cast button); a weighted
- * item there (Home's Resume pill) is the one that shortens, so the avatar never leaves the screen.
+ * The top-right cluster (`.cl`): the playlist pill, search, the More (더보기, ☷ grid) pill and the
+ * avatar that also opens More. [playlist] is the pill's state: null hides it (settings and More pages),
+ * [ClusterPlaylist.iconOnly] is Home's layers pill. [extra] takes anything that must stay reachable from
+ * every page (the cast button); a weighted item there (Home's Resume pill) is the one that shortens, so
+ * the avatar never leaves the screen. Custom 버전04: More moved off the bottom bar to the right of
+ * search here.
  */
 @Composable
 fun ShellCluster(
@@ -601,6 +654,7 @@ fun ShellCluster(
     showSearch: Boolean,
     onPlaylist: () -> Unit,
     onSearch: () -> Unit,
+    onMore: () -> Unit,
     onAvatar: () -> Unit,
     extra: @Composable RowScope.() -> Unit = {},
 ) {
@@ -625,6 +679,8 @@ fun ShellCluster(
         if (showSearch) {
             StagePill(onClick = onSearch, icon = MobileIcons.Search, contentDescription = stringResource(R.string.common_nav_search))
         }
+        // Custom 버전04: 더보기 (☷ grid, opens More / Settings) right of the search pill.
+        StagePill(onClick = onMore, icon = MobileIcons.Tiles, contentDescription = stringResource(R.string.common_nav_more))
         ShellAvatar(profile, onAvatar)
     }
 }

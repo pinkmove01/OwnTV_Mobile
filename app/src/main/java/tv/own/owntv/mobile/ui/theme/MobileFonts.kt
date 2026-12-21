@@ -1,5 +1,7 @@
 package tv.own.owntv.mobile.ui.theme
 
+import android.content.Context
+import android.graphics.Typeface
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -113,4 +115,17 @@ fun AppFontFamily.asComposeFamily(): FontFamily = when (this) {
     AppFontFamily.DANCING_SCRIPT -> DancingScriptFamily
     AppFontFamily.POPPINS -> PoppinsFamily
     AppFontFamily.PLUS_JAKARTA_SANS -> PlusJakartaSansFamily
+}
+
+/**
+ * Custom 버전04: the same font as an Android [Typeface], for Media3's `SubtitleView` (whose
+ * `CaptionStyleCompat` takes a platform typeface rather than a Compose family). Null when the
+ * resource is missing.
+ */
+fun AppFontFamily.asAndroidTypeface(context: Context): Typeface? = when (this) {
+    AppFontFamily.SYSTEM_SANS -> Typeface.SANS_SERIF
+    AppFontFamily.MONOSPACE -> androidx.core.content.res.ResourcesCompat.getFont(context, R.font.jetbrains_mono_variable)
+    else -> subtitleFontResource.takeIf { it != 0 }?.let {
+        androidx.core.content.res.ResourcesCompat.getFont(context, it)
+    }
 }
