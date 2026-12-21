@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -54,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import tv.own.owntv.core.database.entity.ProfileEntity
@@ -318,68 +318,159 @@ fun StageNavBar(
 }
 
 /**
- * The rail (`railH`): a floating glass column 72 dp wide on a 36 dp radius, 12 dp from the left edge and
- * centred on the screen, its items 54 × 50 dp on an 18 dp radius with 30 dp icons — the current place in
- * the accent on a 14% tile. [compact] (a phone held sideways): a 64 dp column with 46 × 36 dp items and
- * 24 dp icons, nothing but the places, set 24 dp below the centre. A tablet's has Search first (no mark
- * above it), the larger items and the avatar at the bottom.
+ * The wide bottom bar (a tablet, or a phone held sideways): a floating glass capsule spanning the
+ * width of the screen along the bottom, with generous spacing between its places. Search (🔍) and
+ * Home (🏠) are icon-only; every other place carries its short label beside the icon so passengers
+ * can find it. The current place sits on the accent 14 % tile with an accent icon and label, the
+ * same highlight as the phone's bar. No logo above Search.
+ *
+ * [compact] (a phone held sideways) and a narrow split-screen fall back to the larger icon-only
+ * bar so nothing is cramped. Each labelled item takes room in proportion to its word's length, so
+ * "실시간 TV" is not squeezed into the same cell as "영화".
  */
 @Composable
-fun StageRail(
+fun StageWideNavBar(
     destinations: List<MobileDestination>,
     current: MobileDestination?,
     compact: Boolean,
-    profile: ProfileEntity?,
-    onClick: (MobileDestination) -> Unit,
     onSearch: () -> Unit,
-    onAvatar: () -> Unit,
+    onClick: (MobileDestination) -> Unit,
+    onLongClick: (MobileDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalStagePalette.current
-    val accent = stageAccent.accent
-    val railWidth = if (compact) 64.dp else 72.dp
-    val itemWidth = if (compact) 46.dp else 54.dp
-    val itemHeight = if (compact) 36.dp else 50.dp
-    val iconSize = if (compact) 24.dp else 30.dp
-    @Composable
-    fun Item(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onTap: () -> Unit) {
-        val interaction = remember { MutableInteractionSource() }
-        Box(
-            Modifier
-                .size(itemWidth, itemHeight)
-                .clip(RoundedCornerShape(if (compact) 14.dp else 18.dp))
-                .then(if (on) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
-                .stageClickable(interaction, onTap, null, Role.Tab)
-                .semantics {
-                    selected = on
-                    contentDescription = label
-                },
-            contentAlignment = Alignment.Center,
-        ) { StageIcon(icon, iconSize, if (on) accent else palette.navText) }
-    }
-    Column(
+    val shape = RoundedCornerShape(StageRadii.BottomBar)
+    BoxWithConstraints(
         modifier
-            .padding(start = 12.dp, top = if (compact) 24.dp else 0.dp)
-            .width(railWidth)
-            .stageGlass(RoundedCornerShape(railWidth / 2))
-            // A big display size can make even the compact rail taller than a sideways phone: it scrolls then.
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .fillMaxWidth()
+            .height(if (compact) 58.dp else 72.dp)
+            .stageGlass(shape),
     ) {
-        if (!compact) {
-            Item(MobileIcons.Search, stringResource(R.string.common_nav_search), false, onSearch)
+        // A label beside every icon needs a tablet's width; compact and narrow windows keep icons only.
+        val labelled = !compact && maxWidth >= 720.dp
+        val roomy = labelled && maxWidth >= 1000.dp
+        val iconSize = when {
+            compact -> 24.dp
+            roomy -> 28.dp
+            labelled -> 22.dp
+            else -> 24.dp
         }
-        destinations.forEach { destination ->
-            Item(destination.railIcon, stringResource(destination.labelRes), destination == current) { onClick(destination) }
+        val itemHeight = when {
+            compact -> 46.dp
+            roomy -> 58.dp
+            labelled -> 48.dp
+            else -> 46.dp
         }
-        if (!compact) Box(Modifier.padding(top = 6.dp)) { ShellAvatar(profile, onAvatar, diameter = 36.dp) }
+        val iconOnlyWidth = when {
+            compact -> 46.dp
+            labelled -> 50.dp
+            else -> 48.dp
+        }
+        val labelSize = if (roomy) 14f else 12f
+        val gap = when {
+            roomy -> 6.dp
+            labelled -> 4.dp
+            else -> 0.dp
+        }
+        val itemPad = when {
+            roomy -> 10.dp
+            labelled -> 6.dp
+            else -> 0.dp
+        }
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = if (roomy) 12.dp else 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (roomy) 4.dp else 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WideNavItem(
+                icon = MobileIcons.Search,
+                label = stringResource(R.string.common_nav_search),
+                on = false,
+                labelled = false,
+                iconSize = iconSize,
+                labelSize = labelSize,
+                itemHeight = itemHeight,
+                gap = gap,
+                horizontalPadding = itemPad,
+                modifier = if (labelled) Modifier.width(iconOnlyWidth) else Modifier.weight(1f),
+                onTap = onSearch,
+            )
+            destinations.forEach { destination ->
+                val label = stringResource(destination.labelRes)
+                val withLabel = labelled && destination != MobileDestination.HOME
+                WideNavItem(
+                    icon = destination.navIcon,
+                    label = label,
+                    on = destination == current,
+                    labelled = withLabel,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
+                    itemHeight = itemHeight,
+                    gap = gap,
+                    horizontalPadding = itemPad,
+                    modifier = when {
+                        withLabel -> Modifier.weight((label.length + 4).toFloat())
+                        labelled -> Modifier.width(iconOnlyWidth)
+                        else -> Modifier.weight(1f)
+                    },
+                    onTap = { onClick(destination) },
+                    onLongClick = { onLongClick(destination) },
+                )
+            }
+        }
     }
 }
 
-/** More is the four tiles on the rail (`more`); everything else keeps its own icon. */
-private val MobileDestination.railIcon
+@Composable
+private fun WideNavItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    on: Boolean,
+    labelled: Boolean,
+    iconSize: Dp,
+    labelSize: Float,
+    itemHeight: Dp,
+    gap: Dp,
+    horizontalPadding: Dp,
+    modifier: Modifier = Modifier,
+    onTap: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val palette = LocalStagePalette.current
+    val accent = stageAccent.accent
+    val interaction = remember { MutableInteractionSource() }
+    val tint = if (on) accent else palette.navText
+    Row(
+        modifier
+            .height(itemHeight)
+            .clip(RoundedCornerShape(18.dp))
+            .then(if (on) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
+            .stageClickable(interaction, onTap, onLongClick, Role.Tab)
+            .semantics {
+                selected = on
+                if (!labelled) contentDescription = label
+            }
+            .padding(horizontal = horizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StageIcon(icon, iconSize, tint)
+        if (labelled) {
+            BasicText(
+                label,
+                style = stageText(labelSize, 700, lineHeight = 1.05f).copy(color = tint),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = labelSize.sp, stepSize = 0.25.sp),
+            )
+        }
+    }
+}
+
+/** More is the four tiles (`more`); everything else keeps its own icon. */
+private val MobileDestination.navIcon
     get() = if (this == MobileDestination.MORE) MobileIcons.Tiles else icon
 
 /**

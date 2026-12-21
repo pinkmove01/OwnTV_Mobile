@@ -31,9 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.model.SourceType
-import kotlinx.coroutines.delay
-import tv.own.owntv.core.update.UpdateManager
-import tv.own.owntv.mobile.ui.screens.settings.UpdateSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
@@ -204,12 +201,14 @@ fun MobileShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    // 600dp is Material's compact/medium boundary: below it a rail would eat the content.
-    val useRail = windowWidthDp >= 600
-    // A phone held sideways (409 dp tall) gets the compact rail and the one-line header.
-    val compactRail = windowHeightDp() < 600
+    // 600dp is Material's compact/medium boundary: below it the phone's five-place bottom bar is
+    // used; from there up (a tablet, or a phone held sideways) the wide bottom bar spans the screen
+    // with the tablet's places — Search and Home icon-only, the rest with a label beside the icon.
+    val wideBar = windowWidthDp >= 600
+    // A phone held sideways (409 dp tall) gets the compact bar and the one-line header.
+    val compactBar = windowHeightDp() < 600
     val destinations =
-        (if (useRail) MobileDestination.rail else MobileDestination.bottomBar).visible(sections)
+        (if (wideBar) MobileDestination.rail else MobileDestination.bottomBar).visible(sections)
     // A detail route ("live/42/false") keeps its tab selected and its tab's title: on a phone the
     // channel you opened is still Live TV, and the bottom bar must not go blank while you watch it.
     val current = destinations.firstOrNull { it.route == currentRoute }
@@ -352,7 +351,7 @@ fun MobileShell(
     val onTitlePage = isTitleRoute(headerRoute)
     val navLabels by settings.phoneNavLabels.collectAsStateWithLifecycle(true)
     val hideOnScroll by settings.phoneNavHideOnScroll.collectAsStateWithLifecycle(true)
-    chrome.hideBottomOnScroll = hideOnScroll && !useRail
+    chrome.hideBottomOnScroll = hideOnScroll && !wideBar
     // Each arrival starts with the header and the bar shown.
     LaunchedEffect(currentRoute) { chrome.reset() }
 
@@ -373,39 +372,10 @@ fun MobileShell(
         }
     }
 
-    // The startup update check, the television's setting and the television's five-second delay —
-    // long enough that the check never competes with the first screen for the network.
-    //
-    // Where the two apps differ: the television posts a corner toast for every outcome, because a
-    // remote has somewhere to point at it. Here nothing is shown unless there is genuinely an update
-    // — "checking…" and "you are up to date" are answers to a question nobody asked, and on a phone
-    // they would land on top of what the user opened the app to do. A failure is silent for the same
-    // reason; Settings → App → Check for updates says it out loud, on request.
-    val updateManager: UpdateManager = koinInject()
-    val updateCheckOnStart by settings.updateCheckOnStart.collectAsStateWithLifecycle(initialValue = false)
-    val updateState by updateManager.state.collectAsStateWithLifecycle()
-    var updateChecked by remember { mutableStateOf(false) }
-    var updateSheetOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(updateCheckOnStart) {
-        if (updateCheckOnStart && !updateChecked) {
-            updateChecked = true
-            delay(5_000)
-            updateManager.check()
-        }
-    }
-    LaunchedEffect(updateState) {
-        if (updateState is UpdateManager.State.Available) updateSheetOpen = true
-    }
-    // Not over the player, and not over setup: both own the whole screen for a reason.
-    if (updateSheetOpen && !fullscreen) {
-        UpdateSheet(
-            onDismiss = {
-                updateSheetOpen = false
-                // Back to Idle, or the next recomposition reopens the sheet on the same release.
-                updateManager.reset()
-            },
-        )
-    }
+    // Custom build: the automatic update check and its "앱 업데이트" sheet on startup are disabled.
+    // Upstream's latest release (1.1.3) compares as newer than our Korean version name (버전02), so
+    // the startup prompt popped every launch and interrupted viewing (and passengers). Settings ›
+    // App still has the manual "업데이트 확인" row if the user asks for it.
 
     // The header: the page names itself; a page pushed on top of another says where it came from
     // in the crumb, and that crumb is the way back. A tab, Home and More are places, not pages, so they
@@ -488,33 +458,20 @@ fun MobileShell(
         Box(
             if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
-        // ≥ 600 dp wide: the floating glass rail on the left, full height, with the header and the page
-        // beside it — compact on a phone held sideways, with Search and the avatar on a tablet.
-        // 12 dp start margin + the rail width (64 / 72 dp) + 0 / 14 dp of space before the page.
-        val railRoom = if (useRail && !fullscreen) (if (compactRail) 76.dp else 98.dp) else 0.dp
-        if (useRail && !fullscreen) {
-            StageRail(
-                destinations = destinations,
-                current = current,
-                compact = compactRail,
-                profile = loadedProfiles.firstOrNull { it.id == activeId },
-                onClick = { destination ->
-                    // Movies and Series open with the category sheet already up; the screen takes
-                    // this request once, so rotation or dismissing it never reopens it.
-                    if (destination == MobileDestination.MOVIES || destination == MobileDestination.SERIES) {
-                        libraryCategories.request(destination.route)
-                    }
-                    navController.onNavClick(destination, current, shellViewModel, sportsPlayback)
-                },
-                onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
-                onAvatar = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
+        // No left rail any more: the navigation lives in the horizontal bottom bar at every width,
+        // so the page keeps the full width and only reserves the bar's height below it.
+        val onDestinationClick: (MobileDestination) -> Unit = { destination ->
+            // Movies and Series open with the category sheet already up; the screen takes this
+            // request once, so rotation or dismissing it never reopens it.
+            if (destination == MobileDestination.MOVIES || destination == MobileDestination.SERIES) {
+                libraryCategories.request(destination.route)
+            }
+            navController.onNavClick(destination, current, shellViewModel, sportsPlayback)
         }
         ShellLayout(
             chrome = chrome,
             fullscreen = fullscreen,
-            startInset = railRoom,
+            startInset = 0.dp,
             header = {
                 StagePageHeader(
                     title = titleRes?.let { stringResource(it) },
@@ -524,8 +481,8 @@ fun MobileShell(
                     crumb = pageCrumb.value.takeIf { showCrumb && it?.entryId == headerEntry?.id },
                     backPill = onTitlePage,
                     // Sideways the title is 24 with its crumb beside it; a tablet's is 34.
-                    titleSize = if (!useRail) 28f else if (compactRail) 24f else 34f,
-                    inlineCrumb = useRail && compactRail,
+                    titleSize = if (!wideBar) 28f else if (compactBar) 24f else 34f,
+                    inlineCrumb = wideBar && compactBar,
                 ) {
                     // More draws no cluster, nor does About; the other More pages keep only
                     // the avatar.
@@ -564,7 +521,11 @@ fun MobileShell(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, bottom = maxOf(18.dp, navBottom)),
+                        .padding(
+                            start = if (wideBar) 28.dp else 14.dp,
+                            end = if (wideBar) 28.dp else 14.dp,
+                            bottom = maxOf(18.dp, navBottom),
+                        ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (dockedMini) {
@@ -585,12 +546,21 @@ fun MobileShell(
                             programmeStopMs = if (live != null) nowNext?.now?.stopMs else null,
                         )
                     }
-                    if (!useRail) {
+                    if (wideBar) {
+                        StageWideNavBar(
+                            destinations = destinations,
+                            current = current,
+                            compact = compactBar,
+                            onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
+                            onClick = onDestinationClick,
+                            onLongClick = { shellViewModel.requestScrollToTop(it.route) },
+                        )
+                    } else {
                         StageNavBar(
                             destinations = destinations,
                             current = current,
                             labels = navLabels,
-                            onClick = { navController.onNavClick(it, current, shellViewModel, sportsPlayback) },
+                            onClick = onDestinationClick,
                             onLongClick = { shellViewModel.requestScrollToTop(it.route) },
                         )
                     }

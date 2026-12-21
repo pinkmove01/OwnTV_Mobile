@@ -44,6 +44,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import androidx.compose.material3.Text
+import kotlinx.coroutines.flow.Flow
 import org.koin.compose.koinInject
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.settings.SubtitleStyle
@@ -305,7 +306,10 @@ private fun SubtitleOverlay(player: OwnTVPlayer, modifier: Modifier = Modifier, 
     val text by player.subText.collectAsStateWithLifecycle()
     val line = text ?: return
     val settings = koinInject<SettingsRepository>()
-    val styleOn by settings.subtitleStyleEnabled.collectAsStateWithLifecycle(initialValue = false)
+    // Null until DataStore has emitted once. While loading, draw the clean no-box look rather than
+    // flashing the stock 45 % black box for a frame before the user's saved style arrives.
+    val styleOnFlow: Flow<Boolean?> = settings.subtitleStyleEnabled
+    val styleOn by styleOnFlow.collectAsStateWithLifecycle(initialValue = null)
     val scale by settings.subtitleScaleMpv.collectAsStateWithLifecycle(initialValue = SubtitleStyle.SCALE_DEFAULT)
     val font by settings.subtitleFont.collectAsStateWithLifecycle(initialValue = null)
     val colorHex by settings.subtitleColor.collectAsStateWithLifecycle(initialValue = SubtitleStyle.COLOR_DEFAULT)
@@ -314,15 +318,16 @@ private fun SubtitleOverlay(player: OwnTVPlayer, modifier: Modifier = Modifier, 
     val bgOpacity by settings.subtitleBgOpacity
         .collectAsStateWithLifecycle(initialValue = SubtitleStyle.OPACITY_DEFAULT)
 
-    val textScale = if (styleOn) scale else SubtitleStyle.SCALE_DEFAULT
+    val styled = styleOn == true
+    val textScale = if (styled) scale else SubtitleStyle.SCALE_DEFAULT
     val textColor =
-        if (styleOn && SubtitleStyle.hasColor(colorHex)) Color(SubtitleStyle.colorArgb(colorHex)) else Color.White
-    val boxColor = if (styleOn && SubtitleStyle.hasOpacity(bgOpacity)) {
-        Color(SubtitleStyle.backgroundArgb(bgOpacity))
-    } else {
-        Color.Black.copy(alpha = 0.45f)
+        if (styled && SubtitleStyle.hasColor(colorHex)) Color(SubtitleStyle.colorArgb(colorHex)) else Color.White
+    val boxColor = when {
+        styleOn == null -> Color.Transparent
+        styled && SubtitleStyle.hasOpacity(bgOpacity) -> Color(SubtitleStyle.backgroundArgb(bgOpacity))
+        else -> Color.Black.copy(alpha = 0.45f)
     }
-    val anchor = if (styleOn) position else SubtitleStyle.Position.DEFAULT
+    val anchor = if (styled) position else SubtitleStyle.Position.DEFAULT
 
     Box(
         modifier = modifier
@@ -340,7 +345,7 @@ private fun SubtitleOverlay(player: OwnTVPlayer, modifier: Modifier = Modifier, 
                 color = textColor,
                 fontSize = (18 * textScale * sizeScale).sp,
                 lineHeight = (23 * textScale * sizeScale).sp,
-                fontFamily = if (styleOn) font?.asComposeFamily() ?: FontFamily.SansSerif else FontFamily.SansSerif,
+                fontFamily = if (styled) font?.asComposeFamily() ?: FontFamily.SansSerif else FontFamily.SansSerif,
                 fontWeight = FontWeight.Medium,
                 shadow = Shadow(color = Color.Black, offset = Offset(0f, 2f), blurRadius = 6f),
             ),
@@ -370,15 +375,24 @@ private fun StyledSubtitleView(cues: List<Cue>, modifier: Modifier = Modifier) {
 
     AndroidView(
         modifier = modifier,
-        factory = { ctx -> SubtitleView(ctx) },
+        // Clean from the very first frame on: CaptionStyleCompat.DEFAULT paints an opaque black box
+        // behind every cue, which flashed black for ~0.1 s until DataStore emitted the user's
+        // style. Start transparent with a clean outline and never fall back to DEFAULT when a
+        // setting is only still loading.
+        factory = { ctx ->
+            SubtitleView(ctx).apply {
+                setApplyEmbeddedStyles(true)
+                setStyle(cleanCaptionStyle())
+                setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION)
+            }
+        },
         update = { view ->
-            val stock = CaptionStyleCompat.DEFAULT
             if (customColor || customBackground) {
                 view.setApplyEmbeddedStyles(false)
                 view.setStyle(
                     CaptionStyleCompat(
-                        if (customColor) SubtitleStyle.colorArgb(colorHex) else stock.foregroundColor,
-                        if (customBackground) SubtitleStyle.backgroundArgb(bgOpacity) else stock.backgroundColor,
+                        if (customColor) SubtitleStyle.colorArgb(colorHex) else android.graphics.Color.WHITE,
+                        if (customBackground) SubtitleStyle.backgroundArgb(bgOpacity) else android.graphics.Color.TRANSPARENT,
                         android.graphics.Color.TRANSPARENT,
                         CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                         android.graphics.Color.BLACK,
@@ -387,13 +401,28 @@ private fun StyledSubtitleView(cues: List<Cue>, modifier: Modifier = Modifier) {
                 )
             } else {
                 view.setApplyEmbeddedStyles(true)
-                view.setStyle(stock)
+                view.setStyle(cleanCaptionStyle())
             }
             view.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * textScale)
             view.setCues(cues)
         },
     )
 }
+
+/**
+ * White text with a black outline and no box, instead of [CaptionStyleCompat.DEFAULT]'s opaque black
+ * background: the clean look cues keep while the user's subtitle style is loading (and when they
+ * never asked for a background box).
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun cleanCaptionStyle(): CaptionStyleCompat = CaptionStyleCompat(
+    android.graphics.Color.WHITE,
+    android.graphics.Color.TRANSPARENT,
+    android.graphics.Color.TRANSPARENT,
+    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+    android.graphics.Color.BLACK,
+    null,
+)
 
 private fun SubtitleStyle.Position.alignment(): Alignment = when {
     isTop && isLeft -> Alignment.TopStart
