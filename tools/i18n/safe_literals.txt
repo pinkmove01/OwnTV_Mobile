@@ -212,6 +212,9 @@
 1	log	app/src/main/java/tv/own/owntv/mobile/ui/player/PlayerScreen.kt	${res.getString(row.label.titleRes)}: ${row.value.displayText(res)}
 1	mime	app/src/main/java/tv/own/owntv/mobile/ui/player/PlayerScreen.kt	*/*
 1	log	app/src/main/java/tv/own/owntv/mobile/ui/player/PlayerScreen.kt	?
+1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/player/PlayerScreen.kt	owntv_player_prefs
+1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/player/PlayerScreen.kt	player_brightness
+1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/player/PlayerScreen.kt	player_volume
 1	file-path	app/src/main/java/tv/own/owntv/mobile/ui/player/PlayerScreen.kt	subtitles
 2	log	app/src/main/java/tv/own/owntv/mobile/ui/player/PlayerSeekBar.kt	rise
 2	log	app/src/main/java/tv/own/owntv/mobile/ui/player/PlayerSeekBar.kt	track

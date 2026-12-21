@@ -120,6 +120,7 @@ fun MobileShell(
     navController: NavHostController = rememberNavController(),
 ) {
     val shellViewModel: ShellViewModel = koinViewModel()
+    val libraryCategories: LibraryCategoriesRequest = koinInject()
     val sportsPlayback: SportsPlayback = koinInject()
     val sections by shellViewModel.visibleSections.collectAsStateWithLifecycle()
 
@@ -488,15 +489,23 @@ fun MobileShell(
             if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
         // ≥ 600 dp wide: the floating glass rail on the left, full height, with the header and the page
-        // beside it — compact on a phone held sideways, with the mark, Search and the avatar on a tablet.
-        val railRoom = if (useRail && !fullscreen) (if (compactRail) 70.dp else 84.dp) else 0.dp
+        // beside it — compact on a phone held sideways, with Search and the avatar on a tablet.
+        // 12 dp start margin + the rail width (64 / 72 dp) + 0 / 14 dp of space before the page.
+        val railRoom = if (useRail && !fullscreen) (if (compactRail) 76.dp else 98.dp) else 0.dp
         if (useRail && !fullscreen) {
             StageRail(
                 destinations = destinations,
                 current = current,
                 compact = compactRail,
                 profile = loadedProfiles.firstOrNull { it.id == activeId },
-                onClick = { navController.onNavClick(it, current, shellViewModel, sportsPlayback) },
+                onClick = { destination ->
+                    // Movies and Series open with the category sheet already up; the screen takes
+                    // this request once, so rotation or dismissing it never reopens it.
+                    if (destination == MobileDestination.MOVIES || destination == MobileDestination.SERIES) {
+                        libraryCategories.request(destination.route)
+                    }
+                    navController.onNavClick(destination, current, shellViewModel, sportsPlayback)
+                },
                 onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
                 onAvatar = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
                 modifier = Modifier.align(Alignment.CenterStart),

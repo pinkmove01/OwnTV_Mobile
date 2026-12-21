@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -130,6 +131,20 @@ sealed interface StartupTarget {
 
     /** The chosen channel is gone — the playlist dropped it, or a re-sync renamed it. */
     data object ChannelUnavailable : StartupTarget
+}
+
+/**
+ * A sidebar tap on Movies or Series asks that screen to open its category sheet once, right after
+ * it arrives. The shell sets the pending route on the rail tap; LibraryScreen consumes it on first
+ * composition, so rotation and later visits do not reopen the sheet and dismissing it keeps it closed.
+ */
+class LibraryCategoriesRequest {
+    private val _pending = MutableStateFlow<String?>(null)
+    val pending: StateFlow<String?> = _pending
+
+    fun request(route: String) { _pending.value = route }
+
+    fun consume(route: String) { if (_pending.value == route) _pending.value = null }
 }
 
 /**

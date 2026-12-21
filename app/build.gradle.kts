@@ -50,11 +50,12 @@ android {
         applicationId = "tv.own.owntv.mobile"
         minSdk = 26
         targetSdk = 36
-        // CI injects these from the git tag, exactly as in the TV app. The fallbacks are only used
-        // by local/debug builds and are pinned HIGH so a dev APK is always "newer" than a published
-        // release and installs straight over it.
-        versionCode = (System.getenv("VERSION_CODE") ?: "99999").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "99.99.99"
+        // This fork's custom APK carries a Korean version name and a code above the upstream dev
+        // build (99999), so it installs straight over the earlier v3 / bf3fb93 APK without
+        // uninstalling. CI's dev VERSION_NAME/VERSION_CODE (99.99.99 / 99999) are intentionally not
+        // used here: the workflow still runs, but the APK reports 버전01 (100001).
+        versionCode = 100001
+        versionName = "버전01"
 
         // The three switches core reads through CoreBuildInfo. Same resolution order as the TV app:
         // env var (CI) > Gradle property > the out-of-repo properties file.

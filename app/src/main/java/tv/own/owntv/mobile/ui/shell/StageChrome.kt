@@ -318,10 +318,11 @@ fun StageNavBar(
 }
 
 /**
- * The rail (`railH`): a floating glass column 58 dp wide on a 29 dp radius, 12 dp from the left edge and
- * centred on the screen, its items 40 dp wide on a 14 dp radius — the current place in the accent on a 14% tile.
- * [compact] (a phone held sideways): 34 dp items, nothing but the places, set 12 dp below the centre. A tablet's
- * has the app's mark on top, Search first, 40 dp items and the avatar at the bottom.
+ * The rail (`railH`): a floating glass column 72 dp wide on a 36 dp radius, 12 dp from the left edge and
+ * centred on the screen, its items 54 × 50 dp on an 18 dp radius with 30 dp icons — the current place in
+ * the accent on a 14% tile. [compact] (a phone held sideways): a 64 dp column with 46 × 36 dp items and
+ * 24 dp icons, nothing but the places, set 24 dp below the centre. A tablet's has Search first (no mark
+ * above it), the larger items and the avatar at the bottom.
  */
 @Composable
 fun StageRail(
@@ -336,14 +337,17 @@ fun StageRail(
 ) {
     val palette = LocalStagePalette.current
     val accent = stageAccent.accent
-    val itemHeight = if (compact) 34.dp else 40.dp
+    val railWidth = if (compact) 64.dp else 72.dp
+    val itemWidth = if (compact) 46.dp else 54.dp
+    val itemHeight = if (compact) 36.dp else 50.dp
+    val iconSize = if (compact) 24.dp else 30.dp
     @Composable
     fun Item(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onTap: () -> Unit) {
         val interaction = remember { MutableInteractionSource() }
         Box(
             Modifier
-                .size(40.dp, itemHeight)
-                .clip(RoundedCornerShape(14.dp))
+                .size(itemWidth, itemHeight)
+                .clip(RoundedCornerShape(if (compact) 14.dp else 18.dp))
                 .then(if (on) Modifier.background(accent.copy(alpha = 0.14f)) else Modifier)
                 .stageClickable(interaction, onTap, null, Role.Tab)
                 .semantics {
@@ -351,27 +355,26 @@ fun StageRail(
                     contentDescription = label
                 },
             contentAlignment = Alignment.Center,
-        ) { StageIcon(icon, 19.dp, if (on) accent else palette.navText) }
+        ) { StageIcon(icon, iconSize, if (on) accent else palette.navText) }
     }
     Column(
         modifier
             .padding(start = 12.dp, top = if (compact) 24.dp else 0.dp)
-            .width(58.dp)
-            .stageGlass(RoundedCornerShape(29.dp))
+            .width(railWidth)
+            .stageGlass(RoundedCornerShape(railWidth / 2))
             // A big display size can make even the compact rail taller than a sideways phone: it scrolls then.
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 10.dp),
+            .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (!compact) {
-            tv.own.owntv.mobile.ui.components.BrandMark(tv.own.owntv.mobile.ui.components.rememberAppliedIcon(), 30.dp, Modifier.padding(bottom = 6.dp))
             Item(MobileIcons.Search, stringResource(R.string.common_nav_search), false, onSearch)
         }
         destinations.forEach { destination ->
             Item(destination.railIcon, stringResource(destination.labelRes), destination == current) { onClick(destination) }
         }
-        if (!compact) Box(Modifier.padding(top = 6.dp)) { ShellAvatar(profile, onAvatar) }
+        if (!compact) Box(Modifier.padding(top = 6.dp)) { ShellAvatar(profile, onAvatar, diameter = 36.dp) }
     }
 }
 

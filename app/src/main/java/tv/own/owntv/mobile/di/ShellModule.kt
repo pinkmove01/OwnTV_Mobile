@@ -18,6 +18,7 @@ import tv.own.owntv.mobile.ui.profiles.ProfilesViewModel
 import tv.own.owntv.mobile.ui.screens.ContentActions
 import tv.own.owntv.mobile.ui.screens.settings.BackupViewModel
 import tv.own.owntv.mobile.ui.setup.SetupViewModel
+import tv.own.owntv.mobile.ui.shell.LibraryCategoriesRequest
 import tv.own.owntv.mobile.ui.shell.ShellViewModel
 import tv.own.owntv.mobile.ui.shell.StartupLiveSelection
 
@@ -30,6 +31,8 @@ val shellModule = module {
     single { MobileExternalPlayer(androidContext()) }
     // Set by the shell on launch, taken by Live TV when it opens — neither owns the other.
     singleOf(::StartupLiveSelection)
+    // Set by a sidebar tap on Movies/Series, taken once by the library screen it opens.
+    singleOf(::LibraryCategoriesRequest)
     viewModelOf(::ShellViewModel)
     // Category locks: each browse screen's PIN prompts, and the app-wide relock on leaving the app or
     // changing profile. On the main thread, because what it seals it stops in the players.

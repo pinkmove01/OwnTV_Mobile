@@ -3,9 +3,11 @@ package tv.own.owntv.mobile.ui.player
 import androidx.compose.runtime.produceState
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.mobile.ui.components.CategoryPickerSheet
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Build
 import android.content.res.Configuration
+import android.provider.Settings as AndroidSettings
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -90,6 +92,7 @@ import androidx.compose.ui.semantics.Role
 import tv.own.owntv.mobile.ui.screens.library.VodTuner
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
 import tv.own.owntv.player.ErrorInfo
+import tv.own.owntv.player.PlaybackEngine
 import tv.own.owntv.player.PlaybackErrorLog
 import tv.own.owntv.player.PlaybackFailure
 import tv.own.owntv.player.ZoomMode
@@ -113,6 +116,11 @@ private const val SPEED_HOLD = 2.0
 
 /** How many notches the brightness slide is divided into for its haptic tick. */
 private const val NOTCHES = 20
+
+/** Player-owned preferences (brightness and the last player-level volume). */
+private const val PLAYER_PREFS = "owntv_player_prefs"
+private const val KEY_PLAYER_BRIGHTNESS = "player_brightness"
+private const val KEY_PLAYER_VOLUME = "player_volume"
 
 /**
  * The picture, full screen, with everything on top of it.
@@ -151,6 +159,7 @@ fun PlayerScreen(
     // The engine actually holding the stream. For VOD and for live-on-mpv this is a thin delegate
     // over `player`, so nothing changes there; on live-on-ExoPlayer it is the other engine.
     val activeEngine by tuner.activeEngine.collectAsStateWithLifecycle()
+    val engineVolume by activeEngine.volume.collectAsStateWithLifecycle()
     val castEngine by cast.engine.collectAsStateWithLifecycle()
     val castDevice by cast.deviceName.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
@@ -197,6 +206,7 @@ fun PlayerScreen(
     // The sleep timer's "End of episode" stops there, so there is no next to count down to.
     val stopsAtItemEnd by player.stopsAtItemEnd.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val playerPrefs = remember(context) { context.getSharedPreferences(PLAYER_PREFS, Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
 
     // Multiview. Off by default and opt-in, so the button is not even drawn until the user has
@@ -480,7 +490,14 @@ fun PlayerScreen(
     LaunchedEffect(sheet) { if (sheet != PlayerSheet.CHANNELS) playerCategory = null }
     val recordWatchingEnabled by settings.recordWhatImWatching.collectAsStateWithLifecycle(initialValue = false)
     val playerRecording by tuner.playerRecording.collectAsStateWithLifecycle()
-    var brightness by remember { mutableFloatStateOf(0.5f) }
+    // The player's brightness is remembered across videos and launches; until the user picks one,
+    // the system brightness is shown and the window is left untouched (NONE) instead of forcing 50%.
+    val savedBrightness = remember(playerPrefs) {
+        playerPrefs.getFloat(KEY_PLAYER_BRIGHTNESS, 0f).takeIf { it > 0f }?.coerceIn(0.01f, 1f)
+    }
+    var brightness by remember { mutableFloatStateOf(savedBrightness ?: systemBrightness(context)) }
+    // While a HUD mute is on, the volume observer below must not immediately undo the mute.
+    val userMuted = remember { mutableStateOf(false) }
     var hud by remember { mutableStateOf<GestureFeedback?>(null) }
     // Which *showing* this is, counted up on every one. Two forward double taps at the same seek step
     // produce an equal `GestureFeedback.Skip`, and Compose compares state by value: the second tap was
@@ -535,6 +552,12 @@ fun PlayerScreen(
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
             }
+        }
+        // Re-apply the brightness last chosen in the player. With no stored value the window keeps
+        // the system brightness (onDispose restores NONE), so a fresh video is never forced dark.
+        val saved = playerPrefs.getFloat(KEY_PLAYER_BRIGHTNESS, 0f)
+        if (window != null && saved > 0f) {
+            window.attributes = window.attributes.apply { screenBrightness = saved.coerceIn(0.01f, 1f) }
         }
         // Hiding once is not enough either: the keyboard in the channel-number field pulls the bars
         // back up with it, and they do not always leave again when it goes. Anything that puts them
@@ -610,9 +633,35 @@ fun PlayerScreen(
 
     fun setBrightness(value: Float) {
         brightness = value.coerceIn(0.01f, 1f)
+        playerPrefs.edit().putFloat(KEY_PLAYER_BRIGHTNESS, brightness).apply()
         val window = activity?.window ?: return
         window.attributes = window.attributes.apply { screenBrightness = brightness }
     }
+
+    // The player's own level (>100 % boost included) is reset to the default when a new video or
+    // channel starts. Keep the last audible level and put it back whenever the engine resets it.
+    // Mute (0) stays momentary: it is not written over the saved level, and a new playback starts
+    // at the saved level rather than silently muted.
+    fun rememberVolume(level: Int) {
+        if (!activeEngine.playsLocally) return
+        if (level > 0) {
+            userMuted.value = false
+            playerPrefs.edit().putInt(KEY_PLAYER_VOLUME, level).apply()
+        } else {
+            userMuted.value = true
+        }
+    }
+    val playbackKey: Any? = channel?.let { it.id to isLive } ?: film?.let { it.itemId to it.title }
+    LaunchedEffect(activeEngine, playbackKey) { userMuted.value = false }
+    LaunchedEffect(activeEngine, engineVolume, userMuted.value) {
+        val preferred = playerPrefs.getInt(KEY_PLAYER_VOLUME, 0)
+        if (!userMuted.value && activeEngine.playsLocally && preferred in 1..150 && engineVolume != preferred) {
+            activeEngine.adjustVolume(preferred - engineVolume)
+        }
+    }
+    // The volume sheet adjusts user volume directly, so hand it an engine whose deliberate volume
+    // changes are remembered too; everything else is delegated unchanged.
+    val sheetEngine = VolumeRememberingEngine(activeEngine) { level -> rememberVolume(level) }
 
     /** A short tick when a gesture crosses a step: a volume notch, a skip firing, fast play engaging. */
     fun tick() {
@@ -724,6 +773,7 @@ fun PlayerScreen(
                         }
                         showHud(GestureFeedback.Level(volume = true, percent = swipe.percent()))
                     }
+                    rememberVolume(activeEngine.volume.value)
                 },
                 onPinch = { zoomIn ->
                     val mode = if (zoomIn) ZoomMode.FILL else ZoomMode.FIT
@@ -753,6 +803,7 @@ fun PlayerScreen(
                 },
                 onTwoFingerTap = {
                     activeEngine.toggleMute()
+                    rememberVolume(activeEngine.volume.value)
                     // Silence has no level to show; coming back out of it, the level is the answer.
                     showHud(
                         if (activeEngine.volume.value == 0) {
@@ -1239,7 +1290,7 @@ fun PlayerScreen(
     sheet.takeIf { !inPip && multiview == null && (it != PlayerSheet.CHANNELS || playerCategory != null) }?.let { open ->
         PlayerSheetHost(
             sheet = open,
-            player = activeEngine,
+            player = sheetEngine,
             channels = if (open == PlayerSheet.CHANNELS) playerChannels else siblings,
             channelsTitle = playerCategories.firstOrNull { it.first == playerCategory }?.second,
             brightness = brightness,
@@ -1354,6 +1405,34 @@ private fun NextEpisodeCard(
             TextButton(onClick = onPlayNow) { Text(stringResource(R.string.player_play_now)) }
             TextButton(onClick = onCancel) { Text(stringResource(if (atCredits) R.string.player_watch_credits else R.string.common_cancel)) }
         }
+    }
+}
+
+/** The phone's current screen brightness as a 0–1 fraction, for the slider before the user picks one. */
+private fun systemBrightness(context: Context): Float {
+    val value = runCatching {
+        AndroidSettings.System.getInt(context.contentResolver, AndroidSettings.System.SCREEN_BRIGHTNESS)
+    }.getOrNull() ?: return 0.5f
+    if (value <= 0) return 0.5f
+    return (value / 255f).coerceIn(0.01f, 1f)
+}
+
+/**
+ * The active engine as the player's sheets see it: a deliberate volume or mute change made in the
+ * volume sheet is reported to [onUserVolume] so the last level can be remembered across videos.
+ */
+private class VolumeRememberingEngine(
+    private val base: PlaybackEngine,
+    private val onUserVolume: (Int) -> Unit,
+) : PlaybackEngine by base {
+    override fun adjustVolumeByUser(delta: Int) {
+        base.adjustVolumeByUser(delta)
+        onUserVolume(base.volume.value)
+    }
+
+    override fun toggleMute() {
+        base.toggleMute()
+        onUserVolume(base.volume.value)
     }
 }
 

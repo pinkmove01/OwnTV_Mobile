@@ -75,6 +75,7 @@ import tv.own.owntv.mobile.ui.screens.home.formatYear
 import tv.own.owntv.mobile.ui.screens.live.CategoryRestoreConfirm
 import tv.own.owntv.mobile.ui.screens.live.LiveCategoryMenu
 import tv.own.owntv.core.categorylock.SealedCategoryAction
+import tv.own.owntv.mobile.ui.shell.LibraryCategoriesRequest
 import tv.own.owntv.mobile.ui.shell.ProvidePageCrumb
 import tv.own.owntv.mobile.ui.shell.PageCrumb
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
@@ -161,6 +162,15 @@ fun LibraryScreen(
     var menuFor by remember { mutableStateOf<VodItem?>(null) }
     var sortOpen by remember { mutableStateOf(false) }
     var categoriesOpen by remember { mutableStateOf(false) }
+    // A sidebar tap on Movies / Series asks for the category sheet once, as soon as the screen opens.
+    val categoriesRequest: LibraryCategoriesRequest = koinInject()
+    val pendingCategories by categoriesRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(route, pendingCategories) {
+        if (pendingCategories == route) {
+            categoriesRequest.consume(route)
+            categoriesOpen = true
+        }
+    }
     var categoryMenuFor by remember { mutableStateOf<VodCategory?>(null) }
     var restoreFor by remember { mutableStateOf<VodCategory?>(null) }
     val lock = tv.own.owntv.mobile.ui.categorylock.rememberCategoryLock(
