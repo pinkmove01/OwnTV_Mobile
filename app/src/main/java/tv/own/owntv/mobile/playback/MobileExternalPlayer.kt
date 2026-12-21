@@ -25,7 +25,7 @@ import tv.own.owntv.mobile.R
  * lets the system resolve it. On some tablets the resolver's "Open links with" dialog then leaves
  * out a player that is installed — MX Player, for example, is missing when the stream is offered
  * as `application/x-mpegURL` or `content://`, because its manifest does not list that exact
- * shape. This launcher sends the generic `video/*` (or `audio/*`) type instead, opens a chooser,
+ * shape. This launcher sends the generic video or audio MIME type instead, opens a chooser,
  * and copies every installed known video player onto the chooser as an explicit
  * [Intent.EXTRA_INITIAL_INTENTS] entry, so a player the resolver skips is still one tap away.
  *
@@ -129,7 +129,7 @@ class MobileExternalPlayer(private val context: Context) {
      * A copy of [base] aimed at [pkg], or null when the package is not installed.
      *
      * First try the real intent inside that package; a player whose filter names another shape
-     * (https where the stream is content://, or the generic video/* where the stream is .m3u8) is
+     * (https where the stream is content://, or a generic video type where the stream is .m3u8) is
      * then probed with the generic shapes. Once the activity is known, the base intent is started
      * explicitly on it — the player reads the URI out of the intent either way. If nothing matched
      * but the package is installed and launchable, the base intent with only the package set is
