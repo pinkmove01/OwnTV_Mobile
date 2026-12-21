@@ -226,6 +226,10 @@ private val LEAF_ROWS: List<Pair<SettingsLeaf, Int>> = listOf(
     SettingsLeaf.OPEN_SUBTITLES to R.string.settings_delete_subtitles,
     SettingsLeaf.SUBTITLE_APPEARANCE to R.string.settings_subtitle_size,
     SettingsLeaf.SUBTITLE_APPEARANCE to R.string.settings_subtitle_font,
+    // Custom 버전04: the external .ttf/.otf font row (and its clear row) and the vertical slider.
+    SettingsLeaf.SUBTITLE_APPEARANCE to R.string.settings_subtitle_external_font,
+    SettingsLeaf.SUBTITLE_APPEARANCE to R.string.settings_subtitle_external_font_clear,
+    SettingsLeaf.SUBTITLE_APPEARANCE to R.string.settings_subtitle_vertical_position,
     SettingsLeaf.SUBTITLE_APPEARANCE to R.string.settings_subtitle_color_short,
     SettingsLeaf.SUBTITLE_APPEARANCE to R.string.settings_subtitle_position_short,
     SettingsLeaf.SUBTITLE_APPEARANCE to R.string.settings_subtitle_background_transparency,
