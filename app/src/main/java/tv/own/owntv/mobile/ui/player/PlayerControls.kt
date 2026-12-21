@@ -313,8 +313,8 @@ private fun TopRow(
                 Modifier.align(Alignment.CenterStart),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White)
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
             }
@@ -343,8 +343,8 @@ private fun TopRow(
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White)
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
                 TopTitle(
@@ -376,8 +376,8 @@ private fun TopRightControls(showClock: Boolean, watchingWallMs: State<Long?>, o
             modifier = Modifier.padding(horizontal = MobileDimens.GapTiny),
         )
     }
-    IconButton(onClick = onLock) {
-        Icon(MobileIcons.Lock, stringResource(R.string.player_lock_screen), tint = Color.White)
+    IconButton(onClick = onLock, modifier = Modifier.size(40.dp)) {
+        Icon(MobileIcons.Lock, stringResource(R.string.player_lock_screen), tint = Color.White, modifier = Modifier.size(22.dp))
     }
     // Always light: this one sits over the picture, and the picture is never a light surface.
     // It shows itself only when a receiver is actually within reach — the SDK's own behaviour,
@@ -415,7 +415,7 @@ private fun TopTitle(
                 contentScale = ContentScale.Fit,
                 alignment = if (centered) Alignment.Center else Alignment.CenterStart,
                 onState = { if (it is AsyncImagePainter.State.Error) onTitleArtFailed() },
-                modifier = Modifier.fillMaxWidth().height(40.dp),
+                modifier = Modifier.fillMaxWidth().height(32.dp),
             )
         } else {
             Text(
@@ -511,7 +511,7 @@ private fun TransportRow(
         RoundControl(
             icon = if (playing) MobileIcons.Pause else MobileIcons.PlayArrow,
             labelRes = R.string.settings_remote_action_play_pause,
-            size = 68.dp,
+            size = 54.dp,
             onClick = { player.togglePlayPause() },
         )
         if (!isLive) {
@@ -532,8 +532,9 @@ private fun TransportRow(
 private fun RoundControl(
     icon: ImageVector,
     labelRes: Int,
-    // 48 dp, not the television's 44: this one is hit with a thumb.
-    size: Dp = 48.dp,
+    // Custom 버전05: 40 dp (was 48), so the centre transport pill is compact and sleek while still
+    // comfortable to tap; the play button is 54 dp (was 68).
+    size: Dp = 40.dp,
     onClick: () -> Unit,
 ) {
     IconButton(

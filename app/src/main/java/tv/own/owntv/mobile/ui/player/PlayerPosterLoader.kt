@@ -36,7 +36,10 @@ internal const val POSTER_FADE_MS = 420
  * copy of itself, with a spinner underneath, shown while a film or episode starts playing.
  *
  * Custom 버전03. Custom 버전04: the poster card is about half the screen (52 % of the viewport's
- * height, keeping the poster's 2:3 shape) instead of the small card it used to be.
+ * height, keeping the poster's 2:3 shape) instead of the small card it used to be. Custom 버전05:
+ * the poster is noticeably larger (70 % of the viewport's height, up to ~72 %, and never wider
+ * than half the viewport) with a compact spinner tucked right below it, so on a wide landscape
+ * tablet it visually fills about half the screen.
  *
  * Drawn only while [posterUrl] is a real address — a title without one goes straight to the picture.
  */
@@ -51,8 +54,9 @@ internal fun PlayerPosterLoader(
         contentAlignment = Alignment.Center,
     ) {
         // Read from the BoxWithConstraintsScope here: inside the Column it is out of reach.
-        // Half a screen tall, never wider than three quarters of it on a narrow portrait display.
-        val posterHeight = minOf(maxHeight * 0.52f, maxWidth * 0.75f)
+        // Custom 버전05: about 70 % of the screen tall (up to ~72 %), and never wider than half the
+        // screen, keeping the poster's 2:3 shape so it grows much larger on wide screens.
+        val posterHeight = minOf(maxHeight * 0.70f, maxWidth * 0.50f * 3f / 2f)
         val posterWidth = posterHeight * 2f / 3f
         // Soft dark backdrop from the poster itself.
         AsyncImage(
@@ -92,8 +96,8 @@ internal fun PlayerPosterLoader(
             }
             CircularProgressIndicator(
                 color = Color.White,
-                strokeWidth = 3.dp,
-                modifier = Modifier.padding(top = 18.dp).size(32.dp),
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.padding(top = 10.dp).size(24.dp),
             )
         }
     }

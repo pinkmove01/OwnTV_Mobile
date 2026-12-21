@@ -523,9 +523,9 @@ fun MobileShell(
                     Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = if (wideBar) 20.dp else 10.dp,
-                            end = if (wideBar) 20.dp else 10.dp,
-                            bottom = maxOf(10.dp, navBottom),
+                            start = if (wideBar) 16.dp else 8.dp,
+                            end = if (wideBar) 16.dp else 8.dp,
+                            bottom = maxOf(8.dp, navBottom),
                         ),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {

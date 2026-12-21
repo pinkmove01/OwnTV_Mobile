@@ -73,14 +73,14 @@ import tv.own.owntv.mobile.ui.theme.SquircleShape
  * cannot frost the *video*. With Glass on it gets the glass's light instead — the moulded rim, the
  * top sheen, the far edge and the cast shadow — over the same black fill.
  */
-// Custom 버전04: the control panes over the picture use the same translucent light-lavender glass
-// (옅은 보라 반투명) as the bottom navigation bar, so the video shows through while white icons and text
-// stay crisp (was black at 0.30 in 버전03, 0.55 before that).
-private val DockFill = tv.own.owntv.mobile.ui.shell.LavenderGlassFill
-private val DockRim = tv.own.owntv.mobile.ui.shell.LavenderGlassRim
+// Custom 버전05: the control panes over the picture use the same neutral, colorless translucent
+// glass as the bottom navigation bar — a quiet black tint with a crisp white hairline rim, no
+// lavender (the tint of 버전04 is gone) — and are more compact so they cover less of the picture.
+private val DockFill = tv.own.owntv.mobile.ui.shell.GlassFill
+private val DockRim = tv.own.owntv.mobile.ui.shell.GlassRim
 
-internal val DockShape: Shape = SquircleShape(22.dp)
-internal val CapsuleShape: Shape = SquircleShape(44.dp)
+internal val DockShape: Shape = SquircleShape(18.dp)
+internal val CapsuleShape: Shape = SquircleShape(34.dp)
 private val ButtonShape: Shape = SquircleShape(14.dp)
 
 /** Idle white: bright enough to read on a bright scene, quiet enough not to fight the picture. */
@@ -160,7 +160,7 @@ internal fun PlayerDock(modifier: Modifier = Modifier, content: @Composable Colu
     Column(
         modifier
             .playerPane(DockShape)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         content = content,
     )
 }
@@ -172,9 +172,9 @@ internal fun TransportCapsule(modifier: Modifier = Modifier, content: @Composabl
         modifier
             .clip(CapsuleShape)
             .playerPane(CapsuleShape)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         content = content,
     )
 }
@@ -239,14 +239,14 @@ internal fun CtrlButton(
     val tint = if (active) LocalAccentOnVideo.current else if (held) Color.White else OnVideo
     Row(
         modifier
-            .height(48.dp)
-            .widthIn(min = 48.dp)
+            .height(40.dp)
+            .widthIn(min = 40.dp)
             .clip(ButtonShape)
             .holdToReveal(label, onExpanded = { held = it }, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -265,15 +265,15 @@ internal fun PlayerExitButton(
     val tint = if (held) Color.White else OnVideo
     Row(
         modifier
-            .height(48.dp)
-            .widthIn(min = 48.dp)
+            .height(40.dp)
+            .widthIn(min = 40.dp)
             .clip(ButtonShape)
             .holdToReveal(label, onExpanded = { held = it }, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Icon(MobileIcons.ArrowBack, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Icon(MobileIcons.ArrowBack, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
@@ -309,14 +309,14 @@ private fun TextControl(
     val tint = if (active) LocalAccentOnVideo.current else if (held) Color.White else OnVideo
     Row(
         Modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = 40.dp)
             .clip(ButtonShape)
             .holdToReveal(label, onExpanded = { held = it }, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
         // The value IS the glyph here - "1.5x" and "EXO" already say what the button is. The
         // control's *name* is never drawn, same as CtrlButton: it lives in the semantics only.
         Text(text, style = MaterialTheme.typography.labelLarge, color = tint, fontWeight = FontWeight.SemiBold)
@@ -336,7 +336,7 @@ internal fun ChannelLogo(
     logoUrl: String?,
     title: String?,
     modifier: Modifier = Modifier,
-    size: Dp = 46.dp,
+    size: Dp = 36.dp,
     number: Int? = null,
 ) {
     Box(
@@ -388,7 +388,7 @@ internal fun PlayerToast(modifier: Modifier = Modifier, content: @Composable Col
         modifier
             .clip(ToastShape)
             .playerPane(ToastShape, ToastLight)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
     )

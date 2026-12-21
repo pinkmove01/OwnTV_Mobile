@@ -244,28 +244,28 @@ private fun HomeHeadingText(heading: HomeHeading) {
 }
 
 /**
- * Custom 버전04: the bottom bar and the player chrome share one translucent light-lavender glass
- * (옅은 보라 반투명) so the page or the picture shows through while white / soft-lavender glyphs stay
- * crisp.
+ * Custom 버전05: the bottom bar and the player chrome share one neutral, colorless translucent glass
+ * — a quiet black tint with a crisp white hairline rim, no lavender — so the page or the picture
+ * shows through while white glyphs stay crisp.
  */
-internal val LavenderGlassFill = Color(0xFFBFA8FF).copy(alpha = 0.22f)
-internal val LavenderGlassRim = Color(0xFFD6C8FF).copy(alpha = 0.28f)
-internal val LavenderActiveTile = Color(0xFFD6C8FF).copy(alpha = 0.22f)
-internal val LavenderInk = Color(0xFFF3EEFF).copy(alpha = 0.86f)
-internal val LavenderInkActive = Color.White
+internal val GlassFill = Color.Black.copy(alpha = 0.24f)
+internal val GlassRim = Color.White.copy(alpha = 0.16f)
+internal val GlassActiveTile = Color.White.copy(alpha = 0.16f)
+internal val GlassInk = Color.White.copy(alpha = 0.82f)
+internal val GlassInkActive = Color.White
 
-/** A translucent light-lavender pane: the same fill and rim the player's dock uses (버전04). */
-private fun Modifier.lavenderBar(shape: Shape): Modifier =
+/** A colorless translucent glass pane: the same fill and rim the player's dock uses (버전05). */
+private fun Modifier.glassBar(shape: Shape): Modifier =
     this
         .clip(shape)
-        .background(LavenderGlassFill, shape)
-        .border(1.dp, LavenderGlassRim, shape)
+        .background(GlassFill, shape)
+        .border(1.dp, GlassRim, shape)
 
 /**
- * The bottom bar (`.ph .nav`): a floating translucent light-lavender capsule, 48 dp (42 icons only),
- * its items 38 dp on a 14 dp radius. Custom 버전04: slimmer than before, Home at the far left and
- * Search at the far right (where More used to be); the middle tabs keep their Korean labels. The
- * current place is white on a soft-lavender tile with a 4 dp dot under it. A tap on the current place
+ * The bottom bar (`.ph .nav`): a floating colorless translucent glass capsule, 42 dp (37 icons only),
+ * its items 34 dp on a 12 dp radius. Custom 버전05: even slimmer than 버전04, Home at the far left
+ * and Search at the far right (where More used to be); the middle tabs keep their Korean labels. The
+ * current place is white on a soft-white tile with a 4 dp dot under it. A tap on the current place
  * sends its list to the top, as does a long press on any place.
  */
 @Composable
@@ -283,9 +283,9 @@ fun StageNavBar(
     Row(
         modifier
             .fillMaxWidth()
-            .height(if (labels) 48.dp else 42.dp)
-            .lavenderBar(shape)
-            .padding(horizontal = 4.dp),
+            .height(if (labels) 42.dp else 37.dp)
+            .glassBar(shape)
+            .padding(horizontal = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -301,9 +301,9 @@ fun StageNavBar(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .height(if (labels) 38.dp else 34.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .then(if (on) Modifier.background(LavenderActiveTile) else Modifier)
+                        .height(if (labels) 34.dp else 30.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
                         .stageClickable(interaction, { onClick(destination) }, { onLongClick(destination) }, Role.Tab)
                         .semantics {
                             selected = on
@@ -312,17 +312,17 @@ fun StageNavBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
                 ) {
-                    val tint = if (on) LavenderInkActive else LavenderInk
-                    StageIcon(destination.icon, 20.dp, tint)
+                    val tint = if (on) GlassInkActive else GlassInk
+                    StageIcon(destination.icon, 18.dp, tint)
                     if (showLabel) {
                         // Any language, any text size: a two-word label may take a second line, and a label
-                        // still too wide shrinks (to 7.5 sp) before it would cut a word (German at 130%).
+                        // still too wide shrinks (to 7 sp) before it would cut a word (German at 130%).
                         BasicText(
                             label,
-                            style = stageText(9.5f, 700, lineHeight = 1f).copy(color = tint, textAlign = TextAlign.Center),
+                            style = stageText(9f, 700, lineHeight = 1f).copy(color = tint, textAlign = TextAlign.Center),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 7.5.sp, maxFontSize = 9.5.sp, stepSize = 0.25.sp),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 9.sp, stepSize = 0.25.sp),
                             modifier = Modifier.padding(horizontal = 1.dp),
                         )
                     }
@@ -333,9 +333,9 @@ fun StageNavBar(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 1.dp)
-                            .stageShadow(LavenderInkActive, 6.dp, shape = CircleShape)
+                            .stageShadow(GlassInkActive, 6.dp, shape = CircleShape)
                             .size(4.dp)
-                            .background(LavenderInkActive, CircleShape),
+                            .background(GlassInkActive, CircleShape),
                     )
                 }
             }
@@ -346,25 +346,25 @@ fun StageNavBar(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .height(if (labels) 38.dp else 34.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .height(if (labels) 34.dp else 30.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .stageClickable(interaction, onSearch, null, Role.Button)
                     .semantics { contentDescription = searchLabel },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                StageIcon(MobileIcons.Search, 20.dp, LavenderInk)
+                StageIcon(MobileIcons.Search, 18.dp, GlassInk)
             }
         }
     }
 }
 
 /**
- * The wide bottom bar (a tablet, or a phone held sideways): a slim translucent light-lavender capsule
- * spanning the width of the screen along the bottom (Custom 버전04). Home (🏠) sits at the far left and
- * Search (🔍) at the far right, both icon-only; the places in between carry their short label beside
- * the icon so passengers can find them. The current place sits on a soft-lavender tile with white
- * glyphs, the same highlight as the phone's bar.
+ * The wide bottom bar (a tablet, or a phone held sideways): a slim colorless translucent glass capsule
+ * spanning the width of the screen along the bottom (Custom 버전05: more compact than 버전04). Home (🏠)
+ * sits at the far left and Search (🔍) at the far right, both icon-only; the places in between carry
+ * their short label beside the icon so passengers can find them. The current place sits on a soft-white
+ * tile with white glyphs, the same highlight as the phone's bar.
  *
  * [compact] (a phone held sideways) and a narrow split-screen fall back to the icon-only bar so
  * nothing is cramped. Each labelled item takes room in proportion to its word's length, so
@@ -385,45 +385,45 @@ fun StageWideNavBar(
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(if (compact) 46.dp else 54.dp)
-            .lavenderBar(shape),
+            .height(if (compact) 42.dp else 48.dp)
+            .glassBar(shape),
     ) {
         // A label beside every icon needs a tablet's width; compact and narrow windows keep icons only.
         val labelled = !compact && maxWidth >= 720.dp
         val roomy = labelled && maxWidth >= 1000.dp
         val iconSize = when {
-            compact -> 20.dp
-            roomy -> 22.dp
-            labelled -> 20.dp
-            else -> 21.dp
+            compact -> 18.dp
+            roomy -> 20.dp
+            labelled -> 18.dp
+            else -> 19.dp
         }
         val itemHeight = when {
-            compact -> 36.dp
-            roomy -> 42.dp
-            labelled -> 38.dp
-            else -> 36.dp
+            compact -> 32.dp
+            roomy -> 38.dp
+            labelled -> 34.dp
+            else -> 32.dp
         }
         val iconOnlyWidth = when {
-            compact -> 40.dp
-            labelled -> 44.dp
-            else -> 42.dp
+            compact -> 36.dp
+            labelled -> 40.dp
+            else -> 38.dp
         }
-        val labelSize = if (roomy) 12.5f else 10.5f
+        val labelSize = if (roomy) 11.5f else 10f
         val gap = when {
-            roomy -> 5.dp
-            labelled -> 4.dp
+            roomy -> 4.dp
+            labelled -> 3.dp
             else -> 0.dp
         }
         val itemPad = when {
-            roomy -> 9.dp
-            labelled -> 6.dp
+            roomy -> 8.dp
+            labelled -> 5.dp
             else -> 0.dp
         }
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (roomy) 10.dp else 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (roomy) 4.dp else 2.dp),
+                .padding(horizontal = if (roomy) 8.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (roomy) 3.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             destinations.forEach { destination ->
@@ -485,12 +485,12 @@ private fun WideNavItem(
     role: Role = Role.Tab,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val tint = if (on) LavenderInkActive else LavenderInk
+    val tint = if (on) GlassInkActive else GlassInk
     Row(
         modifier
             .height(itemHeight)
-            .clip(RoundedCornerShape(14.dp))
-            .then(if (on) Modifier.background(LavenderActiveTile) else Modifier)
+            .clip(RoundedCornerShape(12.dp))
+            .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
             .stageClickable(interaction, onTap, onLongClick, role)
             .semantics {
                 selected = on
@@ -508,7 +508,7 @@ private fun WideNavItem(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 8.5.sp, maxFontSize = labelSize.sp, stepSize = 0.25.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = labelSize.sp, stepSize = 0.25.sp),
             )
         }
     }
