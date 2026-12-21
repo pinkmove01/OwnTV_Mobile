@@ -251,6 +251,7 @@ fun PlayerControls(
                         engine = engine,
                         isLive = isLive,
                         goLive = if (isLive && behindLive) onGoLive else null,
+                        onBack = onBack,
                         onOpenSheet = onOpenSheet,
                         onMini = onMini,
                         audioOnly = audioOnly,
@@ -539,7 +540,8 @@ private fun LiveBar(
  * Each is a 48 dp square showing **its glyph and nothing else**. No control draws its name: the bar
  * sits over the picture on a phone-width screen and there is very little room, so a button that grew
  * sideways into a word pushed its neighbours off the end of the row. Every name is still published
- * to accessibility services — see `CtrlButton`.
+ * to accessibility services — see `CtrlButton`. The one exception is the custom `< 나가기` exit
+ * button at the very left, before the volume button, so passengers can find the way out.
  *
  * The order is core's `PlayerControl`, shared with the television (Feature H).
  */
@@ -551,6 +553,8 @@ private fun ToolBar(
     isLive: Boolean,
     /** The way back to the live edge, or null when the picture is already there. */
     goLive: (() -> Unit)?,
+    /** Stops playback and closes the player — the same action as Back. */
+    onBack: () -> Unit,
     onOpenSheet: (PlayerSheet) -> Unit,
     /** Shrink into the app's own mini player, still playing. */
     onMini: () -> Unit,
@@ -775,6 +779,7 @@ private fun ToolBar(
     val media = PlayerControl.clusterFor(tv = false, cluster = ControlCluster.MEDIA)
     val tools = PlayerControl.clusterFor(tv = false, cluster = ControlCluster.TOOLS)
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val exitLabel = stringResource(R.string.player_exit_label)
 
     if (landscape) {
         Row(
@@ -786,6 +791,8 @@ private fun ToolBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
             ) {
+                // The way out sits to the left of the volume button, with its `< 나가기` label drawn.
+                PlayerExitButton(label = exitLabel, onClick = onBack)
                 media.forEach { render(it) }
             }
             Row(
@@ -803,6 +810,7 @@ private fun ToolBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
         ) {
+            PlayerExitButton(label = exitLabel, onClick = onBack)
             (media + tools).forEach { render(it) }
         }
     }

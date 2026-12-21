@@ -55,6 +55,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tv.own.owntv.mobile.R
 import tv.own.owntv.mobile.ui.components.ChannelLogoImage
+import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.theme.LocalAccentOnVideo
 import tv.own.owntv.mobile.ui.theme.LocalGlass
 import tv.own.owntv.mobile.ui.theme.SquircleShape
@@ -243,6 +244,41 @@ internal fun CtrlButton(
         horizontalArrangement = Arrangement.Center,
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+    }
+}
+
+/**
+ * Leaving the player from the bottom bar: `< 나가기`. Unlike the glyph-only tools beside it, this
+ * one carries its name so the way out is easy to find to the left of the volume button. Tapping it
+ * does the same as Back — stop playback and close the player.
+ */
+@Composable
+internal fun PlayerExitButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var held by remember { mutableStateOf(false) }
+    val tint = if (held) Color.White else OnVideo
+    Row(
+        modifier
+            .height(48.dp)
+            .widthIn(min = 48.dp)
+            .clip(ButtonShape)
+            .holdToReveal(label, onExpanded = { held = it }, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(MobileIcons.ArrowBack, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = tint,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

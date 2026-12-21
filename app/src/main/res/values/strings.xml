@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Custom build (버전02): the player bottom bar's exit button, `< 나가기`, left of the volume
+         button. Kept in the app module because the pinned core 1.0.73 strings have no Korean
+         "나가기" entry (they only offer 뒤로 / 종료). Korean-only on purpose for this custom build. -->
+    <string name="player_exit_label" tools:ignore="MissingTranslation">나가기</string>
+</resources>
