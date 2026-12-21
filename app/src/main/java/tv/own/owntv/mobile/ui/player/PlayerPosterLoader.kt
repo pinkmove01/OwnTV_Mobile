@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -46,6 +47,8 @@ internal fun PlayerPosterLoader(
         modifier.background(Color(0xFF07090B)),
         contentAlignment = Alignment.Center,
     ) {
+        // Read from the BoxWithConstraintsScope here: inside the Column it is out of reach.
+        val posterWidth = (maxWidth * 0.22f).coerceIn(120.dp, 230.dp)
         // Soft dark backdrop from the poster itself.
         AsyncImage(
             model = posterUrl,
@@ -66,7 +69,6 @@ internal fun PlayerPosterLoader(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            val posterWidth = (maxWidth * 0.22f).coerceIn(120.dp, 230.dp)
             val shape = RoundedCornerShape(16.dp)
             Box(
                 Modifier
