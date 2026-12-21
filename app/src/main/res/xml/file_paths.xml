@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files MobileExternalPlayer may hand to an external player (authority ${applicationId}.fileprovider).
+     The download root is user-chosen and may live anywhere under shared storage, so the common roots
+     are exposed, exactly as the TV app's file_paths.xml does. -->
+<paths>
+    <!-- Downloaded movies/series/recordings shared with an external player. -->
+    <external-path name="shared_media" path="." />
+    <!-- A USB stick or SD card (/storage/<volume id>/…) is not under external-path. -->
+    <root-path name="volumes" path="storage/" />
+    <files-path name="files_root" path="." />
+    <cache-path name="cache_root" path="." />
+</paths>

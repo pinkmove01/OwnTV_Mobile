@@ -67,10 +67,10 @@ import tv.own.owntv.core.files.LocalFileKind
 import tv.own.owntv.core.files.LocalFileProgressStore
 import tv.own.owntv.core.files.LocalFiles
 import tv.own.owntv.core.files.labelRes
-import tv.own.owntv.core.player.ExternalPlayerLauncher
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.storage.StorageAccess
 import tv.own.owntv.mobile.R
+import tv.own.owntv.mobile.playback.MobileExternalPlayer
 import tv.own.owntv.mobile.ui.components.MobileBottomSheet
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.screens.library.VodTuner
@@ -371,7 +371,7 @@ internal fun FilesScreen(
             StageMenuItem(stringResource(R.string.content_play), onClick = { menu = null; play(file) }, icon = MobileIcons.PlayArrow)
             StageMenuItem(stringResource(R.string.content_epg_external_player), onClick = {
                 menu = null
-                ExternalPlayerLauncher(context).launchLocal(file)
+                MobileExternalPlayer(context).launchLocal(file)
             }, icon = MobileIcons.OpenInNew)
             StageMenuItem(stringResource(R.string.player_tool_info), onClick = { menu = null; details = file }, icon = MobileIcons.Info)
             if (file.location != playingPath) StageMenuItem(stringResource(R.string.common_delete), onClick = {

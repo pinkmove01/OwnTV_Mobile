@@ -56,6 +56,12 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- MobileExternalPlayer asks which installed apps can play a stream, then adds known video
+         players to its chooser as explicit entries. From Android 11 that answer only includes apps
+         matching a declared query, so every intent shape it asks about is listed here, and each
+         known player is named explicitly as well: a player whose own filter does not match the
+         stream's scheme/type (MX Player with an .m3u8 or content:// URI, for one) is still seen,
+         added to the chooser, and started on the stream. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -65,6 +71,61 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" android:mimeType="audio/*" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" android:mimeType="video/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:mimeType="video/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" android:mimeType="audio/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:mimeType="audio/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="rtsp" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="rtmp" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="video/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="audio/*" />
+        </intent>
+        <!-- Known external video players (MobileExternalPlayer.KNOWN_PLAYER_PACKAGES). -->
+        <package android:name="com.mxtech.videoplayer.ad" />
+        <package android:name="com.mxtech.videoplayer.pro" />
+        <package android:name="com.mxtech.videoplayer.beta" />
+        <package android:name="com.mxtech.videoplayer.gold" />
+        <package android:name="org.videolan.vlc" />
+        <package android:name="is.xyz.mpv" />
+        <package android:name="com.brouken.player" />
+        <package android:name="com.nousguide.android.rbtv" />
+        <package android:name="com.kmplayer.player" />
+        <package android:name="com.playit.videoplayer" />
+        <package android:name="com.bsplayer.bspandroid.free" />
+        <package android:name="com.newin.nplayer.pro" />
+        <package android:name="com.newin.nplayer.lite" />
+        <package android:name="com.archos.mediacenter.video" />
+        <package android:name="org.xbmc.kodi" />
+        <package android:name="com.plexapp.android" />
+        <package android:name="com.instantbits.cast.webvideo" />
+        <package android:name="com.sec.android.app.videoplayer" />
+        <package android:name="com.samsung.android.video" />
+        <package android:name="com.miui.videoplayer" />
+        <package android:name="com.google.android.videos" />
+        <package android:name="com.huawei.hwvideo" />
     </queries>
 
     <application
@@ -104,6 +165,21 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_paths" />
+        </provider>
+
+        <!-- MobileExternalPlayer hands a downloaded film or recording to an external player through
+             this FileProvider (authority ${applicationId}.fileprovider, the same suffix core's
+             launcher uses). A subclass rather than androidx's FileProvider class directly, so it
+             does not collide with the backup provider above in the manifest. res/xml/file_paths.xml
+             exposes the shared-storage roots a download can live under. -->
+        <provider
+            android:name=".playback.ExternalPlayerFileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
         </provider>
 
         <!-- One launcher activity per icon colour (core's AppIcon); AppIconSwitcher keeps exactly one

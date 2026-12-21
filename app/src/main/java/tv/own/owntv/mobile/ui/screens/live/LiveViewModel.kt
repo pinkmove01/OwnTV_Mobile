@@ -63,7 +63,6 @@ import tv.own.owntv.core.live.liveRestoreKey
 import tv.own.owntv.core.live.serialize
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.parser.XtEpgEntry
-import tv.own.owntv.core.player.ExternalPlayerLauncher
 import tv.own.owntv.core.repository.ActiveProfileSources
 import tv.own.owntv.core.epg.GuideMatches
 import tv.own.owntv.core.repository.activeProfileSources
@@ -73,6 +72,7 @@ import tv.own.owntv.core.stalker.StreamUrlResolver
 import tv.own.owntv.core.sync.work.CatalogSyncScheduler
 import tv.own.owntv.core.ui.stage.PlaylistMark
 import tv.own.owntv.core.util.throttleLatest
+import tv.own.owntv.mobile.playback.MobileExternalPlayer
 import tv.own.owntv.mobile.ui.components.ReorderItem
 import tv.own.owntv.mobile.ui.shell.StartupLiveSelection
 
@@ -114,7 +114,7 @@ class LiveViewModel(
     private val settings: SettingsRepository,
     private val customize: CustomizationStore,
     private val guideMatches: GuideMatches,
-    private val externalPlayerLauncher: ExternalPlayerLauncher,
+    private val externalPlayerLauncher: MobileExternalPlayer,
     private val streamUrlResolver: StreamUrlResolver,
     private val syncScheduler: CatalogSyncScheduler,
     private val startupSelection: StartupLiveSelection,

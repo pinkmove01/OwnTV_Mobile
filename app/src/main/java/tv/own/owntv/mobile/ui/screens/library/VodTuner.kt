@@ -35,7 +35,6 @@ import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.database.entity.WatchHistoryEntity
 import tv.own.owntv.core.metadata.MetadataRepository
 import tv.own.owntv.core.model.MediaType
-import tv.own.owntv.core.player.ExternalPlayerLauncher
 import tv.own.owntv.core.metadata.MetadataImages
 import tv.own.owntv.core.player.enginePinKey
 import tv.own.owntv.core.database.dao.resolveExistingProfileId
@@ -49,6 +48,7 @@ import tv.own.owntv.mobile.cast.CastController
 import tv.own.owntv.mobile.cast.CastHandoff
 import tv.own.owntv.mobile.cast.CastRequest
 import tv.own.owntv.mobile.playback.DataSaverGate
+import tv.own.owntv.mobile.playback.MobileExternalPlayer
 import tv.own.owntv.mobile.playback.PlaybackService
 import tv.own.owntv.mobile.playback.StreamSubtitleAttacher
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
@@ -111,7 +111,7 @@ class VodTuner(
     private val progressDao: ProgressDao,
     private val settings: SettingsRepository,
     private val streamUrlResolver: StreamUrlResolver,
-    private val externalPlayerLauncher: ExternalPlayerLauncher,
+    private val externalPlayerLauncher: MobileExternalPlayer,
     private val subtitleController: SubtitleController,
     /** Attaches the matching local subtitle from Download/자막 to every streamed film/episode. */
     private val streamSubtitles: StreamSubtitleAttacher,
