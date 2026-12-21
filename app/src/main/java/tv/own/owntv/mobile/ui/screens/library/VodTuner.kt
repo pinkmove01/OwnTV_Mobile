@@ -615,15 +615,24 @@ class VodTuner(
     private suspend fun savedPositionMs(profileId: Long, mediaType: MediaType, itemId: Long): Long =
         withContext(Dispatchers.IO) { progressDao.get(profileId, mediaType, itemId)?.positionMs ?: 0L }
 
-    /** Stop playing altogether — the mini player's close button, and nothing else. */
+    /**
+     * Stop playing altogether — the mini player's close button, and Back out of the player.
+     *
+     * Stops now, on the caller's (main) thread: the resume position is read from the engine first,
+     * then the stream and the state go at once. This used to launch first and call `saveProgress()`
+     * (a suspending database write) before stopping, so the engine kept playing while the screen
+     * that showed it was already gone, and the stop landed later over whatever came next.
+     */
     fun stop() {
-        scope.launch {
-            saveProgress()
-            clearPlaying()
-            cast.release(this@VodTuner)
-            session.attach(null)
-            PlaybackService.stop(context)
-            player.stop()
+        val snapshot = progressSnapshot()
+        clearPlaying()
+        cast.release(this@VodTuner)
+        session.attach(null)
+        PlaybackService.stop(context)
+        player.stop()
+        if (snapshot != null) {
+            // The database write is the only part left for later; nothing waits on it.
+            scope.launch { persistProgress(snapshot) }
         }
     }
 
@@ -649,10 +658,22 @@ class VodTuner(
         }
     }
 
-    /** Write the resume position now — on the timer, when another item starts, and when the user stops. */
-    suspend fun saveProgress() {
-        val current = _playing.value ?: return
-        if (current.itemId == LOCAL_FILE_ITEM_ID) return
+    /** A resume point read off the engine at one moment, so it can outlive the stream it describes. */
+    private data class ProgressSnapshot(
+        val profileId: Long,
+        val mediaType: MediaType,
+        val itemId: Long,
+        val positionMs: Long,
+        val durationMs: Long,
+    )
+
+    /**
+     * Read the resume position right now, without suspending. [stop] needs it before the engine is
+     * stopped — a stopped player has no position left to read.
+     */
+    private fun progressSnapshot(): ProgressSnapshot? {
+        val current = _playing.value ?: return null
+        if (current.itemId == LOCAL_FILE_ITEM_ID) return null
         // Whichever engine actually has the film. Casting for an hour and coming back to a resume
         // position of zero would be the same bug as never writing one at all.
         val remote = cast.engine.value
@@ -660,21 +681,33 @@ class VodTuner(
         // The end credits count as finished — on this phone's player only: a cast receiver's position
         // is not the one the skip times were matched to.
         val position = remote?.position?.value ?: skip.savedPosition(player.position.value, duration)
-        if (position <= 0 || duration <= 0) return
-        if (currentProfileId() != playingProfileId) return
+        if (position <= 0 || duration <= 0) return null
+        if (playingProfileId < 0) return null
+        return ProgressSnapshot(playingProfileId, current.mediaType, current.itemId, position, duration)
+    }
+
+    /** Save a snapshot, unless the active profile has changed since the stream began. */
+    private suspend fun persistProgress(snapshot: ProgressSnapshot) {
+        if (currentProfileId() != snapshot.profileId) return
         runCatching {
             withContext(Dispatchers.IO) {
                 progressDao.save(
                     PlaybackProgressEntity(
-                        profileId = playingProfileId,
-                        mediaType = current.mediaType,
-                        itemId = current.itemId,
-                        positionMs = position,
-                        durationMs = duration,
+                        profileId = snapshot.profileId,
+                        mediaType = snapshot.mediaType,
+                        itemId = snapshot.itemId,
+                        positionMs = snapshot.positionMs,
+                        durationMs = snapshot.durationMs,
                     ),
                 )
             }
         }
+    }
+
+    /** Write the resume position now — on the timer, when another item starts, and when the user stops. */
+    suspend fun saveProgress() {
+        val snapshot = progressSnapshot() ?: return
+        persistProgress(snapshot)
     }
 
     /** [onCast] = the receiver took it, so none of the local engine's housekeeping applies and the

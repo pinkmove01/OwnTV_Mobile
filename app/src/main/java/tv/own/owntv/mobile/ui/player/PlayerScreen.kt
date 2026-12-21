@@ -118,8 +118,9 @@ private const val NOTCHES = 20
  * The picture, full screen, with everything on top of it.
  *
  * It is a route rather than its own activity, so the stream it shows is the one [LiveTuner] already
- * has running — going full screen and coming back out is a change of view, never a restart. Back and
- * the swipe down both leave it playing, which is what puts it into the mini player.
+ * has running — going full screen and coming back out is a change of view, never a restart. The
+ * swipe down and the mini-player button leave it playing, which is what puts it into the mini
+ * player; Back and the player's own Back button end playback and close the page ([onClose]).
  *
  * The screen asks for landscape when it opens and then lets go of the orientation again, so a video
  * lands the right way up without a user who prefers portrait being trapped in landscape.
@@ -127,6 +128,8 @@ private const val NOTCHES = 20
 @Composable
 fun PlayerScreen(
     onExit: () -> Unit,
+    /** Back / the player's own Back button: ends playback and closes the page (no mini player). */
+    onClose: () -> Unit = onExit,
     modifier: Modifier = Modifier,
     tuner: LiveTuner = koinInject(),
     vodTuner: VodTuner = koinInject(),
@@ -348,6 +351,14 @@ fun PlayerScreen(
         )
     }
 
+    // Back, the player's own Back button and leaving the multiview grid all mean "I am finished
+    // watching": the page closes and the stream ends (the host stops the active engine once the
+    // picture is gone). Leaving the player *playing* is what the mini-player button and the swipe
+    // down are for — both of them say so, and Back does not. Guarded: a double Back, or the button
+    // and the key together, must not close two pages or stop a stream started afterwards.
+    val closing = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val stopAndExit: () -> Unit = { if (closing.compareAndSet(false, true)) onClose() }
+
     // A one-stream playlist a download was using: core has paused the download and asks what next.
     // Dismissing is watching — the picture is already on and the download stays paused.
     downloadWatchPrompt?.let { p ->
@@ -368,9 +379,7 @@ fun PlayerScreen(
                     onClick = {
                         downloadWatchGuard.answer(watch = false, remember = rememberAnswer)
                         // Stopped, not left playing in the mini player: the download needs the stream.
-                        tuner.stop()
-                        vodTuner.stop()
-                        onExit()
+                        stopAndExit()
                     },
                     text = stringResource(R.string.content_download_watch_keep),
                     modifier = Modifier.weight(1f),
@@ -627,15 +636,9 @@ fun PlayerScreen(
         }
     }
 
-    // Back means "I am finished watching", and it ends the stream. Leaving the player *playing* is
-    // what the mini-player button and the swipe down are for — both of them say so, and Back does not.
-    // A stream that outlived a Back press was the app quietly holding one of the provider's allowed
-    // connections open with nothing on screen to say so.
-    val stopAndExit = {
-        tuner.stop()
-        vodTuner.stop()
-        onExit()
-    }
+    // Back means "I am finished watching" (see stopAndExit above). A stream that outlived a Back
+    // press was the app quietly holding one of the provider's allowed connections open with
+    // nothing on screen to say so.
     BackHandler(onBack = stopAndExit)
     // Registered after the one above, so it wins while the screen is locked.
     BackHandler(enabled = locked) { showUnlock() }

@@ -1198,7 +1198,7 @@ class LiveTuner(
         live.releaseForArchive()
     }
 
-    /** Stop playing altogether — the mini player's swipe-down, and nothing else. */
+    /** Stop playing altogether — the mini player's close button, Back out of the player, and a relock. */
     fun stop() {
         timeshift.clear()
         loadedId = null

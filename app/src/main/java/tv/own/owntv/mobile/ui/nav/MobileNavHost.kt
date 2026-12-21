@@ -1,6 +1,8 @@
 package tv.own.owntv.mobile.ui.nav
 
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
@@ -8,6 +10,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.snap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -333,8 +338,9 @@ fun MobileNavHost(
         }
         page(PLAYER_ROUTE) {
             // `onExit` is only ever the mini-player button, the swipe down and Sound only — the three
-            // ways of saying "keep it playing". Back has its own path and stops the stream, so it
-            // never reaches here and never raises the flag.
+            // ways of saying "keep it playing". Back and the player's own Back button stop the stream
+            // instead (`close`): the page closes first, without raising the mini-player flag, and the
+            // engine is stopped once this page — and its SurfaceView — has left the screen.
             val miniRequested = LocalMiniRequested.current
             val vod = koinInject<tv.own.owntv.mobile.ui.screens.library.VodTuner>()
             val audioMeta by vod.player.currentMeta.collectAsStateWithLifecycle()
@@ -345,15 +351,42 @@ fun MobileNavHost(
                 navController.popBackStack()
                 Unit
             }
+            // Close = "I am finished watching": no mini player, and the stream ends. One close only,
+            // however many times Back is pressed while the page is on its way out.
+            val closing = remember { mutableStateOf(false) }
+            val close: () -> Unit = {
+                if (!closing.value) {
+                    closing.value = true
+                    // Never leave the old mini-player request standing: expanded out of the mini
+                    // player, the flag is still set, and would pop the window back up on the way out.
+                    miniRequested.value = false
+                    if (!navController.popBackStack()) {
+                        // Nothing behind the player to return to: go Home and stop straight away.
+                        closing.value = false
+                        stopActivePlayback(tuner, vod)
+                        navController.navigateToTab(MobileDestination.HOME)
+                    }
+                }
+            }
+            // The stream is stopped here rather than inside `close`: this runs in the apply pass that
+            // takes the player page off the screen, and the posted stop then runs after it — the
+            // SurfaceView has detached, so the engine stops without racing the surface teardown.
+            DisposableEffect(Unit) {
+                onDispose {
+                    if (closing.value) {
+                        Handler(Looper.getMainLooper()).post { stopActivePlayback(tuner, vod) }
+                    }
+                }
+            }
             if ((activeLocalAudio != null && audioMeta.kind == tv.own.owntv.player.MediaKind.AUDIO) ||
                 audioQueue.items.getOrNull(audioQueue.index)?.jellyfinTrack != null) {
                 tv.own.owntv.mobile.ui.player.AudioPlayerScreen(
                     player = vod.player,
                     onMinimize = minimize,
-                    onClose = { vod.stop(); navController.popBackStack() },
+                    onClose = close,
                 )
             } else {
-                PlayerScreen(onExit = minimize)
+                PlayerScreen(onExit = minimize, onClose = close)
             }
         }
         page(
@@ -384,6 +417,16 @@ private fun NavGraphBuilder.page(
 /** The tabs a film or a show can be opened from, and therefore returned to. */
 /** The More pages that can restore or copy settings, guarded by the Settings PIN like Settings itself. */
 private val PIN_GUARDED_MORE = setOf(MoreLeaf.BACKUP, MoreLeaf.LOCAL_SYNC)
+
+/**
+ * End whichever stream the full-screen player was showing. Only the tuner holding it is stopped:
+ * calling both used to stop mpv out from under a film (and before its progress was saved) and let
+ * the idle one tear the live session down a second time.
+ */
+private fun stopActivePlayback(live: LiveTuner, vod: tv.own.owntv.mobile.ui.screens.library.VodTuner) {
+    if (live.channel.value != null || live.previewing.value) live.stop()
+    if (vod.playing.value != null) vod.stop()
+}
 
 /** Settings, every page under it, and [PIN_GUARDED_MORE]: one visit of the Settings PIN. */
 private fun isPinGuardedRoute(route: String?): Boolean =
