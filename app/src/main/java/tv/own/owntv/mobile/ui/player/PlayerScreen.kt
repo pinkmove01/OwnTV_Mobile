@@ -28,9 +28,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -44,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -436,6 +440,29 @@ fun PlayerScreen(
     val showNextNotice = nextDue && upNext.notice
 
     var controlsVisible by remember { mutableStateOf(true) }
+    // Custom 버전03: when a film or episode starts, its poster (with a spinner) is held over the
+    // picture for ~2 seconds, or for as long as the stream is still buffering, then fades into
+    // playback. A title without a poster goes straight to the picture.
+    val posterUrl = film?.posterUrl?.takeIf { it.isNotBlank() }
+    val posterTitle = film?.title.orEmpty()
+    val posterAlpha = remember { Animatable(0f) }
+    var posterShowing by remember { mutableStateOf(false) }
+    val posterStillBuffering by rememberUpdatedState(buffering)
+    val posterFailed by rememberUpdatedState(error != null)
+    LaunchedEffect(film?.itemId, film?.title, posterUrl) {
+        if (posterUrl == null) {
+            posterShowing = false
+            posterAlpha.snapTo(0f)
+            return@LaunchedEffect
+        }
+        posterShowing = true
+        posterAlpha.snapTo(1f)
+        delay(POSTER_HOLD_MS)
+        // Buffering longer than the hold keeps the poster up until the picture arrives (or fails).
+        while (posterStillBuffering && !posterFailed) delay(50)
+        posterAlpha.animateTo(0f, tween(durationMillis = POSTER_FADE_MS))
+        posterShowing = false
+    }
     // The skip button: its first seconds (and whenever the controls are up), or the whole part.
     val skipWindowOpen by remember(activeSkip, skipButtonShow, positionState) {
         derivedStateOf {
@@ -862,10 +889,18 @@ fun PlayerScreen(
             )
         }
 
+        if (posterShowing && posterUrl != null) {
+            PlayerPosterLoader(
+                posterUrl = posterUrl,
+                title = posterTitle,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = posterAlpha.value },
+            )
+        }
+
         val failure = error
         if (failure != null) {
             ErrorPanel(failure = failure, info = errorInfo, onRetry = activeEngine::retry)
-        } else if (buffering && !noPicture) {
+        } else if (buffering && !noPicture && !posterShowing) {
             // On the same material as every other message over the picture, rather than a bare ring.
             PlayerToast(Modifier.align(Alignment.Center)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

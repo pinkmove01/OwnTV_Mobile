@@ -2,6 +2,7 @@ package tv.own.owntv.mobile.ui.screens.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -196,45 +197,53 @@ internal fun MoviePage(
         plot?.let {
             Text(it, style = stageText(13f, 500, lineHeight = 1.5f), color = palette.body, modifier = Modifier.padding(top = 10.dp))
         }
-        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StageButton(
-                onClick = { resumeGate(progress?.takeIf { it.durationMs > 1L }?.positionMs ?: 0L) { vm.play(it, onPlay) } },
-                text = stringResource(R.string.content_play),
-                icon = MobileIcons.PlayArrow,
-                style = StageButtonStyle.PRIMARY,
-                modifier = Modifier.weight(1f),
-            )
-            trailer?.let { key ->
-                StageButton(onClick = { context.playTrailer(key) }, text = stringResource(R.string.home_trending_trailer), icon = MobileIcons.PlayCircle)
+        // Custom 버전03: on a wide (tablet) screen Play / Trailer / ⋯ and Favourite / Download /
+        // versions take only half the page's width, aligned with the title on the left (was the
+        // full width across the tablet).
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val halfWidth = maxWidth >= WIDE_ACTIONS_DP
+            Column(Modifier.then(if (halfWidth) Modifier.fillMaxWidth(0.5f) else Modifier.fillMaxWidth())) {
+                Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StageButton(
+                        onClick = { resumeGate(progress?.takeIf { it.durationMs > 1L }?.positionMs ?: 0L) { vm.play(it, onPlay) } },
+                        text = stringResource(R.string.content_play),
+                        icon = MobileIcons.PlayArrow,
+                        style = StageButtonStyle.PRIMARY,
+                        modifier = Modifier.weight(1f),
+                    )
+                    trailer?.let { key ->
+                        StageButton(onClick = { context.playTrailer(key) }, text = stringResource(R.string.home_trending_trailer), icon = MobileIcons.PlayCircle)
+                    }
+                    val more = stringResource(R.string.content_key_options)
+                    StageButton(onClick = { menuOpen = true }, icon = MobileIcons.MoreHoriz, modifier = Modifier.semantics { contentDescription = more })
+                }
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StageButton(
+                        onClick = vm::toggleFavorite,
+                        text = stringResource(R.string.content_favorite),
+                        icon = if (favorite) MobileIcons.Favorite else MobileIcons.FavoriteBorder,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val download = downloadActionFor(itemDownloads)
+                    if (downloadsAllowed) StageButton(
+                        onClick = download.onTap(
+                            onDownload = vm::download,
+                            onRetry = { vm.retryDownloads(itemDownloads) },
+                            onDelete = { vm.deleteDownloads(itemDownloads) },
+                        ),
+                        text = download.label(),
+                        icon = download.icon(),
+                        style = if (download.deletes) StageButtonStyle.DANGER else StageButtonStyle.SECONDARY,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val versions = stringResource(R.string.home_trending_all_versions)
+                    StageButton(
+                        onClick = { onOpenSearch(film.canonicalTitle.ifBlank { title }) },
+                        icon = MobileIcons.Layers,
+                        modifier = Modifier.semantics { contentDescription = versions },
+                    )
+                }
             }
-            val more = stringResource(R.string.content_key_options)
-            StageButton(onClick = { menuOpen = true }, icon = MobileIcons.MoreHoriz, modifier = Modifier.semantics { contentDescription = more })
-        }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StageButton(
-                onClick = vm::toggleFavorite,
-                text = stringResource(R.string.content_favorite),
-                icon = if (favorite) MobileIcons.Favorite else MobileIcons.FavoriteBorder,
-                modifier = Modifier.weight(1f),
-            )
-            val download = downloadActionFor(itemDownloads)
-            if (downloadsAllowed) StageButton(
-                onClick = download.onTap(
-                    onDownload = vm::download,
-                    onRetry = { vm.retryDownloads(itemDownloads) },
-                    onDelete = { vm.deleteDownloads(itemDownloads) },
-                ),
-                text = download.label(),
-                icon = download.icon(),
-                style = if (download.deletes) StageButtonStyle.DANGER else StageButtonStyle.SECONDARY,
-                modifier = Modifier.weight(1f),
-            )
-            val versions = stringResource(R.string.home_trending_all_versions)
-            StageButton(
-                onClick = { onOpenSearch(film.canonicalTitle.ifBlank { title }) },
-                icon = MobileIcons.Layers,
-                modifier = Modifier.semantics { contentDescription = versions },
-            )
         }
         if (cast.isNotEmpty()) {
             StageLabel(stringResource(R.string.content_media_cast), Modifier.padding(top = 22.dp, bottom = 10.dp))
@@ -313,8 +322,14 @@ internal fun MovieMeta(parts: List<String>, rating: String?, tags: List<String>,
     }
 }
 
-/** Where the title art starts, from the top of the screen (`top: 230px` of the frame). */
-private val ART_TOP = 230.dp
+/**
+ * Where the title art starts, from the top of the screen (`top: 230px` of the frame).
+ * Custom 버전03: raised slightly (230 → 204) to sit just under the larger back pill.
+ */
+private val ART_TOP = 204.dp
+
+/** Custom 버전03: from this width the action buttons take half the page (a tablet / wide window). */
+private val WIDE_ACTIONS_DP = 600.dp
 
 /** "More in …" is one row of four posters. */
 private const val MORE_COLUMNS = 4

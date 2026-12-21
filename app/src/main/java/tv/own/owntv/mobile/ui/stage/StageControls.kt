@@ -178,6 +178,10 @@ fun StagePill(
     trailingIcon: ImageVector? = null,
     mark: PlaylistMark? = null,
     contentDescription: String? = null,
+    /** Custom 버전03: the lone-glyph square's size (the title page's back pill is drawn larger). */
+    squareSize: Dp = 36.dp,
+    /** Custom 버전03: the glyph's size inside the pill; null keeps the design's 17 / 15 dp. */
+    iconSize: Dp? = null,
 ) {
     val palette = LocalStagePalette.current
     val accent = stageAccent
@@ -188,8 +192,8 @@ fun StagePill(
     val square = text == null && mark == null && trailingIcon == null
     Row(
         modifier
-            .height(36.dp)
-            .then(if (square) Modifier.width(36.dp) else Modifier)
+            .height(squareSize)
+            .then(if (square) Modifier.width(squareSize) else Modifier)
             .then(if (pressed) Modifier.clip(shape).background(accent.accent) else Modifier.stageGlass(shape))
             .clip(shape)
             .clickable(interaction, indication = null, role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
@@ -198,7 +202,7 @@ fun StagePill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val iconTint = if (pressed) accent.onAccent else if (square) palette.text else accent.accent
-        icon?.let { StageIcon(it, if (square) 17.dp else 15.dp, iconTint) }
+        icon?.let { StageIcon(it, iconSize ?: if (square) 17.dp else 15.dp, iconTint) }
         mark?.let { StagePlaylistMark(it) }
         text?.let {
             Text(it, style = stageText(13f, 700), color = if (pressed) accent.onAccent else palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

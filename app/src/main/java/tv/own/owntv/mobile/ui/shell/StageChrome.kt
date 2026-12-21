@@ -499,7 +499,14 @@ fun StagePageHeader(
             modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StagePill(onClick = onBack, icon = MobileIcons.ArrowBack, contentDescription = backLabel)
+            // Custom 버전03: a larger back pill on a film's or show's title page (was 36 dp).
+            StagePill(
+                onClick = onBack,
+                icon = MobileIcons.ArrowBack,
+                contentDescription = backLabel,
+                squareSize = 52.dp,
+                iconSize = 28.dp,
+            )
             Box(Modifier.weight(1f))
             cluster()
         }

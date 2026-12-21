@@ -53,10 +53,10 @@ android {
         // This fork's custom APK carries a Korean version name and a code above the upstream dev
         // build (99999) and the earlier 버전01 (100001), so it installs straight over the previous
         // custom APK without uninstalling. CI's dev VERSION_NAME/VERSION_CODE (99.99.99 / 99999)
-        // are intentionally not used here: the workflow still runs, but the APK reports 버전02
-        // (100002).
-        versionCode = 100002
-        versionName = "버전02"
+        // are intentionally not used here: the workflow still runs, but the APK reports 버전03
+        // (100003).
+        versionCode = 100003
+        versionName = "버전03"
 
         // The three switches core reads through CoreBuildInfo. Same resolution order as the TV app:
         // env var (CI) > Gradle property > the out-of-repo properties file.

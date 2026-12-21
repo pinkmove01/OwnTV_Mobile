@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,12 +36,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -299,62 +303,154 @@ private fun TopRow(
     val titleArt = meta.titleLogoUrl.takeUnless { isLive }
     var titleArtFailed by remember(titleArt) { mutableStateOf(false) }
     val ultraHdBadge = !isLive && isUltraHd(resolution)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White)
-        }
-        ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
-        Column(Modifier.weight(1f).padding(start = MobileDimens.GapSmall)) {
-            if (titleArt != null && !titleArtFailed) {
-                AsyncImage(
-                    model = titleArt,
-                    contentDescription = title,
-                    contentScale = ContentScale.Fit,
-                    alignment = Alignment.CenterStart,
-                    onState = { if (it is AsyncImagePainter.State.Error) titleArtFailed = true },
-                    modifier = Modifier.fillMaxWidth().height(40.dp),
-                )
-            } else {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            // 4K stands in its badge rather than in the line.
-            val detail = listOfNotNull(subtitle, engine, resolution.takeUnless { ultraHdBadge })
-                .joinToString(stringResource(R.string.player_metadata_separator))
-            if (detail.isNotEmpty() || ultraHdBadge) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (ultraHdBadge) resolution?.let { UltraHdBadge(it) }
-                    if (detail.isNotEmpty()) {
-                        Text(
-                            text = detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = OnVideo,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+    // Custom 버전03: the title sits centred at the top of the player instead of left-aligned.
+    // On a wide (landscape tablet) bar the title is centred on the whole dock, with the back/logo
+    // and the clock/lock/cast controls layered at the two ends; narrower bars put it centred in the
+    // room left between those controls.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 640.dp) {
+            Row(
+                Modifier.align(Alignment.CenterStart),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White)
                 }
+                ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
             }
-            matchLine?.invoke()
+            TopTitle(
+                title = title,
+                titleArt = titleArt,
+                titleArtFailed = titleArtFailed,
+                onTitleArtFailed = { titleArtFailed = true },
+                subtitle = subtitle,
+                engine = engine,
+                resolution = resolution,
+                ultraHdBadge = ultraHdBadge,
+                matchLine = matchLine,
+                textAlign = TextAlign.Center,
+                centered = true,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .padding(horizontal = 190.dp),
+            )
+            Row(
+                Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TopRightControls(showClock = showClock, watchingWallMs = watchingWallMs, onLock = onLock)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White)
+                }
+                ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
+                TopTitle(
+                    title = title,
+                    titleArt = titleArt,
+                    titleArtFailed = titleArtFailed,
+                    onTitleArtFailed = { titleArtFailed = true },
+                    subtitle = subtitle,
+                    engine = engine,
+                    resolution = resolution,
+                    ultraHdBadge = ultraHdBadge,
+                    matchLine = matchLine,
+                    textAlign = TextAlign.Center,
+                    centered = true,
+                    modifier = Modifier.weight(1f).padding(horizontal = MobileDimens.GapSmall),
+                )
+                TopRightControls(showClock = showClock, watchingWallMs = watchingWallMs, onLock = onLock)
+            }
         }
-        if (showClock) {
-            MobilePlayerClock(
-                watchingMs = watchingWallMs,
-                modifier = Modifier.padding(horizontal = MobileDimens.GapTiny),
+    }
+}
+
+/** Clock, lock and cast at the right end of the title dock. */
+@Composable
+private fun TopRightControls(showClock: Boolean, watchingWallMs: State<Long?>, onLock: () -> Unit) {
+    if (showClock) {
+        MobilePlayerClock(
+            watchingMs = watchingWallMs,
+            modifier = Modifier.padding(horizontal = MobileDimens.GapTiny),
+        )
+    }
+    IconButton(onClick = onLock) {
+        Icon(MobileIcons.Lock, stringResource(R.string.player_lock_screen), tint = Color.White)
+    }
+    // Always light: this one sits over the picture, and the picture is never a light surface.
+    // It shows itself only when a receiver is actually within reach — the SDK's own behaviour,
+    // and the reason the bar does not carry a permanently dead button.
+    CastRouteButton(light = true)
+}
+
+/**
+ * The title (or its title art) and the detail line under it, centred in the top dock.
+ *
+ * Custom 버전03: left-aligned before; the text is centred and carries a faint shadow so the
+ * brighter lettering stays legible over the now much lighter dock and scrim.
+ */
+@Composable
+private fun TopTitle(
+    title: String,
+    titleArt: String?,
+    titleArtFailed: Boolean,
+    onTitleArtFailed: () -> Unit,
+    subtitle: String?,
+    engine: String?,
+    resolution: String?,
+    ultraHdBadge: Boolean,
+    matchLine: (@Composable () -> Unit)?,
+    textAlign: TextAlign,
+    centered: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val titleShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), blurRadius = 4f)
+    Column(modifier, horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+        if (titleArt != null && !titleArtFailed) {
+            AsyncImage(
+                model = titleArt,
+                contentDescription = title,
+                contentScale = ContentScale.Fit,
+                alignment = if (centered) Alignment.Center else Alignment.CenterStart,
+                onState = { if (it is AsyncImagePainter.State.Error) onTitleArtFailed() },
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+            )
+        } else {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(shadow = titleShadow),
+                color = Color.White,
+                textAlign = textAlign,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
-        IconButton(onClick = onLock) {
-            Icon(MobileIcons.Lock, stringResource(R.string.player_lock_screen), tint = Color.White)
+        // 4K stands in its badge rather than in the line.
+        val detail = listOfNotNull(subtitle, engine, resolution.takeUnless { ultraHdBadge })
+            .joinToString(stringResource(R.string.player_metadata_separator))
+        if (detail.isNotEmpty() || ultraHdBadge) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (ultraHdBadge) resolution?.let { UltraHdBadge(it) }
+                if (detail.isNotEmpty()) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall.copy(shadow = titleShadow),
+                        color = OnVideo,
+                        textAlign = textAlign,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
-        // Always light: this one sits over the picture, and the picture is never a light surface.
-        // It shows itself only when a receiver is actually within reach — the SDK's own behaviour,
-        // and the reason the bar does not carry a permanently dead button.
-        CastRouteButton(light = true)
+        matchLine?.invoke()
     }
 }
 

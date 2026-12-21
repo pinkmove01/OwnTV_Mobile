@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -253,7 +254,16 @@ internal fun SeriesPage(
         item(key = "header", contentType = "header") {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = topGap)) {
                 SeriesHeader(series, page, seasons)
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Custom 버전03: on a wide screen the Play / Favourite / Download / ⋯ row takes half
+                // the page's width, aligned left with the title (was full width across the tablet).
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val halfWidth = maxWidth >= 600.dp
+                    Row(
+                        Modifier
+                            .padding(top = 12.dp)
+                            .then(if (halfWidth) Modifier.fillMaxWidth(0.5f) else Modifier.fillMaxWidth()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                     if (target != null) {
                         val code = stringResource(R.string.content_season_episode, target.seasonNumber, target.episodeNumber)
                         StageButton(
@@ -296,6 +306,7 @@ internal fun SeriesPage(
                     )
                     val more = stringResource(R.string.content_key_options)
                     StageButton(onClick = { menuOpen = true }, icon = MobileIcons.MoreHoriz, modifier = Modifier.semantics { contentDescription = more })
+                    }
                 }
                 SeasonBar(
                     seasons = seasons,

@@ -73,7 +73,8 @@ import tv.own.owntv.mobile.ui.theme.SquircleShape
  * cannot frost the *video*. With Glass on it gets the glass's light instead — the moulded rim, the
  * top sheen, the far edge and the cast shadow — over the same black fill.
  */
-private val DockFill = Color.Black.copy(alpha = 0.55f)
+// Custom 버전03: lighter, more transparent control panes over the picture (was 0.55).
+private val DockFill = Color.Black.copy(alpha = 0.30f)
 private val DockRim = Color.White.copy(alpha = 0.10f)
 
 internal val DockShape: Shape = SquircleShape(22.dp)
@@ -400,13 +401,13 @@ private val ToastShape: Shape = SquircleShape(18.dp)
  * a bright scene; a hard band instead draws a seam across the picture. Panel first, then the feather.
  */
 internal val TopScrim = Brush.verticalGradient(
-    0.0f to Color.Black.copy(alpha = 0.72f),
-    0.5f to Color.Black.copy(alpha = 0.68f),
+    0.0f to Color.Black.copy(alpha = 0.38f),
+    0.5f to Color.Black.copy(alpha = 0.30f),
     1.0f to Color.Transparent,
 )
 
 internal val BottomScrim = Brush.verticalGradient(
     0.0f to Color.Transparent,
-    0.45f to Color.Black.copy(alpha = 0.68f),
-    1.0f to Color.Black.copy(alpha = 0.78f),
+    0.45f to Color.Black.copy(alpha = 0.26f),
+    1.0f to Color.Black.copy(alpha = 0.40f),
 )
