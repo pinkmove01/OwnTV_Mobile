@@ -99,8 +99,8 @@ class MobileExternalPlayer(private val context: Context) {
         // explicit initial intent's package has no other way to learn it holds the grant.
         if (uri.scheme == CONTENT_SCHEME) {
             val packages = LinkedHashSet<String>()
-            matched.forEach { packages += it.activityInfo.packageName }
-            extras.forEach { choice -> (choice.component?.packageName ?: choice.`package`)?.let { packages += it } }
+            matched.forEach { packages.add(it.activityInfo.packageName) }
+            extras.forEach { choice -> (choice.component?.packageName ?: choice.`package`)?.let { packages.add(it) } }
             packages.forEach { pkg ->
                 runCatching { context.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             }
@@ -120,7 +120,7 @@ class MobileExternalPlayer(private val context: Context) {
         for (pkg in KNOWN_PLAYER_PACKAGES) {
             if (pkg == context.packageName || pkg in alreadyMatched) continue
             val choice = explicitChoice(pkg, base) ?: continue
-            choices += choice
+            choices.add(choice)
         }
         return choices
     }
