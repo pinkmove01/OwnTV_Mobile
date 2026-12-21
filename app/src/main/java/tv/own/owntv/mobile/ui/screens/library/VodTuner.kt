@@ -87,6 +87,8 @@ data class VodPlayback(
     val sourceId: Long? = null,
     /** The category of the film, the show or the recording's channel: what a category lock checks. */
     val categoryId: Long? = null,
+    /** Custom 버전05: the film's or show's title logo (TMDB title art), shown at the top of the player. */
+    val titleLogoUrl: String? = null,
 )
 
 /**
@@ -167,6 +169,8 @@ class VodTuner(
         val episodes: List<EpisodeEntity>,
         val profileId: Long,
         val parentTmdbId: Long?,
+        /** Custom 버전05: the show's title logo, kept across episodes for the player's top bar. */
+        val titleLogoUrl: String? = null,
     )
 
     private var playingQueue: PlayingQueue? = null
@@ -202,6 +206,7 @@ class VodTuner(
                     q.show.id,
                     q.show.sourceId,
                     q.show.categoryId,
+                    titleLogoUrl = q.titleLogoUrl,
                 )
                 playingProfileId = q.profileId
                 // Next/previous/auto-advance: retarget the folder subtitle before the new episode loads.
@@ -291,8 +296,15 @@ class VodTuner(
         // The film's details, after playback has started: its title art for the player bar, and its
         // TMDB id, a precision boost (never a requirement) for the player's "Add subtitles" search.
         val details = runCatching { metadata.resolveMovie(movie) }.getOrNull()
+        val titleLogoUrl = MetadataImages.logo(details?.logoPath)
         if (!handedOver) {
-            player.setTitleLogo(movieKey, MetadataImages.logo(details?.logoPath))
+            player.setTitleLogo(movieKey, titleLogoUrl)
+            // Custom 버전05: keep the logo on the playing item too, so PlayerScreen can hand it
+            // straight to the player's top bar (null = plain text title fallback).
+            _playing.value = _playing.value
+                ?.takeIf { it.mediaType == MediaType.MOVIE && it.itemId == movie.id }
+                ?.copy(titleLogoUrl = titleLogoUrl)
+                ?: _playing.value
         }
         subtitleController.setMovie(pid, movie, details?.tmdbId?.toLong())
         return true
@@ -386,14 +398,20 @@ class VodTuner(
         // The show's details, after playback has started: its title art for the player bar (keyed on
         // the show, so it stays for the whole queue) and its TMDB id for the subtitle search.
         val showDetails = runCatching { metadata.resolveSeries(show) }.getOrNull()
+        val titleLogoUrl = MetadataImages.logo(showDetails?.logoPath)
         if (!handedOver) {
-            player.setTitleLogo(showKey, MetadataImages.logo(showDetails?.logoPath))
+            player.setTitleLogo(showKey, titleLogoUrl)
+            // Custom 버전05: the show's title logo travels with the playing episode too.
+            _playing.value = _playing.value
+                ?.takeIf { it.mediaType == MediaType.EPISODE && it.itemId == episode.id }
+                ?.copy(titleLogoUrl = titleLogoUrl)
+                ?: _playing.value
         }
         val parentTmdbId = showDetails?.tmdbId?.toLong()
         subtitleController.setEpisode(pid, show, episode, parentTmdbId)
         // Nothing follows a cast episode, so there is no queue to follow either — and a queue kept
         // here would have the player's advance callback re-pointing a stream it is not driving.
-        playingQueue = if (handedOver) null else PlayingQueue(show, episodes, pid, parentTmdbId)
+        playingQueue = if (handedOver) null else PlayingQueue(show, episodes, pid, parentTmdbId, titleLogoUrl)
         return true
     }
 

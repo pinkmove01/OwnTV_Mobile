@@ -936,6 +936,8 @@ fun PlayerScreen(
             // the title line would say the same thing twice on the narrowest row of the dock.
             subtitle = if (channel != null) null else film?.subtitle,
             logoUrl = channel?.displayLogoUrl ?: film?.posterUrl,
+            // Custom 버전05: the film's or show's title logo for the top-centre title art.
+            titleLogoUrl = if (isLive) null else film?.titleLogoUrl,
             // Nothing is drawn over the picture in the little window: it is a thumbnail, and the
             // system draws its own buttons on top of it.
             // Held sideways the channel list is a panel over the picture alone: the controls step aside.

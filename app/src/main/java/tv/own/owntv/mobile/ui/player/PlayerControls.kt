@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +42,6 @@ import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
@@ -65,7 +63,6 @@ import tv.own.owntv.player.LiveProgramme
 import tv.own.owntv.player.PlaybackEngine
 import tv.own.owntv.player.OwnTVPlayer
 import tv.own.owntv.player.SleepTimer
-import tv.own.owntv.player.isUltraHd
 import org.koin.compose.koinInject
 import java.text.NumberFormat
 
@@ -96,6 +93,8 @@ fun PlayerControls(
     title: String,
     subtitle: String?,
     logoUrl: String?,
+    /** Custom 버전05: the film's or show's title logo from [tv.own.owntv.mobile.ui.screens.library.VodPlayback]. */
+    titleLogoUrl: String? = null,
     visible: Boolean,
     isLive: Boolean,
     // Held as States, not values: both tick about once a second while an archive plays, and only
@@ -201,6 +200,7 @@ fun PlayerControls(
                         title = title,
                         subtitle = subtitle,
                         logoUrl = logoUrl,
+                        titleLogoUrl = titleLogoUrl,
                         channelNumber = channelNumber,
                         isLive = isLive,
                         showClock = showClock,
@@ -287,6 +287,7 @@ private fun TopRow(
     title: String,
     subtitle: String?,
     logoUrl: String?,
+    titleLogoUrl: String?,
     channelNumber: Int?,
     isLive: Boolean,
     showClock: Boolean,
@@ -295,14 +296,17 @@ private fun TopRow(
     onLock: () -> Unit,
     matchLine: (@Composable () -> Unit)? = null,
 ) {
-    val engine by player.engineChip.collectAsStateWithLifecycle()
-    val resolution by player.videoRes.collectAsStateWithLifecycle()
     val meta by player.currentMeta.collectAsStateWithLifecycle()
-    // Films and series: the title art in place of the name, once it has arrived and loaded. Drawn as it
-    // is — this bar is always over the picture, so white lettering always shows.
-    val titleArt = meta.titleLogoUrl.takeUnless { isLive }
+    // Films and series: the title art at the top centre, once it has arrived and loaded. Drawn as it
+    // is — this bar is always over the picture, so white lettering always shows. Custom 버전05: the
+    // logo comes from the playing item's logoUrl or, failing that, the player's metadata; with no
+    // logo (or one that fails to load) the plain Korean title is shown instead.
+    val titleArt = if (isLive) {
+        null
+    } else {
+        meta.titleLogoUrl?.takeIf { it.isNotBlank() } ?: titleLogoUrl?.takeIf { it.isNotBlank() }
+    }
     var titleArtFailed by remember(titleArt) { mutableStateOf(false) }
-    val ultraHdBadge = !isLive && isUltraHd(resolution)
     // Custom 버전03: the title sits centred at the top of the player instead of left-aligned.
     // On a wide (landscape tablet) bar the title is centred on the whole dock, with the back/logo
     // and the clock/lock/cast controls layered at the two ends; narrower bars put it centred in the
@@ -324,9 +328,6 @@ private fun TopRow(
                 titleArtFailed = titleArtFailed,
                 onTitleArtFailed = { titleArtFailed = true },
                 subtitle = subtitle,
-                engine = engine,
-                resolution = resolution,
-                ultraHdBadge = ultraHdBadge,
                 matchLine = matchLine,
                 textAlign = TextAlign.Center,
                 centered = true,
@@ -353,9 +354,6 @@ private fun TopRow(
                     titleArtFailed = titleArtFailed,
                     onTitleArtFailed = { titleArtFailed = true },
                     subtitle = subtitle,
-                    engine = engine,
-                    resolution = resolution,
-                    ultraHdBadge = ultraHdBadge,
                     matchLine = matchLine,
                     textAlign = TextAlign.Center,
                     centered = true,
@@ -386,10 +384,15 @@ private fun TopRightControls(showClock: Boolean, watchingWallMs: State<Long?>, o
 }
 
 /**
- * The title (or its title art) and the detail line under it, centred in the top dock.
+ * The title (or its title art) at the top centre of the dock.
  *
  * Custom 버전03: left-aligned before; the text is centred and carries a faint shadow so the
  * brighter lettering stays legible over the now much lighter dock and scrim.
+ *
+ * Custom 버전05: the technical line (`mpv · 1080p`, `EXO · 1080p`) is gone. When the title logo
+ * is present and loads, it is drawn centred with the Korean title (and the episode label for a
+ * series) small and subtle right underneath it; with no logo or a failed load, the plain text
+ * title is shown cleanly.
  */
 @Composable
 private fun TopTitle(
@@ -398,25 +401,41 @@ private fun TopTitle(
     titleArtFailed: Boolean,
     onTitleArtFailed: () -> Unit,
     subtitle: String?,
-    engine: String?,
-    resolution: String?,
-    ultraHdBadge: Boolean,
     matchLine: (@Composable () -> Unit)?,
     textAlign: TextAlign,
     centered: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val titleShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), blurRadius = 4f)
+    val separator = stringResource(R.string.player_metadata_separator)
     Column(modifier, horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
         if (titleArt != null && !titleArtFailed) {
+            // The title logo, up to 34 dp tall, fitted and centred in the top bar.
             AsyncImage(
                 model = titleArt,
                 contentDescription = title,
                 contentScale = ContentScale.Fit,
-                alignment = if (centered) Alignment.Center else Alignment.CenterStart,
+                alignment = Alignment.Center,
                 onState = { if (it is AsyncImagePainter.State.Error) onTitleArtFailed() },
-                modifier = Modifier.fillMaxWidth().height(32.dp),
+                modifier = Modifier.fillMaxWidth().height(34.dp),
             )
+            // The Korean title (film.title; for an episode the show and its episode label) in
+            // small subtle text right under the logo.
+            val caption = listOfNotNull(
+                title.takeIf { it.isNotBlank() },
+                subtitle?.takeIf { it.isNotBlank() },
+            ).joinToString(separator)
+            if (caption.isNotEmpty()) {
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = titleShadow),
+                    color = OnVideo,
+                    textAlign = textAlign,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                )
+            }
         } else {
             Text(
                 text = title,
@@ -427,47 +446,21 @@ private fun TopTitle(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
-        }
-        // 4K stands in its badge rather than in the line.
-        val detail = listOfNotNull(subtitle, engine, resolution.takeUnless { ultraHdBadge })
-            .joinToString(stringResource(R.string.player_metadata_separator))
-        if (detail.isNotEmpty() || ultraHdBadge) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (ultraHdBadge) resolution?.let { UltraHdBadge(it) }
-                if (detail.isNotEmpty()) {
-                    Text(
-                        text = detail,
-                        style = MaterialTheme.typography.bodySmall.copy(shadow = titleShadow),
-                        color = OnVideo,
-                        textAlign = textAlign,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            // Only the episode label stays; the engine / resolution line is gone (Custom 버전05).
+            subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+                Text(
+                    text = sub,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = titleShadow),
+                    color = OnVideo,
+                    textAlign = textAlign,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         matchLine?.invoke()
     }
-}
-
-/** The 4K badge of a film or episode: the engine's own resolution label, on gold. */
-@Composable
-private fun UltraHdBadge(label: String) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.ExtraBold,
-        color = Color(0xFF1A1300),
-        modifier = Modifier
-            .padding(end = MobileDimens.GapTiny)
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFFE2B23C))
-            .padding(horizontal = 5.dp),
-    )
 }
 
 @Composable
