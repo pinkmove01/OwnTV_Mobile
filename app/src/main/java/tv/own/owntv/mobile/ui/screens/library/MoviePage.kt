@@ -202,12 +202,13 @@ internal fun MoviePage(
                 // full width across the tablet).
                 actions(Modifier.fillMaxWidth(if (wide) 0.5f else 1f))
                 if (posterUrl != null) {
+                    val posterWidth = (maxWidth * 0.44f).coerceIn(110.dp, 190.dp)
                     // A phone (a narrow portrait window): the poster sits centred under the buttons.
                     Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
                         DetailPoster(
                             posterUrl = posterUrl,
                             title = title,
-                            modifier = Modifier.width((maxWidth * 0.44f).coerceIn(110.dp, 190.dp)),
+                            modifier = Modifier.width(posterWidth),
                         )
                     }
                 }

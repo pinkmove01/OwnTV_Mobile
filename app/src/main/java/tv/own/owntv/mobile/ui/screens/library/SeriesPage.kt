@@ -310,12 +310,13 @@ internal fun SeriesPage(
                         // the page's width, aligned left with the title (was full width across the tablet).
                         actionBar(Modifier.fillMaxWidth(if (wide) 0.5f else 1f))
                         if (posterUrl != null) {
+                            val posterWidth = (maxWidth * 0.44f).coerceIn(110.dp, 190.dp)
                             // A phone (a narrow portrait window): the poster sits centred under the buttons.
                             Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) {
                                 DetailPoster(
                                     posterUrl = posterUrl,
                                     title = series.name,
-                                    modifier = Modifier.width((maxWidth * 0.44f).coerceIn(110.dp, 190.dp)),
+                                    modifier = Modifier.width(posterWidth),
                                 )
                             }
                         }
