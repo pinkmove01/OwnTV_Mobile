@@ -254,7 +254,9 @@ internal fun SeriesPage(
     ) {
         item(key = "header", contentType = "header") {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = topGap)) {
-                SeriesHeader(series, page, seasons)
+                // Custom 버전10: the header is drawn once inside the branch below (beside the poster
+                // when wide, above the buttons otherwise). The extra call that used to sit here drew
+                // every series' title twice on every detail page (Favorites, dramas, variety, all).
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val wide = maxWidth >= WIDE_EPISODES_DP
                     // Custom 버전07: the show's own portrait poster, picked as the details sheet picks it.

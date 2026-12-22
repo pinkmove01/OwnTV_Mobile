@@ -282,7 +282,9 @@ internal fun PlayerExitButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Icon(MobileIcons.ArrowBack, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        // Custom 버전10: the `< 나가기` button uses the same window-back glyph as the bottom bar's
+        // 뒤로 button (버전08's [창+화살표] white icon), not the old chevron.
+        Icon(MobileIcons.WindowBack, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,

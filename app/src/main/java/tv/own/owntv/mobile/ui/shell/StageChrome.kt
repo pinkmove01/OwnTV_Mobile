@@ -13,14 +13,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,6 +73,7 @@ import tv.own.owntv.mobile.ui.stage.StagePill
 import tv.own.owntv.mobile.ui.stage.StageRadii
 import tv.own.owntv.mobile.ui.stage.stageAccent
 import tv.own.owntv.mobile.ui.stage.stageClickable
+import tv.own.owntv.mobile.ui.stage.stageFocusRim
 import tv.own.owntv.mobile.ui.stage.stageShadow
 import tv.own.owntv.mobile.ui.stage.stageText
 
@@ -351,6 +349,9 @@ fun StageNavBar(
                         .height(if (labels) 34.dp else 30.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
+                        // Custom 버전10: the selected tab keeps its grey pill and gains the same quiet
+                        // pink–purple rim as every other focus mark (alpha 0.65, 1.75 dp).
+                        .then(if (on) Modifier.stageFocusRim(12.dp) else Modifier)
                         .stageClickable(interaction, { onClick(destination) }, { onLongClick(destination) }, Role.Tab)
                         .semantics {
                             selected = on
@@ -560,6 +561,9 @@ private fun WideNavItem(
             .height(itemHeight)
             .clip(RoundedCornerShape(12.dp))
             .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
+            // Custom 버전10: the selected tab keeps its grey pill and gains the same quiet
+            // pink–purple rim as every other focus mark (alpha 0.65, 1.75 dp).
+            .then(if (on) Modifier.stageFocusRim(12.dp) else Modifier)
             .stageClickable(interaction, onTap, onLongClick, role)
             .semantics {
                 selected = on
@@ -583,10 +587,6 @@ private fun WideNavItem(
     }
 }
 
-/** Custom 버전04: the title page's back pill starts about here from the top of the screen, so it
- *  lands just above the title art / crumb (which start at ~200 dp). */
-private val BACK_PILL_TOP = 128.dp
-
 /** More is the four tiles (`more`); everything else keeps its own icon. */
 private val MobileDestination.navIcon
     get() = if (this == MobileDestination.MORE) MobileIcons.Tiles else icon
@@ -595,8 +595,10 @@ private val MobileDestination.navIcon
  * The page header (`.hdr`): the page's own title (28 / 800) with the top-right [cluster] beside it, and
  * under it the crumb — "‹ where you came from" on a pushed page, which goes back when tapped (the
  * title names the page, the crumb says where from). Home has no title, only its [heading] once scrolled;
- * a detail page has only the crumb. A title page ([backPill]: a film, a show) has neither — the glass ‹
- * pill, then the cluster, over its own backdrop; the page names itself below.
+ * a detail page has only the crumb. A title page ([backPill]: a film, a show) has neither — only the
+ * cluster over its own backdrop, and the page names itself below. Custom 버전10: the round `<` back pill
+ * that used to sit at the top-left of a title page is gone — the bottom bar's [창+화살표 뒤로] button
+ * already goes back.
  */
 @Composable
 fun StagePageHeader(
@@ -613,21 +615,11 @@ fun StagePageHeader(
 ) {
     val palette = LocalStagePalette.current
     if (backPill) {
-        // Custom 버전04: the back pill sits just above the title block (about 200 dp from the top of
-        // the screen) instead of pinned under the status bar, which left a big gap before the title.
-        // The shell places the header below the status bar, so take that inset out of the target.
-        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val pillTop = (BACK_PILL_TOP - statusBar).coerceAtLeast(12.dp)
+        // Custom 버전10: the round `<` back pill at the top-left of a film's or show's detail page is
+        // removed (the bottom bar's [창+화살표 뒤로] button already goes back). Only the top-right
+        // cluster stays — the page's content still sits at its own offset below (ART_TOP / CRUMB_TOP),
+        // so nothing moves up under the status bar.
         Box(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp)) {
-            // Custom 버전03: a larger back pill on a film's or show's title page (was 36 dp).
-            StagePill(
-                onClick = onBack,
-                icon = MobileIcons.ArrowBack,
-                contentDescription = backLabel,
-                squareSize = 52.dp,
-                iconSize = 28.dp,
-                modifier = Modifier.padding(top = pillTop),
-            )
             Box(Modifier.align(Alignment.TopEnd).padding(top = 12.dp)) { cluster() }
         }
         return

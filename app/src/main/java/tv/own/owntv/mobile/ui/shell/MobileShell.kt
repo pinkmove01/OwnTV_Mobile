@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.compose.ui.unit.Dp
@@ -285,14 +286,24 @@ fun MobileShell(
     // Custom 버전06: the screen went dark. The Activity has already stopped every stream; here the
     // app goes back to Home, so the next passenger to wake the screen sees Home rather than the last
     // film. Consumed once (the Activity sets it again on the next screen-off).
+    //
+    // Custom 버전10: `collectAsState`, not `collectAsStateWithLifecycle` — a screen-off puts the
+    // Activity in STOPPED straight away, and the lifecycle-bound collector ignored the request until
+    // the screen came back. And the way Home now wipes the whole back stack without saving it:
+    // `navigateToTab(HOME)` did `popUpTo(startDestination) { saveState = true }` + `restoreState = true`,
+    // which saved whatever tab was open together with the full-screen player on top of it (and on the
+    // first tab switch mapped that saved stack to HOME itself). Waking on Live TV could therefore
+    // restore the LIVE tab + PLAYER — with the stream already stopped, an empty black player with
+    // MPV in the corner. Nothing is saved now, so no tab tap after wake can bring the dead player back.
     val powerOff: PowerOffController = koinInject()
-    val screenOffRequested by powerOff.screenOff.collectAsStateWithLifecycle()
+    val screenOffRequested by powerOff.screenOff.collectAsState()
     LaunchedEffect(screenOffRequested) {
         if (!screenOffRequested) return@LaunchedEffect
         powerOff.consume()
         miniRequested.value = false
-        if (navController.currentDestination?.route != MobileDestination.HOME.route) {
-            navController.navigateToTab(MobileDestination.HOME)
+        navController.navigate(MobileDestination.HOME.route) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
         }
     }
 
