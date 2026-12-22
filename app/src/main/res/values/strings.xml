@@ -22,6 +22,11 @@
          in the app module; Korean-only on purpose. -->
     <string name="header_back_label" tools:ignore="MissingTranslation">뒤로가기</string>
 
+    <!-- Custom build (버전08): the bottom bar's back button label. 버전06–07 had the icon only;
+         버전08 pairs the window-back icon with this short word like the neighbouring tabs
+         (실시간 TV · 영화 · 시리즈 · 파일). Kept here for the same reason as header_back_label. -->
+    <string name="nav_back_label" tools:ignore="MissingTranslation">뒤로</string>
+
     <!-- Custom build (버전06): the Radio tab beside 모든 채널 on Live TV, and its empty state. -->
     <string name="live_radio_tab" tools:ignore="MissingTranslation">라디오</string>
     <string name="live_radio_empty" tools:ignore="MissingTranslation">라디오 채널이 없어요</string>

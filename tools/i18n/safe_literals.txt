@@ -386,6 +386,7 @@
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/live/LiveCategoriesSheet.kt	heading
 1	protocol	app/src/main/java/tv/own/owntv/mobile/ui/screens/live/LivePreview.kt	Mbps
 1	regex	app/src/main/java/tv/own/owntv/mobile/ui/screens/live/LiveRadio.kt	(?i)(?<![a-z])(radio|fm|am)(?![a-z])
+1	regex	app/src/main/java/tv/own/owntv/mobile/ui/screens/live/LiveRadio.kt	(?i)(라디오스타|radiostar|아리랑|arirang)
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/live/LiveRadio.kt	라디오
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/screens/live/LiveScreen.kt	live
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/live/LiveScreen.kt	tnum

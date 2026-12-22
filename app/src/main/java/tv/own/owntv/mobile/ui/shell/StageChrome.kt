@@ -153,7 +153,7 @@ val LocalTitleChrome = staticCompositionLocalOf<HomeChrome?> { null }
  * and what a tap opens (the categories). Set by the place while it is on screen.
  */
 data class PageCrumb(
-    val accent: String,
+    val accent: String?,
     val rest: String?,
     val chevron: Boolean = true,
     val owner: Any? = null,
@@ -161,6 +161,12 @@ data class PageCrumb(
     val styled: androidx.compose.ui.text.AnnotatedString? = null,
     /** The back stack entry of the page that set it ([ProvidePageCrumb] fills it in). */
     val entryId: String? = null,
+    /**
+     * Custom 버전08: something drawn right after the accent inside the crumb line itself — the
+     * Live TV header's 라디오 tab, so it sits flush against the category word (`‹ 모든 채널 · 라디오`)
+     * and takes its own taps. Unlike [trailing] it lives in the crumb row's spacing.
+     */
+    val afterAccent: (@Composable () -> Unit)? = null,
     /**
      * Custom 버전06: something drawn beside the crumb on the same line — the Live TV header's Radio
      * tab — outside the crumb's own tap target, so it takes its own taps (opening the category sheet
@@ -310,12 +316,12 @@ fun StageNavBar(
     onClick: (MobileDestination) -> Unit,
     onLongClick: (MobileDestination) -> Unit,
     modifier: Modifier = Modifier,
-    /** Custom 버전06: the ↶ back button at the far left, before Home. */
+    /** Custom 버전08: the 🔙 `뒤로` back button at the far left, before Home. */
     onBack: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(StageRadii.BottomBar)
     val searchLabel = stringResource(R.string.common_nav_search)
-    val backLabel = stringResource(R.string.header_back_label)
+    val backLabel = stringResource(R.string.nav_back_label)
     Row(
         modifier
             .fillMaxWidth()
@@ -325,15 +331,10 @@ fun StageNavBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Custom 버전06: [↶] sits just left of [🏠] — a fixed-width icon so the tabs keep their room.
+        // Custom 버전08: [🔙 뒤로] sits just left of [🏠] in the same weighted cell as the tabs,
+        // so its glyph, word and centre line match 실시간 TV · 영화 · 시리즈 · 파일.
         if (onBack != null) {
-            NavBackItem(
-                label = backLabel,
-                iconSize = 18.dp,
-                itemHeight = if (labels) 34.dp else 30.dp,
-                width = if (labels) 38.dp else 32.dp,
-                onBack = onBack,
-            )
+            NavBackItem(label = backLabel, labels = labels, onBack = onBack)
         }
         destinations.forEach { destination ->
             val on = destination == current
@@ -425,12 +426,12 @@ fun StageWideNavBar(
     onClick: (MobileDestination) -> Unit,
     onLongClick: (MobileDestination) -> Unit,
     modifier: Modifier = Modifier,
-    /** Custom 버전06: the ↶ back button at the far left, before Home. */
+    /** Custom 버전08: the 🔙 `뒤로` back button at the far left, before Home. */
     onBack: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(StageRadii.BottomBar)
     val searchLabel = stringResource(R.string.common_nav_search)
-    val backLabel = stringResource(R.string.header_back_label)
+    val backLabel = stringResource(R.string.nav_back_label)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -475,19 +476,21 @@ fun StageWideNavBar(
             horizontalArrangement = Arrangement.spacedBy(if (roomy) 3.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Custom 버전06: [↶] just left of [🏠], the same fixed icon width the icon-only tabs use.
+            // Custom 버전08: [🔙 뒤로] just left of [🏠]. A labelled bar gives it the same weighted
+            // cell as the two-letter tabs beside it (영화 · 파일); an icon-only bar gives it the same
+            // equal share as every place.
             if (onBack != null) {
                 WideNavItem(
-                    icon = MobileIcons.UndoArrow,
+                    icon = MobileIcons.WindowBack,
                     label = backLabel,
                     on = false,
-                    labelled = false,
+                    labelled = labelled,
                     iconSize = iconSize,
                     labelSize = labelSize,
                     itemHeight = itemHeight,
                     gap = gap,
                     horizontalPadding = itemPad,
-                    modifier = Modifier.width(iconOnlyWidth),
+                    modifier = if (labelled) Modifier.weight((backLabel.length + 4).toFloat()) else Modifier.weight(1f),
                     onTap = onBack,
                     role = Role.Button,
                 )
@@ -703,10 +706,15 @@ private fun PageCrumbRow(crumb: PageCrumb, modifier: Modifier = Modifier) {
             if (styled != null) {
                 Text(styled, style = stageText(13f, 500), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
-                Text(
-                    crumb.accent, style = stageText(13f, 700), color = stageAccent.accent,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
+                val accent = crumb.accent
+                if (!accent.isNullOrEmpty()) {
+                    Text(
+                        accent, style = stageText(13f, 700), color = stageAccent.accent,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                // Custom 버전08: the page's own inline tab right after the accent (Live TV's 라디오).
+                crumb.afterAccent?.invoke()
                 crumb.rest?.let { Text(stringResource(R.string.content_epg_bits_separator).trimStart() + it, style = stageText(13f, 500), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
@@ -716,28 +724,41 @@ private fun PageCrumbRow(crumb: PageCrumb, modifier: Modifier = Modifier) {
 }
 
 /**
- * Custom 버전06: the bottom bar's back button — the curved undo arrow (↶) a passenger asked for,
- * the same quiet glass ink as the bar's other glyphs.
+ * Custom 버전08: the bottom bar's back button — the window-back glyph ([MobileIcons.WindowBack])
+ * with the short `뒤로` word, in the same weighted cell and layout as the slim bar's places so its
+ * icon size, word size, spacing and vertical centre line up with the neighbouring tabs. Icon only
+ * when the bar's labels are off.
  */
 @Composable
-private fun NavBackItem(
+private fun RowScope.NavBackItem(
     label: String,
-    iconSize: Dp,
-    itemHeight: Dp,
-    width: Dp,
+    labels: Boolean,
     onBack: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    Box(
-        Modifier
-            .width(width)
-            .height(itemHeight)
-            .clip(RoundedCornerShape(12.dp))
-            .stageClickable(interaction, onBack, null, Role.Button)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        StageIcon(MobileIcons.UndoArrow, iconSize + 1.dp, GlassInk)
+    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(if (labels) 34.dp else 30.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .stageClickable(interaction, onBack, null, Role.Button)
+                .semantics { if (!labels) contentDescription = label },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
+        ) {
+            StageIcon(MobileIcons.WindowBack, 18.dp, GlassInk)
+            if (labels) {
+                BasicText(
+                    label,
+                    style = stageText(9f, 700, lineHeight = 1f).copy(color = GlassInk, textAlign = TextAlign.Center),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 9.sp, stepSize = 0.25.sp),
+                    modifier = Modifier.padding(horizontal = 1.dp),
+                )
+            }
+        }
     }
 }
 

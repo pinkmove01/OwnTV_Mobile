@@ -33,15 +33,35 @@ object MobileIcons {
 
     val ArrowBack: ImageVector by lazy { stage(StageGlyph.CHEVRON_LEFT, mirror = true) }
     /**
-     * Custom 버전06: a curved undo arrow that arches over the top and points left (↶) — the bottom
-     * bar's back button. The corner chevron ([ArrowBack]) read as a plain `<`; passengers asked for
-     * the rounded U-turn instead.
+     * Custom 버전08: the bottom bar's back button — a rounded square window frame with a bold curved
+     * arrow breaking out of its top-left corner (the user's reference image). Drawn as a filled
+     * glyph (no stroke) so it tints solid white like [Home], instead of the thin 1.8-stroke undo arc
+     * (↶) of 버전06–07 that read as too small beside the other tabs. 24×24 grid, content spans about
+     * 1.5–22.5 horizontally and 3.5–20.5 vertically, the same optical box as the Stage glyphs.
      */
-    val UndoArrow: ImageVector by lazy {
+    val WindowBack: ImageVector by lazy {
         glyph(mirror = true) {
-            arc(13f, 14f, 6.5f, 0f, -180f)
-            line(6.5f, 14f, 10.2f, 10.2f)
-            line(6.5f, 14f, 10.2f, 17.8f)
+            fill {
+                // The frame: outer edge → top-left cut → inner edge → left cut → outer edge.
+                moveTo(21.88f, 7.04f); lineTo(21.52f, 6.67f); lineTo(21.15f, 6.42f); lineTo(20.70f, 6.22f)
+                lineTo(20.16f, 6.09f); lineTo(13.68f, 6.09f); lineTo(16.88f, 8.68f); lineTo(19.83f, 8.68f)
+                lineTo(19.88f, 8.72f); lineTo(19.88f, 17.87f); lineTo(19.83f, 17.91f); lineTo(6.75f, 17.91f)
+                lineTo(6.71f, 17.87f); lineTo(6.71f, 15.28f); lineTo(4.12f, 13.19f); lineTo(4.12f, 18.19f)
+                lineTo(4.25f, 18.73f); lineTo(4.58f, 19.38f); lineTo(5.23f, 20.04f); lineTo(5.89f, 20.37f)
+                lineTo(6.42f, 20.49f); lineTo(20.16f, 20.49f); lineTo(20.70f, 20.37f); lineTo(21.35f, 20.04f)
+                lineTo(22.01f, 19.38f); lineTo(22.34f, 18.73f); lineTo(22.46f, 18.19f); lineTo(22.46f, 8.39f)
+                lineTo(22.25f, 7.65f); close()
+                // The arrow: head pointing left, with the curved tail sweeping down-right into the frame.
+                moveTo(1.54f, 8.68f); lineTo(1.66f, 8.84f); lineTo(8.02f, 13.93f); lineTo(8.02f, 11.34f)
+                lineTo(8.06f, 11.30f); lineTo(9.13f, 11.30f); lineTo(9.17f, 11.34f); lineTo(10.07f, 11.38f)
+                lineTo(10.11f, 11.43f); lineTo(10.36f, 11.43f); lineTo(11.02f, 11.55f); lineTo(12.08f, 11.84f)
+                lineTo(13.56f, 12.45f); lineTo(14.42f, 12.94f); lineTo(15.49f, 13.68f); lineTo(16.51f, 14.54f)
+                lineTo(17.25f, 15.24f); lineTo(17.25f, 14.71f); lineTo(17.21f, 14.67f); lineTo(17.17f, 13.97f)
+                lineTo(16.96f, 13.03f); lineTo(16.76f, 12.37f); lineTo(16.14f, 11.02f); lineTo(15.32f, 9.79f)
+                lineTo(14.87f, 9.25f); lineTo(13.85f, 8.27f); lineTo(13.03f, 7.65f); lineTo(12.29f, 7.20f)
+                lineTo(11.06f, 6.63f); lineTo(10.15f, 6.34f); lineTo(9.17f, 6.13f); lineTo(8.06f, 6.05f)
+                lineTo(8.02f, 6.01f); lineTo(8.02f, 3.47f); close()
+            }
         }
     }
     val KeyboardArrowRight: ImageVector by lazy { stage(StageGlyph.CHEVRON, mirror = true) }
