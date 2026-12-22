@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import tv.own.owntv.core.content.AdultCategoryClassifier
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
+import tv.own.owntv.core.customize.sealsItemIn
 import tv.own.owntv.core.customize.ItemCategory
 import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.HistoryDao

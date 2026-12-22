@@ -522,9 +522,10 @@ fun PlayerScreen(
     val sidePanelInteraction = remember { mutableIntStateOf(0) }
     // Whether what is playing has a list to show at all: a live channel; an episode of a show; a
     // catalogue film (a local file or a recording has nothing to list and is left out quietly).
+    val playingFilm = film
     val sidePanelAvailable = channel != null || (
-        film != null && film.itemId > 0 && (
-            (film.mediaType == MediaType.EPISODE && film.seriesId != null) || film.mediaType == MediaType.MOVIE
+        playingFilm != null && playingFilm.itemId > 0 && (
+            (playingFilm.mediaType == MediaType.EPISODE && playingFilm.seriesId != null) || playingFilm.mediaType == MediaType.MOVIE
         )
     )
     // About 28% of the width, 240–280 dp (a tablet in landscape), and never more than 55% on a

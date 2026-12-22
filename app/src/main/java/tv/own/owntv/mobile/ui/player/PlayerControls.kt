@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -313,16 +316,30 @@ private fun TopRow(
     // room left between those controls.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= 640.dp) {
+            // Custom 버전06: matchParentSize so the VOD poster can fill the bar's existing height
+            // (the title's), without making the bar any taller.
             Row(
-                Modifier.align(Alignment.CenterStart),
+                Modifier.matchParentSize(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                     Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 // Custom 버전06: live TV keeps only the back icon on the left — the channel logo
-                // moved to the centre beside the channel name (see TopTitle).
-                if (!isLive) ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
+                // moved to the centre beside the channel name (see TopTitle). VOD keeps its poster
+                // thumbnail here, grown to the bar's height.
+                if (!isLive) {
+                    if (!logoUrl.isNullOrBlank()) {
+                        PosterThumb(
+                            url = logoUrl,
+                            title = title,
+                            modifier = Modifier.fillMaxHeight().padding(vertical = 1.dp)
+                                .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true),
+                        )
+                    } else {
+                        ChannelLogo(logoUrl = null, title = title, number = channelNumber)
+                    }
+                }
             }
             TopTitle(
                 title = title,
@@ -347,12 +364,28 @@ private fun TopRow(
                 TopRightControls(showClock = showClock, watchingWallMs = watchingWallMs, onLock = onLock)
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Custom 버전06: the row's height stays what the title makes it (IntrinsicSize.Min); the
+            // poster beside `<` fills that height, so a film's poster grows with the bar, not for it.
+            Row(
+                Modifier.height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                     Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 // Custom 버전06: live TV — back icon only on the left; the logo sits with the name.
-                if (!isLive) ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
+                if (!isLive) {
+                    if (!logoUrl.isNullOrBlank()) {
+                        PosterThumb(
+                            url = logoUrl,
+                            title = title,
+                            modifier = Modifier.fillMaxHeight().padding(vertical = 1.dp)
+                                .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true),
+                        )
+                    } else {
+                        ChannelLogo(logoUrl = null, title = title, number = channelNumber)
+                    }
+                }
                 TopTitle(
                     title = title,
                     titleArt = titleArt,
@@ -372,10 +405,29 @@ private fun TopRow(
     }
 }
 
+/**
+ * Custom 버전06: the film's or show's poster beside `<`, fitted inside the top bar's existing height
+ * (a 2:3 box as tall as the bar, `ContentScale.Fit`, rounded corners like the old logo plate).
+ */
+@Composable
+private fun PosterThumb(url: String, title: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clip(SquircleShape(10.dp))
+            .background(Color.Black.copy(alpha = 0.30f)),
+    ) {
+        AsyncImage(
+            model = url,
+            contentDescription = title,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
 /** Clock, lock and cast at the right end of the title dock. */
 @Composable
-private fun TopRightControls(showClock: Boolean, watchingWallMs: State<Long?>, onLock: () -> Unit) {
-    if (showClock) {
+private fun TopRightControls(showClock: Boolean, watchingWallMs: State<Long?>, onLock: () -> Unit) {    if (showClock) {
         MobilePlayerClock(
             watchingMs = watchingWallMs,
             modifier = Modifier.padding(horizontal = MobileDimens.GapTiny),
