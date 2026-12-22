@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
+import tv.own.owntv.core.database.entity.DownloadEntity
+import tv.own.owntv.core.database.entity.MovieEntity
 import tv.own.owntv.core.live.LiveKey
 import tv.own.owntv.core.metadata.HeadlineTitle
 import tv.own.owntv.core.metadata.MetadataCast
@@ -99,7 +103,6 @@ internal fun MoviePage(
     val favorite by vm.isFavorite.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
     val itemDownloads by vm.itemDownloads.collectAsStateWithLifecycle()
-    val palette = LocalStagePalette.current
     val density = LocalDensity.current
     val film = movie
     val meta = page.meta
@@ -146,7 +149,6 @@ internal fun MoviePage(
     val rating = listOf(meta?.rating, film.rating).let { if (tmdbWins) it else it.reversed() }.firstOrNull { it != null && it > 0 }
     val trailer = TrailerKeys.split(meta?.trailerKey).firstOrNull()
     val cast = remember(meta?.castJson) { MetadataCast.parse(meta?.castJson) }
-    val context = androidx.compose.ui.platform.LocalContext.current
 
     Column(
         modifier
@@ -157,91 +159,57 @@ internal fun MoviePage(
             .verticalScroll(scroll)
             .padding(start = 18.dp, end = 18.dp, top = topGap, bottom = 22.dp),
     ) {
-        var logoFailed by remember(meta?.logoPath) { mutableStateOf(false) }
-        val logo = MetadataImages.logo(meta?.logoPath)?.takeIf { !logoFailed }
-        if (logo != null) {
-            StageTitleArt(
-                url = logo,
-                contentDescription = title,
-                onFailed = { logoFailed = true },
-                modifier = Modifier.fillMaxWidth(0.85f).height(84.dp),
-            )
-        } else {
-            Text(title, style = stageText(36f, 800, (-1f / 36f).em, lineHeight = 1.02f), color = palette.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.height(8.dp))
-        // "Movies · Disney+ Kids Movies" (`.crumb`): where it sits, the category in the accent.
-        Text(
-            buildAnnotatedString {
-                append(stringResource(R.string.common_nav_movies))
-                page.categoryName?.let {
-                    append(stringResource(R.string.content_epg_bits_separator))
-                    withStyle(SpanStyle(color = stageAccent.accent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(it) }
-                }
-            },
-            style = stageText(13f, 500),
-            color = palette.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(8.dp))
-        MovieMeta(
-            parts = listOfNotNull(
-                (film.year ?: meta?.year)?.takeIf { it > 0 }?.let(::formatYear),
-                jsonList(meta?.genresJson).take(3).takeIf { it.isNotEmpty() }?.joinToString(stringResource(R.string.content_epg_bits_separator)),
-                film.durationSecs?.takeIf { it >= 60 }?.let { durationText(it / 60L) },
-            ),
-            rating = rating?.let(::formatRating),
-            tags = ProviderVariantParser.displaySignals(film.name).let { listOfNotNull(it.quality.label) + it.capabilities },
-        )
-        plot?.let {
-            Text(it, style = stageText(13f, 500, lineHeight = 1.5f), color = palette.body, modifier = Modifier.padding(top = 10.dp))
-        }
-        // Custom 버전03: on a wide (tablet) screen Play / Trailer / ⋯ and Favourite / Download /
-        // versions take only half the page's width, aligned with the title on the left (was the
-        // full width across the tablet).
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val halfWidth = maxWidth >= WIDE_ACTIONS_DP
-            Column(Modifier.then(if (halfWidth) Modifier.fillMaxWidth(0.5f) else Modifier.fillMaxWidth())) {
-                Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StageButton(
-                        onClick = { resumeGate(progress?.takeIf { it.durationMs > 1L }?.positionMs ?: 0L) { vm.play(it, onPlay) } },
-                        text = stringResource(R.string.content_play),
-                        icon = MobileIcons.PlayArrow,
-                        style = StageButtonStyle.PRIMARY,
-                        modifier = Modifier.weight(1f),
-                    )
-                    trailer?.let { key ->
-                        StageButton(onClick = { context.playTrailer(key) }, text = stringResource(R.string.home_trending_trailer), icon = MobileIcons.PlayCircle)
+            val wide = maxWidth >= WIDE_ACTIONS_DP
+            // Custom 버전07: the title's own portrait poster — TMDB's where there is one (first when
+            // TMDB wins, else the provider's first, as the details sheet picks it), and the
+            // provider's poster otherwise.
+            val providerPoster = film.posterUrl?.takeIf { it.isNotBlank() }
+            val tmdbPoster = MetadataImages.poster(meta?.posterPath)
+            val posterUrl = if (tmdbWins) tmdbPoster ?: providerPoster else providerPoster ?: tmdbPoster
+            val actions: @Composable (Modifier) -> Unit = { modifier ->
+                MovieActions(
+                    vm = vm,
+                    film = film,
+                    title = title,
+                    favorite = favorite,
+                    itemDownloads = itemDownloads,
+                    downloadsAllowed = downloadsAllowed,
+                    trailer = trailer,
+                    positionMs = progress?.takeIf { it.durationMs > 1L }?.positionMs ?: 0L,
+                    resumeGate = resumeGate,
+                    onPlay = onPlay,
+                    onOpenSearch = onOpenSearch,
+                    onMenu = { menuOpen = true },
+                    modifier = modifier,
+                )
+            }
+            if (wide && posterUrl != null) {
+                // On a tablet the poster fills the right side that the half-width buttons and the
+                // left-aligned text leave free, beside the title, plot and buttons.
+                val posterWidth = (maxWidth * 0.27f).coerceIn(200.dp, 300.dp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        MovieHeading(film = film, page = page, title = title, rating = rating?.let(::formatRating), plot = plot)
+                        actions(Modifier.fillMaxWidth(0.72f))
                     }
-                    val more = stringResource(R.string.content_key_options)
-                    StageButton(onClick = { menuOpen = true }, icon = MobileIcons.MoreHoriz, modifier = Modifier.semantics { contentDescription = more })
+                    DetailPoster(posterUrl = posterUrl, title = title, modifier = Modifier.width(posterWidth))
                 }
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StageButton(
-                        onClick = vm::toggleFavorite,
-                        text = stringResource(R.string.content_favorite),
-                        icon = if (favorite) MobileIcons.Favorite else MobileIcons.FavoriteBorder,
-                        modifier = Modifier.weight(1f),
-                    )
-                    val download = downloadActionFor(itemDownloads)
-                    if (downloadsAllowed) StageButton(
-                        onClick = download.onTap(
-                            onDownload = vm::download,
-                            onRetry = { vm.retryDownloads(itemDownloads) },
-                            onDelete = { vm.deleteDownloads(itemDownloads) },
-                        ),
-                        text = download.label(),
-                        icon = download.icon(),
-                        style = if (download.deletes) StageButtonStyle.DANGER else StageButtonStyle.SECONDARY,
-                        modifier = Modifier.weight(1f),
-                    )
-                    val versions = stringResource(R.string.home_trending_all_versions)
-                    StageButton(
-                        onClick = { onOpenSearch(film.canonicalTitle.ifBlank { title }) },
-                        icon = MobileIcons.Layers,
-                        modifier = Modifier.semantics { contentDescription = versions },
-                    )
+            } else {
+                MovieHeading(film = film, page = page, title = title, rating = rating?.let(::formatRating), plot = plot)
+                // Custom 버전03: on a wide (tablet) screen Play / Trailer / ⋯ and Favourite / Download /
+                // versions take only half the page's width, aligned with the title on the left (was the
+                // full width across the tablet).
+                actions(Modifier.fillMaxWidth(if (wide) 0.5f else 1f))
+                if (posterUrl != null) {
+                    // A phone (a narrow portrait window): the poster sits centred under the buttons.
+                    Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
+                        DetailPoster(
+                            posterUrl = posterUrl,
+                            title = title,
+                            modifier = Modifier.width((maxWidth * 0.44f).coerceIn(110.dp, 190.dp)),
+                        )
+                    }
                 }
             }
         }
@@ -287,6 +255,124 @@ internal fun MoviePage(
             vm = library,
             onDismiss = { menuOpen = false },
         )
+    }
+}
+
+/**
+ * Custom 버전07: the movie page's text block — the title art or title, "Movies · category", the meta
+ * line and the plot. It sits in the left column beside the poster on a tablet.
+ */
+@Composable
+private fun MovieHeading(
+    film: MovieEntity,
+    page: DetailViewModel.TitlePage,
+    title: String,
+    rating: String?,
+    plot: String?,
+) {
+    val palette = LocalStagePalette.current
+    val meta = page.meta
+    var logoFailed by remember(meta?.logoPath) { mutableStateOf(false) }
+    val logo = MetadataImages.logo(meta?.logoPath)?.takeIf { !logoFailed }
+    if (logo != null) {
+        StageTitleArt(
+            url = logo,
+            contentDescription = title,
+            onFailed = { logoFailed = true },
+            modifier = Modifier.fillMaxWidth(0.85f).height(84.dp),
+        )
+    } else {
+        Text(title, style = stageText(36f, 800, (-1f / 36f).em, lineHeight = 1.02f), color = palette.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+    Spacer(Modifier.height(8.dp))
+    // "Movies · Disney+ Kids Movies" (`.crumb`): where it sits, the category in the accent.
+    Text(
+        buildAnnotatedString {
+            append(stringResource(R.string.common_nav_movies))
+            page.categoryName?.let {
+                append(stringResource(R.string.content_epg_bits_separator))
+                withStyle(SpanStyle(color = stageAccent.accent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(it) }
+            }
+        },
+        style = stageText(13f, 500),
+        color = palette.muted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Spacer(Modifier.height(8.dp))
+    MovieMeta(
+        parts = listOfNotNull(
+            (film.year ?: meta?.year)?.takeIf { it > 0 }?.let(::formatYear),
+            jsonList(meta?.genresJson).take(3).takeIf { it.isNotEmpty() }?.joinToString(stringResource(R.string.content_epg_bits_separator)),
+            film.durationSecs?.takeIf { it >= 60 }?.let { durationText(it / 60L) },
+        ),
+        rating = rating,
+        tags = ProviderVariantParser.displaySignals(film.name).let { listOfNotNull(it.quality.label) + it.capabilities },
+    )
+    plot?.let {
+        Text(it, style = stageText(13f, 500, lineHeight = 1.5f), color = palette.body, modifier = Modifier.padding(top = 10.dp))
+    }
+}
+
+/** Custom 버전07: Play · Trailer · ⋯ then Favourite · Download · versions, width set by [modifier]. */
+@Composable
+private fun MovieActions(
+    vm: DetailViewModel,
+    film: MovieEntity,
+    title: String,
+    favorite: Boolean,
+    itemDownloads: List<DownloadEntity>,
+    downloadsAllowed: Boolean,
+    trailer: String?,
+    positionMs: Long,
+    resumeGate: (positionMs: Long, play: (Long) -> Unit) -> Unit,
+    onPlay: () -> Unit,
+    onOpenSearch: (String) -> Unit,
+    onMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    Column(modifier) {
+        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StageButton(
+                onClick = { resumeGate(positionMs) { vm.play(it, onPlay) } },
+                text = stringResource(R.string.content_play),
+                icon = MobileIcons.PlayArrow,
+                style = StageButtonStyle.PRIMARY,
+                modifier = Modifier.weight(1f),
+            )
+            trailer?.let { key ->
+                StageButton(onClick = { context.playTrailer(key) }, text = stringResource(R.string.home_trending_trailer), icon = MobileIcons.PlayCircle)
+            }
+            val more = stringResource(R.string.content_key_options)
+            StageButton(onClick = onMenu, icon = MobileIcons.MoreHoriz, modifier = Modifier.semantics { contentDescription = more })
+        }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StageButton(
+                onClick = vm::toggleFavorite,
+                text = stringResource(R.string.content_favorite),
+                icon = if (favorite) MobileIcons.Favorite else MobileIcons.FavoriteBorder,
+                modifier = Modifier.weight(1f),
+            )
+            val download = downloadActionFor(itemDownloads)
+            if (downloadsAllowed) StageButton(
+                onClick = download.onTap(
+                    onDownload = vm::download,
+                    onRetry = { vm.retryDownloads(itemDownloads) },
+                    onDelete = { vm.deleteDownloads(itemDownloads) },
+                ),
+                text = download.label(),
+                icon = download.icon(),
+                style = if (download.deletes) StageButtonStyle.DANGER else StageButtonStyle.SECONDARY,
+                modifier = Modifier.weight(1f),
+            )
+            val versions = stringResource(R.string.home_trending_all_versions)
+            StageButton(
+                onClick = { onOpenSearch(film.canonicalTitle.ifBlank { title }) },
+                icon = MobileIcons.Layers,
+                modifier = Modifier.semantics { contentDescription = versions },
+            )
+        }
     }
 }
 

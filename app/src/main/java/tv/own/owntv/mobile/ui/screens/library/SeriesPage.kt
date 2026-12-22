@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import tv.own.owntv.core.content.EpisodeOrder
 import tv.own.owntv.core.content.EpisodeTitles
+import tv.own.owntv.core.database.entity.DownloadEntity
 import tv.own.owntv.core.database.entity.EpisodeEntity
 import tv.own.owntv.core.database.entity.MetadataCacheEntity
 import tv.own.owntv.core.database.entity.SeriesEntity
@@ -254,70 +255,73 @@ internal fun SeriesPage(
         item(key = "header", contentType = "header") {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = topGap)) {
                 SeriesHeader(series, page, seasons)
-                // Custom 버전03: on a wide screen the Play / Favourite / Download / ⋯ row takes half
-                // the page's width, aligned left with the title (was full width across the tablet).
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val halfWidth = maxWidth >= 600.dp
-                    Row(
-                        Modifier
-                            .padding(top = 12.dp)
-                            .then(if (halfWidth) Modifier.fillMaxWidth(0.5f) else Modifier.fillMaxWidth()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                    if (target != null) {
-                        val code = stringResource(R.string.content_season_episode, target.seasonNumber, target.episodeNumber)
-                        StageButton(
-                            onClick = { vm.playEpisode(target.id, targetProgress?.positionMs ?: 0L, onPlay) },
-                            text = stringResource(if (targetProgress != null) R.string.content_resume_episode else R.string.content_play_episode, code),
-                            trailing = secondsLeft(target)?.let {
-                                stringResource(R.string.content_epg_bits_separator).trimStart() + stringResource(R.string.home_time_left, durationText(it / 60))
-                            },
-                            icon = MobileIcons.PlayArrow,
-                            style = StageButtonStyle.PRIMARY,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        Spacer(Modifier.weight(1f))
+                    val wide = maxWidth >= WIDE_EPISODES_DP
+                    // Custom 버전07: the show's own portrait poster, picked as the details sheet picks it.
+                    val providerPoster = series.posterUrl?.takeIf { it.isNotBlank() }
+                    val tmdbPoster = MetadataImages.poster(meta?.posterPath)
+                    val posterUrl = if (page.tmdbWins) tmdbPoster ?: providerPoster else providerPoster ?: tmdbPoster
+                    val onAskSeason: () -> Unit = {
+                        activeSeason?.let { s -> vm.countSeasonEpisodes(s) { n -> bulkDownload = tv.own.owntv.mobile.ui.components.BulkDownloadAsk(n) { vm.downloadSeason(s) } } }
                     }
-                    val favourite = stringResource(if (favorite) R.string.content_remove_favourite else R.string.content_add_favourite)
-                    StageButton(
-                        onClick = vm::toggleFavorite,
-                        icon = if (favorite) MobileIcons.Favorite else MobileIcons.FavoriteBorder,
-                        modifier = Modifier.semantics { contentDescription = favourite },
-                    )
-                    // ⬇ the listed season, as the TV's "Download season"; once its episodes are queued it says
-                    // what is left to do with them (retry a failure, delete what is saved).
-                    val seasonIds = remember(seasonEpisodes) { seasonEpisodes.map { it.id }.toSet() }
-                    val seasonRows = remember(seriesDownloads, seasonIds) { seriesDownloads.filter { it.itemId in seasonIds } }
-                    val download = downloadActionFor(seasonRows)
-                    val downloadLabel = download.label(stringResource(R.string.content_download_season))
-                    if (downloadsAllowed) StageButton(
-                        onClick = download.onTap(
-                            // The whole season at once, so it asks first with the count.
-                            onDownload = {
-                                activeSeason?.let { s -> vm.countSeasonEpisodes(s) { n -> bulkDownload = tv.own.owntv.mobile.ui.components.BulkDownloadAsk(n) { vm.downloadSeason(s) } } }
-                            },
-                            onRetry = { vm.retryDownloads(seasonRows) },
-                            onDelete = { vm.deleteDownloads(seasonRows) },
-                        ),
-                        icon = download.icon(),
-                        style = if (download.deletes) StageButtonStyle.DANGER else StageButtonStyle.SECONDARY,
-                        modifier = Modifier.semantics { contentDescription = downloadLabel },
-                    )
-                    val more = stringResource(R.string.content_key_options)
-                    StageButton(onClick = { menuOpen = true }, icon = MobileIcons.MoreHoriz, modifier = Modifier.semantics { contentDescription = more })
+                    val actionBar: @Composable (Modifier) -> Unit = { actionModifier ->
+                        SeriesActionBar(
+                            vm = vm,
+                            target = target,
+                            resumePositionMs = targetProgress?.positionMs,
+                            targetSecondsLeft = target?.let(secondsLeft),
+                            favorite = favorite,
+                            seasonEpisodes = seasonEpisodes,
+                            seriesDownloads = seriesDownloads,
+                            downloadsAllowed = downloadsAllowed,
+                            onAskSeason = onAskSeason,
+                            onMenu = { menuOpen = true },
+                            onPlay = onPlay,
+                            modifier = actionModifier,
+                        )
+                    }
+                    val seasonBar: @Composable () -> Unit = {
+                        SeasonBar(
+                            seasons = seasons,
+                            counts = counts,
+                            selected = activeSeason,
+                            onSelect = vm::selectSeason,
+                            grid = grid,
+                            onView = vm::setEpisodeViewMode,
+                            orderOpen = orderOpen,
+                            onOrder = { orderOpen = true },
+                        )
+                    }
+                    if (wide && posterUrl != null) {
+                        // On a tablet the poster fills the right side that the half-width buttons and
+                        // episode rows leave free, beside the header, buttons and season tabs.
+                        val posterWidth = (maxWidth * 0.24f).coerceIn(190.dp, 300.dp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                SeriesHeader(series, page, seasons)
+                                actionBar(Modifier.fillMaxWidth(0.72f))
+                                seasonBar()
+                            }
+                            DetailPoster(posterUrl = posterUrl, title = series.name, modifier = Modifier.width(posterWidth))
+                        }
+                    } else {
+                        SeriesHeader(series, page, seasons)
+                        // Custom 버전03: on a wide screen the Play / Favourite / Download / ⋯ row takes half
+                        // the page's width, aligned left with the title (was full width across the tablet).
+                        actionBar(Modifier.fillMaxWidth(if (wide) 0.5f else 1f))
+                        if (posterUrl != null) {
+                            // A phone (a narrow portrait window): the poster sits centred under the buttons.
+                            Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) {
+                                DetailPoster(
+                                    posterUrl = posterUrl,
+                                    title = series.name,
+                                    modifier = Modifier.width((maxWidth * 0.44f).coerceIn(110.dp, 190.dp)),
+                                )
+                            }
+                        }
+                        seasonBar()
                     }
                 }
-                SeasonBar(
-                    seasons = seasons,
-                    counts = counts,
-                    selected = activeSeason,
-                    onSelect = vm::selectSeason,
-                    grid = grid,
-                    onView = vm::setEpisodeViewMode,
-                    orderOpen = orderOpen,
-                    onOrder = { orderOpen = true },
-                )
                 if (loading && episodes.isEmpty()) {
                     // A provider hands its episodes over on open: the spinner until the first ones arrive.
                     Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
@@ -499,6 +503,72 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
         )
+    }
+}
+
+/**
+ * Custom 버전07: the series page's action row — Play / Resume, Favourite, Download season and ⋯ —
+ * width set by [modifier] (75 % beside the poster on a tablet, half otherwise).
+ */
+@Composable
+private fun SeriesActionBar(
+    vm: DetailViewModel,
+    target: EpisodeEntity?,
+    resumePositionMs: Long?,
+    targetSecondsLeft: Long?,
+    favorite: Boolean,
+    seasonEpisodes: List<EpisodeEntity>,
+    seriesDownloads: List<DownloadEntity>,
+    downloadsAllowed: Boolean,
+    onAskSeason: () -> Unit,
+    onMenu: () -> Unit,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (target != null) {
+            val code = stringResource(R.string.content_season_episode, target.seasonNumber, target.episodeNumber)
+            StageButton(
+                onClick = { vm.playEpisode(target.id, resumePositionMs ?: 0L, onPlay) },
+                text = stringResource(if (resumePositionMs != null) R.string.content_resume_episode else R.string.content_play_episode, code),
+                trailing = targetSecondsLeft?.let {
+                    stringResource(R.string.content_epg_bits_separator).trimStart() + stringResource(R.string.home_time_left, durationText(it / 60))
+                },
+                icon = MobileIcons.PlayArrow,
+                style = StageButtonStyle.PRIMARY,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        val favourite = stringResource(if (favorite) R.string.content_remove_favourite else R.string.content_add_favourite)
+        StageButton(
+            onClick = vm::toggleFavorite,
+            icon = if (favorite) MobileIcons.Favorite else MobileIcons.FavoriteBorder,
+            modifier = Modifier.semantics { contentDescription = favourite },
+        )
+        // ⬇ the listed season, as the TV's "Download season"; once its episodes are queued it says
+        // what is left to do with them (retry a failure, delete what is saved).
+        val seasonIds = remember(seasonEpisodes) { seasonEpisodes.map { it.id }.toSet() }
+        val seasonRows = remember(seriesDownloads, seasonIds) { seriesDownloads.filter { it.itemId in seasonIds } }
+        val download = downloadActionFor(seasonRows)
+        val downloadLabel = download.label(stringResource(R.string.content_download_season))
+        if (downloadsAllowed) StageButton(
+            onClick = download.onTap(
+                // The whole season at once, so it asks first with the count.
+                onDownload = onAskSeason,
+                onRetry = { vm.retryDownloads(seasonRows) },
+                onDelete = { vm.deleteDownloads(seasonRows) },
+            ),
+            icon = download.icon(),
+            style = if (download.deletes) StageButtonStyle.DANGER else StageButtonStyle.SECONDARY,
+            modifier = Modifier.semantics { contentDescription = downloadLabel },
+        )
+        val more = stringResource(R.string.content_key_options)
+        StageButton(onClick = onMenu, icon = MobileIcons.MoreHoriz, modifier = Modifier.semantics { contentDescription = more })
     }
 }
 
