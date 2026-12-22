@@ -81,6 +81,7 @@ import tv.own.owntv.mobile.ui.shell.HomeResume
 import tv.own.owntv.mobile.ui.shell.LocalHomeChrome
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageIcon
+import tv.own.owntv.mobile.ui.stage.StageOutlinedTitle
 import tv.own.owntv.mobile.ui.stage.StagePoster
 import tv.own.owntv.mobile.ui.stage.StageProgress
 import tv.own.owntv.mobile.ui.stage.StageRadii
@@ -369,8 +370,9 @@ fun HomeScreen(
                     // Sports: followed matches live or within the hour, in the user's
                     // order; a tap opens the match, where its channels are found.
                     HomeRow.LIVE_SPORTS -> Column {
-                        Text(
-                            stringResource(R.string.sports_title), style = stageText(17f, 800), color = LocalStagePalette.current.text,
+                        StageOutlinedTitle(
+                            text = stringResource(R.string.sports_title),
+                            style = stageText(17f, 800),
                             modifier = Modifier.padding(start = 14.dp, bottom = 8.dp),
                         )
                         LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -456,18 +458,34 @@ private fun HeroItem.menuTarget(): ContentTarget = when (this) {
 }
 
 /**
- * A row's heading (`17 / 800`), with the dim word after it — the count ("Keep watching 5") or the live
- * rows' mode ("On now", 12 / 700), which switches the mode when tapped.
+ * A row's heading (`17 / 800`), with the live rows' dim mode word (`On now`, 12 / 700) after it,
+ * which switches the mode when tapped. Custom 버전13: the count that used to follow the title
+ * (`즐겨찾기 시리즈 6`) is gone, and the title is the outlined section title — filled white under a
+ * thin purple stroke ([StageOutlinedTitle]).
  */
 @Composable
-private fun RowHeading(title: String, count: Int? = null, mode: String? = null, onMode: (() -> Unit)? = null) {
+private fun RowHeading(title: String, mode: String? = null, onMode: (() -> Unit)? = null) {
     val palette = LocalStagePalette.current
     val interaction = remember { MutableInteractionSource() }
-    Row(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = stageText(17f, 800), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline().weight(1f, fill = false))
-        count?.let { Text(formatCount(it), style = stageText(13f, 800), color = palette.dim, modifier = Modifier.alignByBaseline()) }
+    Row(
+        Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StageOutlinedTitle(
+            text = title,
+            style = stageText(17f, 800),
+            modifier = Modifier.weight(1f, fill = false),
+        )
         mode?.let {
-            Text(it, style = stageText(12f, 700), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline().stageClickable(interaction, onMode, null))
+            Text(
+                it,
+                style = stageText(12f, 700),
+                color = palette.dim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.stageClickable(interaction, onMode, null),
+            )
         }
     }
 }
@@ -487,7 +505,7 @@ private fun KeepWatchingRow(
 ) {
     val palette = LocalStagePalette.current
     Column {
-        RowHeading(title, count = items.size)
+        RowHeading(title)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
             items(items, key = { it.homeKey }) { item ->
                 val interaction = remember { MutableInteractionSource() }
@@ -546,7 +564,7 @@ private fun PosterRow(
     onMenu: (ContentTarget) -> Unit,
 ) {
     Column {
-        RowHeading(title, count = posters.size)
+        RowHeading(title)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
             items(posters, key = { it.target.id }) { poster ->
                 val watched = (poster.progress ?: 0f) >= WATCHED_FRACTION
@@ -575,7 +593,7 @@ private fun ContinueRow(
     onMenu: (ContentTarget) -> Unit,
 ) {
     Column {
-        RowHeading(title, count = items.size)
+        RowHeading(title)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
             items(items, key = { it.stableKey }) { item ->
                 StagePoster(

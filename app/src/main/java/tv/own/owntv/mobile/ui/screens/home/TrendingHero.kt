@@ -77,6 +77,7 @@ import tv.own.owntv.mobile.ui.stage.StageCastRow
 import tv.own.owntv.mobile.ui.stage.StageEyebrow
 import tv.own.owntv.mobile.ui.stage.StageGroupLabel
 import tv.own.owntv.mobile.ui.stage.StageMenuItem
+import tv.own.owntv.mobile.ui.stage.StageOutlinedTitle
 import tv.own.owntv.mobile.ui.stage.StagePoster
 import tv.own.owntv.mobile.ui.stage.StageSheetHeader
 import tv.own.owntv.mobile.ui.stage.StageTag
@@ -377,10 +378,9 @@ fun TrendingPosters(
                     modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
                 )
             }
-            Text(
-                stringResource(R.string.home_row_now_trending),
+            StageOutlinedTitle(
+                text = stringResource(R.string.home_row_now_trending),
                 style = stageText(17f, 800),
-                color = palette.text,
                 modifier = Modifier.padding(bottom = 10.dp),
             )
         }

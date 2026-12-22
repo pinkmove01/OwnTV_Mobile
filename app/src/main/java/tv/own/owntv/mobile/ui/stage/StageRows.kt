@@ -38,14 +38,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tv.own.owntv.mobile.ui.components.MobileIcons
@@ -215,13 +218,46 @@ fun StageRowValue(
     }
 }
 
-/** `.shd`: a page's sub-heading with its row count, dim at 70% (`MOVIES 4`). */
+/**
+ * Custom 버전13: a Stage section title — filled with the page's text colour and ringed by a thin
+ * purple outline (#D851DC at 78 %, or the user's focus highlight when one is set). Drawn as two
+ * layers in one Box: the outlined Text underneath, the filled Text on top; the stroke is a thin dp
+ * line (3–4 px on a phone) with round joins so Hangul jamo stay crisp.
+ */
 @Composable
-fun StageSectionHead(text: String, modifier: Modifier = Modifier, count: Int? = null) {
-    val dim = LocalStagePalette.current.dim
+fun StageOutlinedTitle(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    fill: Color = LocalStagePalette.current.text,
+) {
+    val outline = (LocalFocusHighlight.current ?: Color(0xFFD851DC)).copy(alpha = 0.78f)
+    val strokeWidth = with(LocalDensity.current) { 1.75.dp.toPx() }
+    val outlineStyle = style.copy(drawStyle = Stroke(width = strokeWidth, join = StrokeJoin.Round))
+    Box(modifier) {
+        Text(
+            text = text,
+            style = outlineStyle,
+            color = outline,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = text,
+            style = style,
+            color = fill,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** `.shd`: a page's sub-heading. Custom 버전13: the trailing row count is gone and the title itself
+ *  carries the outlined section-title style of [StageOutlinedTitle]. */
+@Composable
+fun StageSectionHead(text: String, modifier: Modifier = Modifier) {
     Row(modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        StageLabel(text)
-        count?.let { StageLabel(it.toString(), color = dim.copy(alpha = dim.alpha * 0.7f)) }
+        StageOutlinedTitle(text = text.uppercase(), style = stageLabel())
     }
 }
 

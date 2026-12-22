@@ -57,6 +57,15 @@ import tv.own.owntv.mobile.ui.stage.stageText
 import tv.own.owntv.mobile.ui.theme.LocalAccentOnVideo
 
 /**
+ * Custom 버전13: an episode row's title often repeats the show's year, which the panel's header
+ * already carries (`신의 구슬 (2026) 에피소드`) — drop a trailing year in parentheses from each row
+ * (`신의 구슬 (2026)` → `신의 구슬`).
+ */
+private val TrailingYear = Regex("""\s*\((?:19|20)\d{2}\)\s*$""")
+
+private fun String.withoutTrailingYear(): String = replace(TrailingYear, "").trim()
+
+/**
  * Custom 버전06: the list that slides in on the left of the picture when it is tapped.
  *
  * Live TV lists the other channels of the folder (the same list Channel +/- steps through); an
@@ -202,11 +211,13 @@ private fun LiveSideBody(
             val selected = ch.id == channel.id
             val parsed = remember(ch.name) { ProviderTags.parse(ch.name) }
             SideRow(selected = selected, onClick = { if (!selected) scope.launch { tuner.switchTo(ch) } }) {
+                // Custom 버전13: the playing / selected row is mint from number to title (was white).
+                val accent = LocalAccentOnVideo.current
                 ch.number?.takeIf { it > 0 }?.let { n ->
                     Text(
                         n.toString(),
                         style = stageText(11.5f, 600).copy(textAlign = TextAlign.End, fontFeatureSettings = "tnum"),
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = if (selected) accent else Color.White.copy(alpha = 0.55f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.width(26.dp),
@@ -242,7 +253,7 @@ private fun LiveSideBody(
                     Text(
                         parsed.name,
                         style = stageText(13f, if (selected) 800 else 600),
-                        color = if (selected) Color.White else OnVideo,
+                        color = if (selected) accent else OnVideo,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -250,7 +261,7 @@ private fun LiveSideBody(
                         Text(
                             prog.title,
                             style = stageText(11f, 400),
-                            color = Color.White.copy(alpha = 0.56f),
+                            color = if (selected) accent else Color.White.copy(alpha = 0.56f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -333,19 +344,24 @@ private fun EpisodeSideBody(
                     vodTuner.playEpisode(ep.id)
                 }
             }) {
+                // Custom 버전13: `1회`, `2회`… and the playing / selected row is mint from the
+                // number through the title; the repeated `(2026)` is dropped from the row title.
+                val accent = LocalAccentOnVideo.current
                 Text(
-                    ep.episodeNumber.toString(),
+                    ep.episodeNumber.toString() + stringResource(R.string.player_side_episode_suffix),
                     style = stageText(11.5f, 700).copy(textAlign = TextAlign.End, fontFeatureSettings = "tnum"),
-                    color = if (selected) LocalAccentOnVideo.current else Color.White.copy(alpha = 0.55f),
+                    color = if (selected) accent else Color.White.copy(alpha = 0.55f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(24.dp),
+                    modifier = Modifier.width(34.dp),
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        ep.name.ifBlank { stringResource(R.string.content_season_episode, ep.seasonNumber, ep.episodeNumber) },
+                        ep.name.withoutTrailingYear().ifBlank {
+                            stringResource(R.string.content_season_episode, ep.seasonNumber, ep.episodeNumber)
+                        },
                         style = stageText(13f, if (selected) 800 else 600),
-                        color = if (selected) Color.White else OnVideo,
+                        color = if (selected) accent else OnVideo,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -394,11 +410,13 @@ private fun MovieSideBody(
                     vodTuner.playMovie(movie.id)
                 }
             }) {
+                // Custom 버전13: the playing / selected film is mint from title through year.
+                val accent = LocalAccentOnVideo.current
                 Column(Modifier.weight(1f)) {
                     Text(
                         movie.name,
                         style = stageText(13f, if (selected) 800 else 600),
-                        color = if (selected) Color.White else OnVideo,
+                        color = if (selected) accent else OnVideo,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -406,7 +424,7 @@ private fun MovieSideBody(
                         Text(
                             y.toString(),
                             style = stageText(11f, 400),
-                            color = Color.White.copy(alpha = 0.56f),
+                            color = if (selected) accent else Color.White.copy(alpha = 0.56f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

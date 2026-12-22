@@ -2,6 +2,11 @@ package tv.own.owntv.mobile.ui.shell
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -74,9 +79,35 @@ private const val PrefsName = "owntv_app_launcher"
 private const val SelectedKey = "selected_packages"
 private const val MaxApps = 5
 
-/** The streaming / music apps picked automatically the first time, in this order. */
+/** Custom 버전13: remembers that the one-time YouTube pin for an existing saved selection ran. */
+private const val YouTubePinnedKey = "youtube_pinned_v13"
+
+/**
+ * Custom 버전13: a synthetic entry for YouTube's mobile website, offered only when no YouTube app
+ * is installed, so the drawer always has a YouTube shortcut. Never a real package name.
+ */
+private const val YouTubeWebPkg = "web.youtube.fallback"
+
+/** Custom 버전13: the YouTube apps, in the order the drawer prefers them when several are installed. */
+private val YouTubePackages = listOf(
+    "com.google.android.youtube",
+    "app.revanced.android.youtube",
+    "com.vanced.android.youtube",
+    "app.morphe.android.youtube",
+    "org.schabi.newpipe",
+    "com.google.android.youtube.tv",
+)
+
+/** The streaming / music apps picked automatically the first time, in this order. Custom 버전13:
+ *  YouTube (and its common Android variants) lead the list, so YouTube is picked first whenever one
+ *  is installed; with no YouTube app at all the [YouTubeWebPkg] shortcut takes its place. */
 private val PopularPackages = listOf(
     "com.google.android.youtube",
+    "app.revanced.android.youtube",
+    "com.vanced.android.youtube",
+    "app.morphe.android.youtube",
+    "org.schabi.newpipe",
+    "com.google.android.youtube.tv",
     "com.google.android.apps.youtube.kids",
     "kr.co.captv.pooqV2",
     "net.cj.cjhv.gs.tving",
@@ -93,7 +124,13 @@ private val PopularPackages = listOf(
 /** One launchable app: its package, its launcher label and its rasterised launcher icon. */
 private data class LauncherApp(val pkg: String, val label: String, val icon: ImageBitmap?)
 
-/** Every launchable app on the device except this one, sorted by label. Runs off the main thread. */
+/**
+ * Every launchable app on the device except this one, sorted by label. Runs off the main thread.
+ *
+ * Custom 버전13: queryIntentActivities can miss an installed app on some Android 11+ builds, so the
+ * popular packages are also probed one by one with getLaunchIntentForPackage; and when no YouTube
+ * app is installed the synthetic [YouTubeWebPkg] shortcut is added so YouTube still shows up.
+ */
 private fun loadLauncherApps(context: Context): List<LauncherApp> {
     val pm = context.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -110,16 +147,63 @@ private fun loadLauncherApps(context: Context): List<LauncherApp> {
         val icon = runCatching { info.loadIcon(pm).toBitmap(iconPx, iconPx).asImageBitmap() }.getOrNull()
         apps.add(LauncherApp(pkg, label, icon))
     }
+    // Direct probe for the apps the drawer leads with (YouTube above all): an installed app has a
+    // launch intent even when the query above did not list it.
+    for (pkg in PopularPackages) {
+        if (pkg in seen) continue
+        val launchable = runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull() != null ||
+            runCatching { pm.getLeanbackLaunchIntentForPackage(pkg) }.getOrNull() != null
+        if (!launchable) continue
+        val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: continue
+        val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
+        val icon = runCatching { pm.getApplicationIcon(appInfo).toBitmap(iconPx, iconPx).asImageBitmap() }.getOrNull()
+        seen.add(pkg)
+        apps.add(LauncherApp(pkg, label, icon))
+    }
+    // No YouTube app on the device: keep a YouTube shortcut (the red play mark) that opens the
+    // mobile site in the browser.
+    if (YouTubePackages.none { it in seen }) {
+        apps.add(LauncherApp(YouTubeWebPkg, context.getString(R.string.app_launcher_youtube), youtubeWebIcon(iconPx)))
+        seen.add(YouTubeWebPkg)
+    }
     val collator = Collator.getInstance()
     apps.sortWith(java.util.Comparator { a, b -> collator.compare(a.label, b.label) })
     return apps
 }
 
+/** The best YouTube entry this device offers: an installed YouTube app first, else the web shortcut. */
+private fun bestYouTubePkg(apps: List<LauncherApp>): String? {
+    val present = apps.mapTo(HashSet()) { it.pkg }
+    return YouTubePackages.firstOrNull { it in present } ?: YouTubeWebPkg.takeIf { it in present }
+}
+
 /** First-open default: the installed popular apps in priority order, else the first five of all. */
 private fun defaultSelection(apps: List<LauncherApp>): List<String> {
     val installed = apps.mapTo(HashSet()) { it.pkg }
-    val popular = PopularPackages.filter { it in installed }.take(MaxApps)
-    return if (popular.isNotEmpty()) popular else apps.take(MaxApps).map { it.pkg }
+    val youtube = bestYouTubePkg(apps)
+    val popular = PopularPackages.filter { it in installed }
+    val ordered = if (youtube != null) listOf(youtube) + popular.filter { it != youtube } else popular
+    val picked = ordered.take(MaxApps)
+    return if (picked.isNotEmpty()) picked else apps.take(MaxApps).map { it.pkg }
+}
+
+/** Custom 버전13: the YouTube play mark drawn for the web shortcut (there is no app icon to load). */
+private fun youtubeWebIcon(px: Int): ImageBitmap {
+    val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.color = android.graphics.Color.rgb(255, 0, 0)
+    val radius = px * 0.24f
+    canvas.drawRoundRect(px * 0.06f, px * 0.20f, px * 0.94f, px * 0.80f, radius, radius, paint)
+    paint.color = android.graphics.Color.WHITE
+    val play = Path().apply {
+        moveTo(px * 0.42f, px * 0.34f)
+        lineTo(px * 0.68f, px * 0.50f)
+        lineTo(px * 0.42f, px * 0.66f)
+        close()
+    }
+    canvas.drawPath(play, paint)
+    return bitmap.asImageBitmap()
 }
 
 @Composable
@@ -151,7 +235,22 @@ fun AppLauncherSheet(onDismiss: () -> Unit) {
         if (loaded) return@LaunchedEffect
         loaded = true
         val saved = prefs.getStringSet(SelectedKey, null)
-        selected = if (saved != null) list.map { it.pkg }.filter { it in saved } else defaultSelection(list)
+        val youtube = bestYouTubePkg(list)
+        val pinned = prefs.getBoolean(YouTubePinnedKey, false)
+        selected = if (saved != null) {
+            val restored = list.map { it.pkg }.filter { it in saved }
+            // Custom 버전13: a selection saved before this version had no YouTube row in the drawer;
+            // pin the best YouTube entry once (first, up to [MaxApps]), and remember that we did so
+            // the user can still remove it later with 편집.
+            if (!pinned && youtube != null && youtube !in restored) {
+                (listOf(youtube) + restored).take(MaxApps)
+            } else {
+                restored
+            }
+        } else {
+            defaultSelection(list)
+        }
+        if (!pinned) prefs.edit().putBoolean(YouTubePinnedKey, true).apply()
     }
 
     fun toggle(pkg: String) {
@@ -171,7 +270,17 @@ fun AppLauncherSheet(onDismiss: () -> Unit) {
     }
 
     fun launch(pkg: String) {
-        val intent = runCatching { context.packageManager.getLaunchIntentForPackage(pkg) }.getOrNull()
+        // Custom 버전13: the web YouTube shortcut (only present when no YouTube app is installed).
+        if (pkg == YouTubeWebPkg) {
+            val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://m.youtube.com"))
+            web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val startedWeb = runCatching { context.startActivity(web) }.isSuccess
+            if (startedWeb) onDismiss() else Toast.makeText(context, unavailableLabel, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val pm = context.packageManager
+        val intent = runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()
+            ?: runCatching { pm.getLeanbackLaunchIntentForPackage(pkg) }.getOrNull()
         if (intent == null) {
             Toast.makeText(context, unavailableLabel, Toast.LENGTH_SHORT).show()
             return

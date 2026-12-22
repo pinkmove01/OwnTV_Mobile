@@ -268,29 +268,8 @@ fun PlayerControls(
                         SeekBar(player, gestureScrubMs)
                     }
                     ToolBar(
-                        player = player,
-                        engine = engine,
-                        isLive = isLive,
-                        goLive = if (isLive && behindLive) onGoLive else null,
                         onBack = onBack,
                         onOpenSheet = onOpenSheet,
-                        onMini = onMini,
-                        audioOnly = audioOnly,
-                        onAudioOnly = onAudioOnly,
-                        favorite = favorite,
-                        onToggleFavorite = onToggleFavorite,
-                        onCatchup = onCatchup,
-                        onPreviousChannel = onPreviousChannel,
-                        onMultiview = onMultiview,
-                        onReport = onReport,
-                        onToast = onToast,
-                        infoOpen = infoOpen,
-                        onRecordThis = onRecordThis,
-                        recordingThis = recordingThis,
-                        liveOnExo = liveOnExo,
-                        onToggleLiveEngine = onToggleLiveEngine,
-                        onOtherChannels = onOtherChannels,
-                        onSources = onSources,
                     )
                 }
             }
@@ -758,302 +737,45 @@ private fun LiveBar(
 }
 
 /**
- * The tools: one button per picker, scrollable because a phone in portrait is narrow.
- *
- * Each is a 48 dp square showing **its glyph and nothing else**. No control draws its name: the bar
- * sits over the picture on a phone-width screen and there is very little room, so a button that grew
- * sideways into a word pushed its neighbours off the end of the row. Every name is still published
- * to accessibility services — see `CtrlButton`. The one exception is the custom `< 나가기` exit
- * button at the very left, before the volume button, so passengers can find the way out.
- *
- * The order is core's `PlayerControl`, shared with the television (Feature H).
+ * Custom 버전13: the player's bottom tools are just four large buttons, in this fixed order —
+ * subtitles (CC), the audio track (drawn with the volume glyph), the aspect ratio, and exit (the
+ * window-back glyph alone, no word). Every other control the bar used to carry (volume, brightness,
+ * speed, favourite, engine, mini player, audio-only, sleep timer, info, catch-up, recording,
+ * multiview, sources, previous channel, report) is gone from the bottom bar at the owner's request
+ * ("플레이어 아래창 아이콘 몇개빼자 … 자막-오디오 트랙-화면비-나가기 순이야 아이콘 크기좀 키우고
+ * 나가기는 아이콘만 쓰자"); the transport row, the seek bar and the times stay untouched. The four
+ * sit evenly across the dock, which keeps the left list panel's startInset padding from the shell.
  */
 @Composable
 private fun ToolBar(
-    player: OwnTVPlayer,
-    /** Read state from here; `player` is used only for the VOD engine toggle, which is mpv's own. */
-    engine: PlaybackEngine,
-    isLive: Boolean,
-    /** The way back to the live edge, or null when the picture is already there. */
-    goLive: (() -> Unit)?,
-    /** Stops playback and closes the player — the same action as Back. */
     onBack: () -> Unit,
     onOpenSheet: (PlayerSheet) -> Unit,
-    /** Shrink into the app's own mini player, still playing. */
-    onMini: () -> Unit,
-    audioOnly: Boolean,
-    onAudioOnly: () -> Unit,
-    favorite: Boolean,
-    onToggleFavorite: () -> Unit,
-    onCatchup: (() -> Unit)?,
-    onPreviousChannel: (() -> Unit)? = null,
-    // Live only, and only once Multiview is switched on in Settings. Null hides the button.
-    onMultiview: (() -> Unit)? = null,
-    onReport: () -> Unit,
-    onToast: (String) -> Unit,
-    /**
-     * Whether the Info sheet is open. Report is offered only while it is — a report is about
-     * what Info is showing, and there is nothing to report without it.
-     */
-    infoOpen: Boolean = false,
-    // Live only, and only once "Record what I'm watching" is switched on in Settings. Null
-    // hides the button, exactly as on the television.
-    onRecordThis: (() -> Unit)? = null,
-    recordingThis: Boolean = false,
-    liveOnExo: Boolean = false,
-    onToggleLiveEngine: (() -> Unit)? = null,
-    onOtherChannels: (() -> Unit)? = null,
-    onSources: (() -> Unit)? = null,
-    sleepTimer: SleepTimer = koinInject(),
 ) {
-    val speed by engine.speed.collectAsStateWithLifecycle()
-    // Only whether one runs: the countdown ticks every second, and the bar must not redraw with it.
-    val sleepLeft = sleepTimer.remainingMs.collectAsStateWithLifecycle()
-    val sleepRunning by remember { derivedStateOf { sleepLeft.value != null } }
-    val engineName by engine.engineChip.collectAsStateWithLifecycle()
-    val qualities by engine.videoQualities.collectAsStateWithLifecycle()
-    val qualityPick by engine.videoQualityPick.collectAsStateWithLifecycle()
-    // The engine chip in the title line is small and easy to miss, so the swap says which engine it
-    // landed on — otherwise the only feedback for the button is a picture that blinks.
-    val switchedToExo = stringResource(R.string.player_switch_exo)
-    val switchedToMpv = stringResource(R.string.player_switch_mpv)
-    // The ORDER is core's `PlayerControl`, the same list the television's HUD renders from, so
-    // the two bars read alike. Each control keeps its own composable and its own condition; only the
-    // sequence is shared. The `when` is exhaustive, so a control added to the shared list cannot be
-    // silently missing here.
-    //
-    // Drawn through one lambda because the bar has two LAYOUTS and only one set of buttons. In
-    // portrait a phone has nowhere near the width for both clusters, so they are concatenated into a
-    // single scrolling row. In landscape there is room, and the bar takes the television's shape:
-    // the media cluster hugs the left edge, the tools cluster the right, and the gap between them
-    // separates "what is playing" from "how it is shown". That gap is the thing the two bars were
-    // supposed to share and once did not - the phone ran them together at every width.
-    val render: @Composable (PlayerControl) -> Unit = { control ->
-        when (control) {
-            // First, so the way back to now is the first thing the thumb reaches on a bar that
-            // scrolls.
-            PlayerControl.GO_LIVE -> GoLivePill(enabled = goLive != null, onClick = { goLive?.invoke() })
-            PlayerControl.VOLUME -> CtrlButton(MobileIcons.VolumeUp, stringResource(R.string.player_tool_volume), {
-                onOpenSheet(PlayerSheet.VOLUME)
-            })
-            // Phone-only, and rightly so: a television's brightness belongs to the television.
-            PlayerControl.BRIGHTNESS -> CtrlButton(MobileIcons.BrightnessMedium, stringResource(R.string.player_tool_brightness), {
-                onOpenSheet(PlayerSheet.BRIGHTNESS)
-            })
-            // Live has no speed to change - the stream arrives at the rate it arrives.
-            PlayerControl.SPEED -> if (!isLive) {
-                SpeedButton(
-                    rate = formatSpeed(speed),
-                    label = stringResource(R.string.player_tool_speed),
-                    active = speed != 1.0,
-                    onClick = { onOpenSheet(PlayerSheet.SPEED) },
-                )
-            }
-            PlayerControl.SUBTITLES -> CtrlButton(
-                icon = MobileIcons.ClosedCaption,
-                label = stringResource(R.string.player_tool_subtitles),
-                onClick = { onOpenSheet(PlayerSheet.SUBTITLES) },
-            )
-            // Always, like the subtitles button beside it and like the television's — never gated on
-            // the track count. This sheet is also where A/V sync lives, and a single-soundtrack film
-            // is precisely the one whose voices need dragging back into line with the mouths; hidden
-            // on one track, the fix was unreachable exactly when it was wanted. An empty list says so
-            // itself, the way the subtitle sheet already does.
-            PlayerControl.AUDIO -> CtrlButton(
-                icon = MobileIcons.Audiotrack,
-                label = stringResource(R.string.player_tool_audio),
-                onClick = { onOpenSheet(PlayerSheet.AUDIO) },
-            )
-            // Adding what is on to Favourites without leaving it. From here there is no list row
-            // to hold down, so the player has to carry the toggle itself.
-            PlayerControl.FAVOURITE -> CtrlButton(
-                icon = if (favorite) MobileIcons.Favorite else MobileIcons.FavoriteBorder,
-                label = stringResource(
-                    if (favorite) R.string.content_favorited else R.string.content_favorite,
-                ),
-                onClick = onToggleFavorite,
-                active = favorite,
-            )
-            // The television's catch-up glyph, not History.
-            PlayerControl.CATCH_UP -> if (onCatchup != null) {
-                CtrlButton(MobileIcons.Catchup, stringResource(R.string.content_catchup_jump), onCatchup)
-            }
-            // The television's glyph for it, History; present only once there is a channel to go back to.
-            PlayerControl.PREVIOUS_CHANNEL -> if (onPreviousChannel != null) {
-                CtrlButton(MobileIcons.History, stringResource(R.string.player_previous_channel), onPreviousChannel)
-            }
-            // Sports Hub: the other channels showing the match this one was started from, once Find
-            // channels found them. No Match button on either app; Back returns to the match page.
-            PlayerControl.OTHER_CHANNELS -> if (onOtherChannels != null) {
-                CtrlButton(MobileIcons.Sports, stringResource(R.string.sports_other_channels), onOtherChannels)
-            }
-            PlayerControl.MATCH -> Unit
-            // The same channel in another quality, category or playlist; the list is read when it opens.
-            PlayerControl.SOURCES -> if (onSources != null) {
-                CtrlButton(MobileIcons.PlaylistPlay, stringResource(R.string.player_tool_sources), onSources)
-            }
-            // Live has two engines now, so the button is real there too. It is NOT the VOD
-            // toggle: on live it is the television's "compatibility mode", pinned per channel, so a
-            // channel only mpv can play opens on mpv next time without being asked again. Null means
-            // there is nothing sensible to swap - a replay, a rewind, or a protected channel whose
-            // key only one engine can obtain.
-            PlayerControl.ENGINE -> if (isLive) {
-                if (onToggleLiveEngine != null) {
-                    EngineToggle(
-                        engine = stringResource(
-                            if (liveOnExo) R.string.player_engine_exo else R.string.player_engine_mpv,
-                        ),
-                        label = stringResource(R.string.player_tool_engine),
-                        // Teal while pinned to mpv, exactly as on the television: being on the
-                        // compatibility engine is the state worth colouring, because it is the one
-                        // the user chose.
-                        active = !liveOnExo,
-                        icon = MobileIcons.SwapHoriz,
-                        onClick = {
-                            onToast(if (liveOnExo) switchedToMpv else switchedToExo)
-                            onToggleLiveEngine()
-                        },
-                    )
-                }
-            } else {
-                EngineToggle(
-                    engine = engineName.orEmpty(),
-                    label = stringResource(R.string.player_tool_engine),
-                    // ExoPlayer is not this app's default for a film, so being on it is a state
-                    // worth colouring - it is what the user switched to.
-                    active = engineName == EXO,
-                    icon = MobileIcons.SwapHoriz,
-                    onClick = {
-                        onToast(if (engineName == EXO) switchedToMpv else switchedToExo)
-                        player.toggleVodEngine()
-                    },
-                )
-            }
-            PlayerControl.ASPECT -> CtrlButton(
-                icon = MobileIcons.AspectRatio,
-                label = stringResource(R.string.player_tool_aspect),
-                onClick = { onOpenSheet(PlayerSheet.ASPECT) },
-            )
-            // Only when this stream offers several; tinted while a pick overrides Auto.
-            PlayerControl.QUALITY -> if (qualities.isNotEmpty()) {
-                CtrlButton(
-                    icon = MobileIcons.VideoLibrary,
-                    label = stringResource(R.string.player_tool_quality),
-                    onClick = { onOpenSheet(PlayerSheet.QUALITY) },
-                    active = qualityPick != null,
-                )
-            }
-            // Phone-only today; the television reaches the same list with Left.
-            PlayerControl.CHANNEL_LIST -> if (isLive) {
-                CtrlButton(MobileIcons.FormatListBulleted, stringResource(R.string.content_channel_overlay_title), {
-                    onOpenSheet(PlayerSheet.CHANNELS)
-                })
-            }
-            // Shrink into the app's own small player and keep browsing. Not the system's floating
-            // window: that one goes over *other* apps and is what pressing Home gives, so it is
-            // not a button.
-            PlayerControl.MINI_PLAYER ->
-                CtrlButton(MobileIcons.PictureInPictureAlt, stringResource(R.string.settings_mini_player), onMini)
-            // Dropping the picture is the phone's biggest battery and data saving, so it is a
-            // button on the bar rather than something only the notification offers.
-            // The television's headphones glyph, not a music note.
-            PlayerControl.AUDIO_ONLY -> CtrlButton(
-                icon = MobileIcons.Headphones,
-                label = stringResource(R.string.player_tool_audio_only),
-                onClick = onAudioOnly,
-                active = audioOnly,
-            )
-            PlayerControl.MULTIVIEW -> if (onMultiview != null) {
-                CtrlButton(MobileIcons.GridView, stringResource(R.string.multiview_button), onMultiview)
-            }
-            // Record the channel already playing. Null until the setting is on, exactly as
-            // on the television.
-            PlayerControl.RECORD -> if (onRecordThis != null) {
-                CtrlButton(
-                    icon = MobileIcons.LiveTv,
-                    label = stringResource(
-                        if (recordingThis) R.string.recording_stop else R.string.recording_record,
-                    ),
-                    onClick = onRecordThis,
-                    active = recordingThis,
-                )
-            }
-            // The full-screen way to the sleep timer; the sound-only screen and the
-            // floating window already had one. Coloured while a countdown is running.
-            PlayerControl.SLEEP_TIMER -> CtrlButton(
-                icon = MobileIcons.Bedtime,
-                label = stringResource(R.string.player_sleep_timer),
-                onClick = { onOpenSheet(PlayerSheet.SLEEP_TIMER) },
-                active = sleepRunning,
-            )
-            PlayerControl.INFO -> CtrlButton(MobileIcons.Info, stringResource(R.string.player_tool_info), {
-                onOpenSheet(PlayerSheet.INFO)
-            })
-            // The television's rule, on both apps. A report is about what Info is
-            // showing, there is nothing to report without it, and the great majority of users
-            // never file one - so keeping it out of the bar keeps the bar short.
-            // The television's share glyph, not a bug.
-            PlayerControl.REPORT -> if (infoOpen) {
-                CtrlButton(MobileIcons.Share, stringResource(R.string.player_tool_report), onReport)
-            }
-        }
-    }
-
-    val media = PlayerControl.clusterFor(tv = false, cluster = ControlCluster.MEDIA)
-    val tools = PlayerControl.clusterFor(tv = false, cluster = ControlCluster.TOOLS)
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val exitLabel = stringResource(R.string.player_exit_label)
-
-    if (landscape) {
-        // Custom 버전09: with the left list open the chrome is narrower than the screen. When the two
-        // clusters no longer fit side by side (under ~720 dp), the bar falls back to the one
-        // scrollable row the phone uses, so no tool is pushed past the right edge.
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= 720.dp) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
-                    ) {
-                        // The way out sits to the left of the volume button, with its `< 나가기` label drawn.
-                        PlayerExitButton(label = exitLabel, onClick = onBack)
-                        media.forEach { render(it) }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
-                    ) {
-                        tools.forEach { render(it) }
-                    }
-                }
-            } else {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
-                ) {
-                    PlayerExitButton(label = exitLabel, onClick = onBack)
-                    (media + tools).forEach { render(it) }
-                }
-            }
-        }
-    } else {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
-        ) {
-            PlayerExitButton(label = exitLabel, onClick = onBack)
-            (media + tools).forEach { render(it) }
-        }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlayerBarButton(
+            icon = MobileIcons.ClosedCaption,
+            label = stringResource(R.string.player_tool_subtitles),
+            onClick = { onOpenSheet(PlayerSheet.SUBTITLES) },
+        )
+        PlayerBarButton(
+            icon = MobileIcons.VolumeUp,
+            label = stringResource(R.string.player_tool_audio),
+            onClick = { onOpenSheet(PlayerSheet.AUDIO) },
+        )
+        PlayerBarButton(
+            icon = MobileIcons.AspectRatio,
+            label = stringResource(R.string.player_tool_aspect),
+            onClick = { onOpenSheet(PlayerSheet.ASPECT) },
+        )
+        PlayerBarButton(
+            icon = MobileIcons.WindowBack,
+            label = stringResource(R.string.player_exit_label),
+            onClick = onBack,
+        )
     }
 }
 

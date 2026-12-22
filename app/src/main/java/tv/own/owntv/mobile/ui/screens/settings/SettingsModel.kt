@@ -160,7 +160,7 @@ fun LazyListScope.settingSections(
 ) {
     sections.forEachIndexed { s, section ->
         section.title?.let { title ->
-            item(key = "shd-$s") { StageSectionHead(title, count = section.items.size) }
+            item(key = "shd-$s") { StageSectionHead(title) }
         }
         section.note?.let { note -> item(key = "note-$s") { PageNote(note, Modifier.padding(top = 0.dp)) } }
         section.items.forEach { row ->

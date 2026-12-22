@@ -62,14 +62,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import tv.own.owntv.core.database.entity.ProfileEntity
-import tv.own.owntv.core.ui.stage.PlaylistMark
 import tv.own.owntv.mobile.R
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.nav.MobileDestination
 import tv.own.owntv.mobile.ui.profiles.ProfileAvatar
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageIcon
-import tv.own.owntv.mobile.ui.stage.StagePill
 import tv.own.owntv.mobile.ui.stage.StageRadii
 import tv.own.owntv.mobile.ui.stage.stageAccent
 import tv.own.owntv.mobile.ui.stage.stageClickable
@@ -758,53 +756,27 @@ private fun RowScope.NavBackItem(
 }
 
 /**
- * The top-right cluster (`.cl`): the playlist pill, search and the avatar that opens More.
- * [playlist] is the pill's state: null hides it (settings and More pages), [ClusterPlaylist.iconOnly] is
- * Home's layers pill. [extra] takes anything that must stay reachable from every page (the app
- * launcher and the cast button); a weighted item there (Home's Resume pill) is the one that shortens,
- * so the avatar never leaves the screen. Custom 버전04: More moved off the bottom bar to the right of
- * search here. Custom 버전12: the separate `[⊞]` (Tiles) More pill is gone — the avatar beside it
- * still opens More, which leads to Settings.
+ * The top-right cluster (`.cl`): [extra] — anything that must stay reachable from every page (the
+ * app launcher and the cast button; a weighted item there, Home's Resume pill, is the one that
+ * shortens, so the avatar never leaves the screen) — and the avatar that opens More.
+ *
+ * Custom 버전04: More moved off the bottom bar to the right of search here. Custom 버전12: the
+ * separate `[⊞]` (Tiles) More pill is gone — the avatar beside it still opens More, which leads to
+ * Settings. Custom 버전13: the playlist pill (the green layers icon with its chevron) and the top
+ * search pill are removed at the owner's request ("오른쪽 위에 표시할플레이리스트,돋보기도 지워");
+ * the bottom bar's 🔍 still opens Search and the avatar still opens More → Settings.
  */
 @Composable
 fun ShellCluster(
-    playlist: ClusterPlaylist?,
     profile: ProfileEntity?,
-    showSearch: Boolean,
-    onPlaylist: () -> Unit,
-    onSearch: () -> Unit,
     onAvatar: () -> Unit,
     extra: @Composable RowScope.() -> Unit = {},
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         extra()
-        playlist?.let { pl ->
-            if (pl.iconOnly) {
-                StagePill(onClick = onPlaylist, icon = MobileIcons.Layers, contentDescription = pl.label)
-            } else {
-                // Owner, 2026-10-11: the mark alone (GOLD, JUNI, X) — or the layers icon for All playlists —
-                // with the chevron; the name is left to the sheet and to TalkBack. Saves the header's width
-                // for the page title at large zoom.
-                StagePill(
-                    onClick = onPlaylist,
-                    icon = MobileIcons.Layers.takeIf { pl.mark == null },
-                    mark = pl.mark,
-                    trailingIcon = MobileIcons.KeyboardArrowDown.takeIf { pl.switchable },
-                    contentDescription = pl.label,
-                )
-            }
-        }
-        if (showSearch) {
-            StagePill(onClick = onSearch, icon = MobileIcons.Search, contentDescription = stringResource(R.string.common_nav_search))
-        }
-        // Custom 버전12: the `[⊞]` (Tiles) pill that used to sit here was removed at the owner's
-        // request; the avatar still opens More → Settings, so nothing is cut off.
         ShellAvatar(profile, onAvatar)
     }
 }
-
-/** What the playlist pill says: the label, the chosen playlist's mark (none for All playlists), and whether it opens the sheet. */
-data class ClusterPlaylist(val label: String, val mark: PlaylistMark?, val switchable: Boolean, val iconOnly: Boolean)
 
 /**
  * `.av`: the profile as a 32 dp circle — its own picture (the drawn tile or a photo), or with none its

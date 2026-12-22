@@ -262,6 +262,32 @@ internal fun CtrlButton(
 }
 
 /**
+ * Custom 버전13: one of the player bottom bar's four large tools — 자막 / 오디오 트랙 / 화면비 /
+ * 나가기. A 28 dp glyph centred on a 48 dp square touch target so it is easy to hit from the back
+ * seat; the name is never drawn (the exit button carries its `나가기` name for accessibility only).
+ */
+@Composable
+internal fun PlayerBarButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+) {
+    var held by remember { mutableStateOf(false) }
+    val tint = if (active) LocalAccentOnVideo.current else if (held) Color.White else OnVideo
+    Box(
+        modifier
+            .size(48.dp)
+            .clip(ButtonShape)
+            .holdToReveal(label, onExpanded = { held = it }, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+    }
+}
+
+/**
  * Leaving the player from the bottom bar: `< 나가기`. Unlike the glyph-only tools beside it, this
  * one carries its name so the way out is easy to find to the left of the volume button. Tapping it
  * does the same as Back — stop playback and close the player.

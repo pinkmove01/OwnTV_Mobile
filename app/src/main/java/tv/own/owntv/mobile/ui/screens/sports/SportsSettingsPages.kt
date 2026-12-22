@@ -389,7 +389,7 @@ fun SportsTeamsPage(vm: SportsSettingsViewModel = koinViewModel()) {
             }
         }
         if (c.teams.isNotEmpty()) {
-            item(key = "mine") { StageSectionHead(stringResource(R.string.sports_my_teams), count = c.teams.size) }
+            item(key = "mine") { StageSectionHead(stringResource(R.string.sports_my_teams)) }
             c.teams.forEach { t ->
                 item(key = "m-" + t.key) {
                     val ref = remember(t, c) { vm.teamRefFor(t) }
@@ -404,7 +404,7 @@ fun SportsTeamsPage(vm: SportsSettingsViewModel = koinViewModel()) {
             }
         }
         if (suggestions.isNotEmpty()) {
-            item(key = "sug") { StageSectionHead(stringResource(R.string.sports_suggested), count = suggestions.size) }
+            item(key = "sug") { StageSectionHead(stringResource(R.string.sports_suggested)) }
             suggestions.forEach { s ->
                 item(key = "s-" + s.key) {
                     val line = if (s.team != null) pluralStringResource(R.plurals.sports_watched_matches, s.plays, s.plays) else stringResource(R.string.sports_league_label)

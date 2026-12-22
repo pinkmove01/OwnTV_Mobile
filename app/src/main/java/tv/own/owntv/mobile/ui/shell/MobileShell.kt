@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 import tv.own.owntv.core.categorylock.firstUnsealed
 import tv.own.owntv.core.categorylock.sealedCategoryIds
-import tv.own.owntv.core.ui.stage.PlaylistMark
 import tv.own.owntv.mobile.ui.stage.stageBackground
 import tv.own.owntv.mobile.cast.CastController
 import tv.own.owntv.mobile.cast.CastRouteButton
@@ -431,35 +430,10 @@ fun MobileShell(
     // "‹ Settings · 13 settings".
     val showCrumb = ownCrumb || settingsPage || headerRoute == MobileDestination.SETTINGS.route
 
-    // The playlist pill belongs to the browse places: in full on Live TV, Guide, Movies, Series and Downloads,
-    // as the layers icon on Home (its hero needs the width). Settings and More pages leave it out.
+    // Custom 버전13: the playlist pill that used to sit in the top-right cluster is removed (along
+    // with the cluster's search pill); the active playlist is still resolved for the shell's sheets
+    // and Settings.
     val activePlaylist = playlists.firstOrNull { it.id == activePlaylistId }
-    val activeIndex = playlists.indexOf(activePlaylist)
-    val clusterPlaylist = if (playlists.isEmpty()) null else when {
-        // A title page has Home's layers pill.
-        headerRoute == MobileDestination.HOME.route || onTitlePage -> ClusterPlaylist(
-            label = stringResource(tv.own.owntv.mobile.R.string.content_playlist_picker_title),
-            mark = null,
-            switchable = playlists.size > 1,
-            iconOnly = true,
-        )
-        headerRoute in listOf(
-            MobileDestination.LIVE.route, MobileDestination.GUIDE.route,
-            MobileDestination.MOVIES.route, MobileDestination.SERIES.route, MobileDestination.LIBRARY.route,
-            MobileDestination.DOWNLOADS.route, SEARCH_ROUTE_PATTERN,
-        ) -> ClusterPlaylist(
-            label = when {
-                playlists.size == 1 -> playlists.first().displayName()
-                activePlaylist != null -> activePlaylist.displayName()
-                else -> stringResource(tv.own.owntv.mobile.R.string.content_all_playlists)
-            },
-            // A playlist's own mark only means something next to the others'.
-            mark = if (activePlaylist != null && playlists.size > 1) PlaylistMark.of(activePlaylist.displayName(), activeIndex) else null,
-            switchable = playlists.size > 1,
-            iconOnly = false,
-        )
-        else -> null
-    }
     val activeProfile = loadedProfiles.firstOrNull { it.id == activeId }
     // The Stage palette decides the theme everywhere else in the shell, so the cast icon follows it too.
     val onSurfaceLight = !LocalStagePalette.current.isLight
@@ -526,14 +500,7 @@ fun MobileShell(
                     val moreLeaf = MoreLeaf.entries.firstOrNull { it.route == headerRoute }
                     if (headerRoute == MobileDestination.MORE.route || moreLeaf == MoreLeaf.ABOUT) return@StagePageHeader
                     ShellCluster(
-                        playlist = clusterPlaylist,
                         profile = activeProfile,
-                        // The TV Guide has Search among its own tools, so the cluster leaves it out; a
-                        // title page has none either.
-                        showSearch = headerRoute != SEARCH_ROUTE_PATTERN && headerRoute != MobileDestination.GUIDE.route &&
-                            !onTitlePage && moreLeaf == null,
-                        onPlaylist = { if (playlists.size > 1) playlistSheet = true },
-                        onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
                         onAvatar = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
                         extra = {
                             // Home's Resume pill, while its hero is in view (the scrolled heading has

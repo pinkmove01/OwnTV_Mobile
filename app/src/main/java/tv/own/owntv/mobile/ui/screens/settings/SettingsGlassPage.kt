@@ -107,8 +107,7 @@ fun SettingsGlassPage(
     SettingsStagePage(modifier) {
         item(key = "preview") { GlassPreview(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp)) }
 
-        val bgRows = if (pic) 6 else 4
-        item(key = "shd-bg") { StageSectionHead(stringResource(R.string.settings_bg_background), count = bgRows) }
+        item(key = "shd-bg") { StageSectionHead(stringResource(R.string.settings_bg_background)) }
         item(key = "bg") {
             val styles = listOf(BackgroundStyle.STAGE, BackgroundStyle.PICTURE, BackgroundStyle.PLAIN)
             StageSettingRow(
@@ -175,7 +174,7 @@ fun SettingsGlassPage(
             ) { StageSwitch(background.accentLight) }
         }
 
-        item(key = "shd-glass") { StageSectionHead(stringResource(R.string.settings_glass_section), count = 2) }
+        item(key = "shd-glass") { StageSectionHead(stringResource(R.string.settings_glass_section)) }
         item(key = "glass") {
             StageSettingRow(
                 title = stringResource(R.string.settings_glass_section),

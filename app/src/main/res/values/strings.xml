@@ -45,4 +45,11 @@
     <string name="app_launcher_max" tools:ignore="MissingTranslation">최대 5개까지 선택할 수 있어요.</string>
     <string name="app_launcher_unavailable" tools:ignore="MissingTranslation">이 앱을 실행할 수 없어요.</string>
     <string name="app_launcher_no_apps" tools:ignore="MissingTranslation">실행할 수 있는 앱이 없어요.</string>
+
+    <!-- Custom build (버전13): the player's left episode list shows `1회`, `2회`… — the number with its
+         counter after it, so a row reads as an episode rather than a bare number. -->
+    <string name="player_side_episode_suffix" tools:ignore="MissingTranslation">회</string>
+    <!-- Custom build (버전13): the YouTube shortcut the app drawer shows when no YouTube app is
+         installed on the device (it opens m.youtube.com in the browser). -->
+    <string name="app_launcher_youtube" tools:ignore="MissingTranslation">YouTube</string>
 </resources>
