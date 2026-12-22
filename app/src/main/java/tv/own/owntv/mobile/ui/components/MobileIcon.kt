@@ -122,6 +122,19 @@ object MobileIcons {
     val Sports: ImageVector by lazy { stage(StageGlyph.SPORTS) }
     /** Four tiles (`more`): Show counts. */
     val Tiles: ImageVector by lazy { stage(StageGlyph.TILES) }
+    /**
+     * Custom 버전12: the top cluster's Android app launcher — a plain 3×3 dot grid, clear of the
+     * four-tile Mark that the removed More pill used.
+     */
+    val Apps: ImageVector by lazy {
+        glyph() {
+            for (row in 0..2) {
+                for (col in 0..2) {
+                    dot(6f + col * 6f, 6f + row * 6f, 2f)
+                }
+            }
+        }
+    }
 
     // ---- Actions ------------------------------------------------------------------------------
 

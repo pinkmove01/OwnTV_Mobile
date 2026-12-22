@@ -758,12 +758,13 @@ private fun RowScope.NavBackItem(
 }
 
 /**
- * The top-right cluster (`.cl`): the playlist pill, search, the More (더보기, ☷ grid) pill and the
- * avatar that also opens More. [playlist] is the pill's state: null hides it (settings and More pages),
- * [ClusterPlaylist.iconOnly] is Home's layers pill. [extra] takes anything that must stay reachable from
- * every page (the cast button); a weighted item there (Home's Resume pill) is the one that shortens, so
- * the avatar never leaves the screen. Custom 버전04: More moved off the bottom bar to the right of
- * search here.
+ * The top-right cluster (`.cl`): the playlist pill, search and the avatar that opens More.
+ * [playlist] is the pill's state: null hides it (settings and More pages), [ClusterPlaylist.iconOnly] is
+ * Home's layers pill. [extra] takes anything that must stay reachable from every page (the app
+ * launcher and the cast button); a weighted item there (Home's Resume pill) is the one that shortens,
+ * so the avatar never leaves the screen. Custom 버전04: More moved off the bottom bar to the right of
+ * search here. Custom 버전12: the separate `[⊞]` (Tiles) More pill is gone — the avatar beside it
+ * still opens More, which leads to Settings.
  */
 @Composable
 fun ShellCluster(
@@ -772,7 +773,6 @@ fun ShellCluster(
     showSearch: Boolean,
     onPlaylist: () -> Unit,
     onSearch: () -> Unit,
-    onMore: () -> Unit,
     onAvatar: () -> Unit,
     extra: @Composable RowScope.() -> Unit = {},
 ) {
@@ -797,8 +797,8 @@ fun ShellCluster(
         if (showSearch) {
             StagePill(onClick = onSearch, icon = MobileIcons.Search, contentDescription = stringResource(R.string.common_nav_search))
         }
-        // Custom 버전04: 더보기 (☷ grid, opens More / Settings) right of the search pill.
-        StagePill(onClick = onMore, icon = MobileIcons.Tiles, contentDescription = stringResource(R.string.common_nav_more))
+        // Custom 버전12: the `[⊞]` (Tiles) pill that used to sit here was removed at the owner's
+        // request; the avatar still opens More → Settings, so nothing is cut off.
         ShellAvatar(profile, onAvatar)
     }
 }

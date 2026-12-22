@@ -63,6 +63,13 @@
          stream's scheme/type (MX Player with an .m3u8 or content:// URI, for one) is still seen,
          added to the chooser, and started on the stream. -->
     <queries>
+        <!-- Custom 버전12: the top cluster's app quick launcher asks which apps have a launcher icon,
+             so it can offer the installed ones (and the popular streaming apps among them) and start
+             them by package. An intent query only — no QUERY_ALL_PACKAGES. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" android:mimeType="video/*" />

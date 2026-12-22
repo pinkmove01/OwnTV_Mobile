@@ -353,6 +353,8 @@ fun MobileShell(
     val playlists by shellViewModel.playlists.collectAsStateWithLifecycle()
     val activePlaylistId by shellViewModel.activePlaylistId.collectAsStateWithLifecycle()
     var playlistSheet by remember { mutableStateOf(false) }
+    // Custom 버전12: the top cluster's Android app quick launcher sheet.
+    var appLauncherOpen by remember { mutableStateOf(false) }
 
     val chrome = remember { ShellChromeState() }
     val homeChrome = remember { HomeChrome() }
@@ -532,7 +534,6 @@ fun MobileShell(
                             !onTitlePage && moreLeaf == null,
                         onPlaylist = { if (playlists.size > 1) playlistSheet = true },
                         onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
-                        onMore = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
                         onAvatar = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
                         extra = {
                             // Home's Resume pill, while its hero is in view (the scrolled heading has
@@ -548,6 +549,12 @@ fun MobileShell(
                             }
                             // It appears only when there is a receiver to send to; which way round it is
                             // drawn follows the app's own theme, not the phone's night mode.
+                            // Custom 버전12: the app launcher pill sits just left of the cast button.
+                            StagePill(
+                                onClick = { appLauncherOpen = true },
+                                icon = MobileIcons.Apps,
+                                contentDescription = stringResource(tv.own.owntv.mobile.R.string.app_launcher_title),
+                            )
                             CastRouteButton(light = onSurfaceLight)
                         },
                     )
@@ -688,6 +695,9 @@ fun MobileShell(
             onSelect = shellViewModel::selectPlaylist,
             onDismiss = { playlistSheet = false },
         )
+    }
+    if (appLauncherOpen) {
+        AppLauncherSheet(onDismiss = { appLauncherOpen = false })
     }
 
     // Programme reminders: when one comes up, ask to switch, or switch — over whatever is on screen,

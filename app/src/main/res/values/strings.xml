@@ -34,4 +34,15 @@
     <!-- Custom build (버전06): the player's left list panel headings (films and series). -->
     <string name="player_side_movies_title" tools:ignore="MissingTranslation">같은 카테고리 영화</string>
     <string name="player_side_episodes_empty" tools:ignore="MissingTranslation">회차 정보가 없습니다.</string>
+
+    <!-- Custom build (버전12): the top cluster's Android app quick launcher. Korean-only on purpose,
+         like the custom strings above (pinned core 1.0.73 has no such entries). -->
+    <string name="app_launcher_title" tools:ignore="MissingTranslation">앱 빠른 실행</string>
+    <string name="app_launcher_subtitle" tools:ignore="MissingTranslation">자주 쓰는 앱을 골라 두면 여기서 바로 열 수 있어요</string>
+    <string name="app_launcher_edit" tools:ignore="MissingTranslation">편집</string>
+    <string name="app_launcher_done" tools:ignore="MissingTranslation">완료</string>
+    <string name="app_launcher_empty" tools:ignore="MissingTranslation">선택한 앱이 없어요. 편집을 눌러 앱을 골라 보세요.</string>
+    <string name="app_launcher_max" tools:ignore="MissingTranslation">최대 5개까지 선택할 수 있어요.</string>
+    <string name="app_launcher_unavailable" tools:ignore="MissingTranslation">이 앱을 실행할 수 없어요.</string>
+    <string name="app_launcher_no_apps" tools:ignore="MissingTranslation">실행할 수 있는 앱이 없어요.</string>
 </resources>
