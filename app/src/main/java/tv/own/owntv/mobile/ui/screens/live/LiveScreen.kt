@@ -190,13 +190,16 @@ fun LiveScreen(
     // "Live TV opens in: Guide" draws the guide grid in place of the list. The Radio tab is a list
     // filter, so it always draws the list.
     val guideView = liveView == SettingsRepository.LiveView.GUIDE && !radioOn
+    // Custom 버전09: read in composition — the crumb builder below is a plain lambda, so a
+    // @Composable call (stringResource) cannot sit inside it.
+    val guideViewLabel = stringResource(R.string.content_live_guide_view)
     // Custom 버전08: `‹ 모든 채널 · 라디오` — the 라디오 tab sits right beside the category word in the
     // same mint accent as the word (no glass chip, no channel count). Tapping the word still opens
     // the categories; tapping 라디오 flips the list to the playlist's radio stations and back.
     ProvidePageCrumb { owner ->
         PageCrumb(
             accent = if (radioOn) null else categoryLabel,
-            rest = if (guideView) stringResource(R.string.content_live_guide_view) else null,
+            rest = if (guideView) guideViewLabel else null,
             owner = owner,
             afterAccent = {
                 LiveRadioTabs(radioOn = radioOn, onAll = { vm.select(LiveKey.All) }, onRadio = vm::toggleRadio)
