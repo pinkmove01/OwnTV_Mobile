@@ -14,6 +14,9 @@ import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -39,6 +42,7 @@ import tv.own.owntv.core.i18n.LocaleStore
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.mobile.cast.CastController
 import tv.own.owntv.mobile.playback.PipController
+import tv.own.owntv.mobile.playback.PowerOffController
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
 import tv.own.owntv.mobile.ui.components.MobileSheetHost
 import tv.own.owntv.mobile.ui.shell.MobileShell
@@ -58,6 +62,8 @@ open class MainActivity : FragmentActivity() {
 
     private val tuner: LiveTuner by inject()
     private val pip: PipController by inject()
+    private val powerOff: PowerOffController by inject()
+    private val enginePool: tv.own.owntv.player.LiveEnginePool by inject()
     private val cast: CastController by inject()
     private val localeStore: LocaleStore by inject()
     private val settings: SettingsRepository by inject()
@@ -110,6 +116,22 @@ open class MainActivity : FragmentActivity() {
     }
 
     /**
+     * Custom 버전06: the power button (or the screen timeout) ends everything and sends the app Home.
+     *
+     * ACTION_SCREEN_OFF is the exact moment the display goes dark; [onStop] is the second chance for
+     * the devices that stop the activity before the broadcast arrives (there [screenIsOff] reads the
+     * power state directly). [screenOffHandled] keeps the two from running twice for one screen-off,
+     * and [onStart] puts it back for the next time the screen wakes.
+     */
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) onScreenTurnedOff()
+        }
+    }
+    private var screenOffHandled = false
+    private var screenOffRegistered = false
+
+    /**
      * The chosen app language, on the Activity's own resources — the screen reads its strings from here, not
      * from the Application's. Without it a language picked in the app showed again only until the next cold
      * start, then the phone's own language came back while Settings still named the chosen one (the TV wraps
@@ -132,6 +154,17 @@ open class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         askForNotifications()
+        // Custom 버전06: the screen-off broadcast is how the power button reaches the app. Registered
+        // here and taken off in onDestroy; a protected system broadcast still arrives with
+        // RECEIVER_NOT_EXPORTED.
+        screenOffRegistered = runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                screenOffReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_OFF),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }.isSuccess
         // Turning Sports goal alerts on asks here (core calls it; only an activity can ask).
         tv.own.owntv.core.sports.MatchAlertHost.requestNotificationPermission = askPermission
         readOpenPlayerRequest(intent)
@@ -305,6 +338,15 @@ open class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        // Custom 버전06: the screen went dark. Stop everything and go Home instead of dropping to
+        // sound-only background playback — the driver pressed the power button to save data, not to
+        // keep listening in the dark. Checked before the relock's own stop so devices where the
+        // broadcast has not arrived yet still take the one-shot path.
+        if (screenIsOff()) {
+            relock.leftApp()
+            onScreenTurnedOff()
+            return
+        }
         // The relock first: it reads what is playing before anything below pauses or drops it.
         relock.leftApp()
         // Stopped after the floating window was up, without ever resuming in between: the window was
@@ -340,8 +382,49 @@ open class MainActivity : FragmentActivity() {
     /** This activity's answer to core's permission hook, kept so only this one is taken away again. */
     private val askPermission: () -> Unit = { askForNotifications() }
 
+    /** Whether the display is dark right now (power button, or the screen timeout). */
+    private fun screenIsOff(): Boolean {
+        val pm = getSystemService(PowerManager::class.java) ?: return false
+        return !pm.isInteractive
+    }
+
+    /** The one-shot screen-off handler: both the broadcast and onStop land here, only the first runs. */
+    private fun onScreenTurnedOff() {
+        if (screenOffHandled || isChangingConfigurations) return
+        screenOffHandled = true
+        // The shell hears this and puts the app on Home — the navigation host lives in Compose.
+        powerOff.request()
+        // Posted: the player's SurfaceView tears down on the main thread's next frame, and stopping
+        // an engine out from under a leaving surface is the crash the 버전01 back fix closed. The
+        // stop still runs within a frame of the screen going dark.
+        Handler(Looper.getMainLooper()).post { stopEverythingForScreenOff() }
+    }
+
+    /**
+     * Custom 버전06: ends every stream the app can be holding — Live TV (preview or full screen, on
+     * either engine), films, episodes, local files and audio, casting, the media session and the
+     * notification, and every Multiview tile — the moment the screen goes dark.
+     */
+    private fun stopEverythingForScreenOff() {
+        val liveActive = tuner.channel.value != null || tuner.previewing.value
+        val vodActive = vodTuner.playing.value != null
+        if (liveActive) runCatching { tuner.stop() }
+        if (vodActive) runCatching { vodTuner.stop() }
+        // A stream with no state left on either tuner (a handover race) must still not keep decoding
+        // on the shared mpv engine.
+        if (!liveActive && !vodActive && tuner.player.hasActiveStream) runCatching { tuner.player.stop() }
+        // Multiview tiles are engines of their own in the pool, outside both tuners.
+        runCatching { enginePool.releaseAll() }
+        // The live ExoPlayer engine is shared instance, not part of the pool; tell it directly too.
+        runCatching { tuner.exoEngine.stop() }
+    }
+
     /** The permission hook holds this activity; let it go unless a newer activity has already set its own. */
     override fun onDestroy() {
+        if (screenOffRegistered) {
+            screenOffRegistered = false
+            runCatching { unregisterReceiver(screenOffReceiver) }
+        }
         if (tv.own.owntv.core.sports.MatchAlertHost.requestNotificationPermission === askPermission) {
             tv.own.owntv.core.sports.MatchAlertHost.requestNotificationPermission = null
         }
@@ -356,6 +439,8 @@ open class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Custom 버전06: the screen is back. The next screen-off is a fresh request.
+        screenOffHandled = false
         // Back in the foreground: interval refreshes only; core throttles a quick in-and-out.
         lifecycleScope.launch { autoRefresh.check(includeStartup = false) }
         // Not before the relock check is done: what it found sealed must not come back first.

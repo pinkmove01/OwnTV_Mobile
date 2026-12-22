@@ -22,6 +22,13 @@ import tv.own.owntv.mobile.ui.components.rememberClockTick
 import tv.own.owntv.mobile.ui.screens.home.timeLeftText
 import tv.own.owntv.mobile.ui.shell.ProvidePageCrumb
 import tv.own.owntv.mobile.ui.shell.PageCrumb
+import tv.own.owntv.mobile.ui.shell.ProvideBackUp
+import tv.own.owntv.mobile.ui.shell.GlassFill
+import tv.own.owntv.mobile.ui.shell.GlassRim
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.semantics.Role
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.StagePlaylistMark
@@ -130,6 +137,9 @@ fun LiveScreen(
     val sort by vm.sort.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val providers by vm.providerNames.collectAsStateWithLifecycle()
+    // Custom 버전06: the 라디오 tab beside 모든 채널 — the playlist's own radio stations, filtered.
+    val radioOn by vm.radioOnly.collectAsStateWithLifecycle()
+    val radioCount by vm.radioCount.collectAsStateWithLifecycle()
 
     val listState = rememberLazyListState()
     listState.ObeyScrollToTop(route = "live", scrollToTop = scrollToTop)
@@ -180,17 +190,34 @@ fun LiveScreen(
 
     // The header's crumb: "‹ Sky Cinema · 9 channels", a tap opens the categories. A locked
     // list (Favourites, History) is one folder already and its page names it.
-    val categoryLabel = categories.firstOrNull { it.key == selected }?.label().orEmpty()
+    // Custom 버전06: in the Radio tab the crumb names the Radio view and counts its stations.
+    val categoryLabel = if (radioOn) stringResource(R.string.live_radio_tab) else categories.firstOrNull { it.key == selected }?.label().orEmpty()
     val liveView by vm.liveView.collectAsStateWithLifecycle()
-    // "Live TV opens in: Guide" draws the guide grid in place of the list.
-    val guideView = liveView == SettingsRepository.LiveView.GUIDE
+    // "Live TV opens in: Guide" draws the guide grid in place of the list. The Radio tab is a list
+    // filter, so it always draws the list.
+    val guideView = liveView == SettingsRepository.LiveView.GUIDE && !radioOn
     // A category the PIN has not opened names no count: how many channels it holds is the lock's business.
     val countText = when {
         guideView -> stringResource(R.string.content_live_guide_view)
+        radioOn -> groupedCountText(R.plurals.content_live_channel_count, radioCount)
         categories.firstOrNull { it.key == selected }?.sealed == true -> null
         else -> groupedCountText(R.plurals.content_live_channel_count, count)
     }
-    ProvidePageCrumb { owner -> PageCrumb(categoryLabel, countText, owner = owner) { categoryPicker = true } }
+    // Custom 버전06: the small `<` chevron stays on the category line (the original look); the
+    // Radio tab sits beside the crumb, taking its own taps while the crumb still opens categories.
+    ProvidePageCrumb { owner ->
+        PageCrumb(
+            accent = categoryLabel,
+            rest = countText,
+            owner = owner,
+            trailing = { LiveRadioTabChip(radioOn = radioOn, onToggle = vm::toggleRadio) },
+        ) { categoryPicker = true }
+    }
+    // Custom 버전06: the bottom bar's ↶ back button — inside a category (or the Radio tab) it steps
+    // back to 모든 채널; the shell takes the back stack / Home when there is nothing to step back to.
+    ProvideBackUp(canGoUp = radioOn || selected != LiveKey.All) {
+        if (radioOn) vm.toggleRadio() else if (selected != LiveKey.All) vm.select(LiveKey.All)
+    }
 
     // The guide is read for what is actually on screen. Watching the visible range rather than each
     // row means one batched query per scroll settle instead of one per row appearing.
@@ -306,7 +333,7 @@ fun LiveScreen(
                     onOpenPlayer = openFullscreen,
                 )
             } else if (channels.itemCount == 0) {
-                EmptyChannels(query)
+                EmptyChannels(query, radioOn)
             } else {
                 LazyColumn(
                     state = listState,
@@ -476,13 +503,47 @@ private fun SelectAChannel() {
 
 /** Nothing in the open category, or nothing matching the search — the TV's two sentences. */
 @Composable
-private fun EmptyChannels(query: String) {
+private fun EmptyChannels(query: String, radioOn: Boolean = false) {
     Box(Modifier.fillMaxSize().padding(MobileDimens.GapLarge), contentAlignment = Alignment.Center) {
         Text(
-            text = if (query.isNotBlank()) stringResource(R.string.content_no_channels_found, query.trim()) else stringResource(R.string.content_no_channels_here),
+            text = when {
+                query.isNotBlank() -> stringResource(R.string.content_no_channels_found, query.trim())
+                radioOn -> stringResource(R.string.live_radio_empty)
+                else -> stringResource(R.string.content_no_channels_here)
+            },
             style = stageText(13.5f, 500),
             color = LocalStagePalette.current.muted,
             textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * Custom 버전06: the tab beside the Live TV crumb — the side NOT open sits as a colourless glass
+ * chip, the open one is the crumb's mint label. Tapping it flips between 모든 채널 and 라디오.
+ */
+@Composable
+private fun LiveRadioTabChip(radioOn: Boolean, onToggle: () -> Unit) {
+    val palette = LocalStagePalette.current
+    val shape = RoundedCornerShape(StageRadii.Pill)
+    val interaction = remember { MutableInteractionSource() }
+    val label = stringResource(if (radioOn) R.string.content_category_all_channels else R.string.live_radio_tab)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(GlassFill, shape)
+            .border(1.dp, GlassRim, shape)
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onToggle)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = stageText(12.5f, 700),
+            color = palette.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

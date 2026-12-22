@@ -78,6 +78,7 @@ import tv.own.owntv.core.categorylock.SealedCategoryAction
 import tv.own.owntv.mobile.ui.shell.LibraryCategoriesRequest
 import tv.own.owntv.mobile.ui.shell.ProvidePageCrumb
 import tv.own.owntv.mobile.ui.shell.PageCrumb
+import tv.own.owntv.mobile.ui.shell.ProvideBackUp
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageChoiceRow
 import tv.own.owntv.mobile.ui.stage.StageGroupLabel
@@ -213,6 +214,9 @@ fun LibraryScreen(
     val countText = if (categories.firstOrNull { it.key == selected }?.sealed == true) null
     else groupedCountText(if (movies) R.plurals.content_vod_title_count else R.plurals.content_vod_series_count, count)
     ProvidePageCrumb { owner -> PageCrumb(categoryLabel, countText, owner = owner) { categoriesOpen = true } }
+    // Custom 버전06: the bottom bar's ↶ back button — inside a category it returns to 전체 (All);
+    // the shell takes the back stack / Home when the top list is already showing.
+    ProvideBackUp(canGoUp = selected != LiveKey.All) { vm.select(LiveKey.All) }
 
     // A show's list row says how many seasons it has — read for the rows on screen only.
     if (!movies && viewMode == SettingsRepository.VodViewMode.LIST) {

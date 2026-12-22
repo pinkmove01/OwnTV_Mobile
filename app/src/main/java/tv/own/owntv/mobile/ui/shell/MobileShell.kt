@@ -76,6 +76,7 @@ import tv.own.owntv.mobile.ui.nav.MobileDestination.Companion.standingFor
 import tv.own.owntv.mobile.ui.nav.MobileDestination.Companion.visible
 import tv.own.owntv.mobile.ui.nav.MobileNavHost
 import tv.own.owntv.mobile.playback.PipController
+import tv.own.owntv.mobile.playback.PowerOffController
 import tv.own.owntv.mobile.ui.nav.PLAYER_ROUTE
 import tv.own.owntv.mobile.ui.nav.isTitleRoute
 import tv.own.owntv.mobile.ui.nav.SEARCH_ROUTE
@@ -281,6 +282,20 @@ fun MobileShell(
         }
     }
 
+    // Custom 버전06: the screen went dark. The Activity has already stopped every stream; here the
+    // app goes back to Home, so the next passenger to wake the screen sees Home rather than the last
+    // film. Consumed once (the Activity sets it again on the next screen-off).
+    val powerOff: PowerOffController = koinInject()
+    val screenOffRequested by powerOff.screenOff.collectAsStateWithLifecycle()
+    LaunchedEffect(screenOffRequested) {
+        if (!screenOffRequested) return@LaunchedEffect
+        powerOff.consume()
+        miniRequested.value = false
+        if (navController.currentDestination?.route != MobileDestination.HOME.route) {
+            navController.navigateToTab(MobileDestination.HOME)
+        }
+    }
+
     // "Start on" — Home, the last channel watched, the Favorites folder, or one chosen channel. Once
     // per launch, and only once the database has said there is something to open: on a first run the
     // setup flow is the app, and a channel resolved against an empty database is not a missing
@@ -332,6 +347,8 @@ fun MobileShell(
     val homeChrome = remember { HomeChrome() }
     val titleChrome = remember { HomeChrome() }
     val pageCrumb = remember { mutableStateOf<PageCrumb?>(null) }
+    // Custom 버전06: a category page's own back action while it is on screen (bottom bar's ↶).
+    val backUp = remember { mutableStateOf<BackUp?>(null) }
     // The header (and Home's picture) follows the page actually drawn, not the one just tapped: a page
     // slow to compose the first time (Settings) left the previous page on screen under its header.
     // The drawn page and the route under it (its crumb's "‹ where from"), taken when it reports in. A page
@@ -389,6 +406,13 @@ fun MobileShell(
     // Search's crumb is the query and its count.
     val ownCrumb = topLevel || headerRoute == MobileDestination.DOWNLOADS.route || headerRoute == SEARCH_ROUTE_PATTERN
     val settingsPage = isSettingsPage(headerRoute)
+    // Custom 버전06: the bottom bar's ↶ back button — inside a sub-category the page's own action
+    // steps back to its top list; otherwise the back stack's previous page, or Home.
+    val onNavBack: () -> Unit = {
+        val up = backUp.value
+        if (up != null && up.canGoUp) up.onUp()
+        else if (!navController.popBackStack()) navController.navigateToTab(MobileDestination.HOME)
+    }
     val backLabel = if (ownCrumb || settingsPage || previousRoute == null) null else stringResource(anyTitleRes(previousRoute))
     // Settings draws "‹ More" above its title and its hint below; a settings page has only its crumb,
     // "‹ Settings · 13 settings".
@@ -555,6 +579,7 @@ fun MobileShell(
                             onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
                             onClick = onDestinationClick,
                             onLongClick = { shellViewModel.requestScrollToTop(it.route) },
+                            onBack = onNavBack,
                         )
                     } else {
                         StageNavBar(
@@ -564,6 +589,7 @@ fun MobileShell(
                             onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
                             onClick = onDestinationClick,
                             onLongClick = { shellViewModel.requestScrollToTop(it.route) },
+                            onBack = onNavBack,
                         )
                     }
                 }
@@ -577,6 +603,7 @@ fun MobileShell(
                         LocalHomeChrome provides homeChrome,
                         LocalTitleChrome provides titleChrome,
                         LocalPageCrumb provides pageCrumb,
+                        LocalBackUp provides backUp,
                         LocalShownEntry provides reportShown,
                     ) {
                         MobileNavHost(
@@ -827,3 +854,4 @@ fun NavHostController.navigateToTab(destination: MobileDestination) {
         restoreState = true
     }
 }
+

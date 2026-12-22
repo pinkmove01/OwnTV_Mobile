@@ -248,6 +248,12 @@ internal fun FilesScreen(
     BackHandler(enabled = (folders.size > 1 || query.isNotBlank()) && menu == null && details == null && !sorting && resume == null && pendingDelete == null) {
         if (query.isNotBlank()) query = "" else openFolders(folders.dropLast(1))
     }
+    // Custom 버전06: the bottom bar's ↶ back button — inside a folder it steps up one level (or
+    // clears the search); the shell takes the back stack / Home from the top folder.
+    tv.own.owntv.mobile.ui.shell.ProvideBackUp(canGoUp = folders.size > 1 || query.isNotBlank()) {
+        if (query.isNotBlank()) query = ""
+        else if (folders.size > 1) openFolders(folders.dropLast(1))
+    }
     Column(Modifier.fillMaxSize()) {
         header()
         Row(

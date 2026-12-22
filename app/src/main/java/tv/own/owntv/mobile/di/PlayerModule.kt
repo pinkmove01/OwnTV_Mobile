@@ -56,6 +56,8 @@ val playerModule = module {
     // Shared between the activity (which enters PiP) and the player screen (which knows whether the
     // picture is on screen at all).
     single { PipController() }
+    // Custom 버전06: the Activity tells the shell that the screen went dark, so the app lands on Home.
+    single { tv.own.owntv.mobile.playback.PowerOffController() }
     // Asked by both tuners before a stream opens, so Data saver refuses in one place rather than two.
     single { DataSaverGate(context = androidContext(), settings = get(), localeStore = get()) }
     // Audio focus and the system media session. Both arguments differ from the television's defaults

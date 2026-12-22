@@ -99,15 +99,15 @@ private val ToastLight = PaneLight(sheen = 0.78f, rim = 0.13f, edge = 0.24f, sha
 
 /** One pane of the player's chrome: black glass, hairline rim, and the glass's light when Glass is on. */
 @Composable
-private fun Modifier.playerPane(shape: Shape, light: PaneLight = ControlsLight): Modifier {
+private fun Modifier.playerPane(shape: Shape, light: PaneLight = ControlsLight, fill: Color = DockFill): Modifier {
     if (!LocalGlass.current.enabled) {
-        return this.background(DockFill, shape).border(1.dp, DockRim, shape)
+        return this.background(fill, shape).border(1.dp, DockRim, shape)
     }
     return this
         // clip = false: shadow() clips by default, and that cut off the seek bar's scrub bubble, which
         // floats above the pane.
         .shadow(light.shadow, shape, clip = false)
-        .background(DockFill, shape)
+        .background(fill, shape)
         .drawWithCache {
             val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
             val stroke = 1.dp.toPx()
@@ -126,6 +126,14 @@ private fun Modifier.playerPane(shape: Shape, light: PaneLight = ControlsLight):
         }
         .border(1.dp, DockRim, shape)
 }
+
+/** Custom 버전06: the left list panel over the picture — the dock's colourless glass, a touch more
+ *  solid (black 0.40, white 0.16 rim) so rows stay readable over a bright scene. */
+private val SidePanelLight = PaneLight(sheen = 0.62f, rim = 0.14f, edge = 0.22f, shadow = 10.dp)
+
+@Composable
+internal fun Modifier.playerSidePane(shape: Shape): Modifier =
+    playerPane(shape, SidePanelLight, Color.Black.copy(alpha = 0.40f))
 
 /**
  * The bright half of the rim: strongest at the top-left where the light comes from, gone by the middle —

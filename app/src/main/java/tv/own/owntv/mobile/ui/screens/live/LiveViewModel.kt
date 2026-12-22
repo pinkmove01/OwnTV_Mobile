@@ -8,6 +8,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -22,10 +23,12 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import tv.own.owntv.core.categorylock.lockAwareCatchupCount
 import tv.own.owntv.core.categorylock.visibleOnceRead
@@ -388,6 +391,62 @@ class LiveViewModel(
         _query.value = text
     }
 
+    // --- Custom 버전06: the 라디오 tab beside 모든 채널 -------------------------------------------
+
+    private val _radioOnly = MutableStateFlow(false)
+
+    /**
+     * True while the Radio tab is open: only the radio stations already in the profile's playlists
+     * are listed — nothing is added from outside. All channels are the base list, filtered down.
+     */
+    val radioOnly: StateFlow<Boolean> = _radioOnly
+
+    /** The playlist folders whose own name says radio — every channel in one counts as radio. */
+    private val radioCategoryIds: StateFlow<Set<Long>> =
+        combine(liveCategories, hiddenCategoryIds, sealedCategoryIds) { cats, hidden, sealed ->
+            cats.filter { it.id !in hidden && it.id !in sealed && isRadioName(it.name) }.map { it.id }.toSet()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /**
+     * The Radio tab beside 모든 채널: on, the list becomes the playlist's radio stations (across
+     * every playlist, from 모든 채널); off, back to 모든 채널. Picking a category ends it too.
+     */
+    fun toggleRadio() {
+        restoreJob?.cancel()
+        val next = !_radioOnly.value
+        _radioOnly.value = next
+        if (next) {
+            _selected.value = LiveKey.All
+            _query.value = ""
+        }
+    }
+
+    private data class RadioScope(val ids: List<Long>, val cust: SectionCustomizations, val hidden: Set<Long>, val cats: Set<Long>)
+
+    /**
+     * The Radio tab's count: the radio channels visible to this profile across its playlists. Scanned
+     * in one snapshot while the tab is open (capped like every other in-memory list).
+     */
+    val radioCount: StateFlow<Int> =
+        combine(_radioOnly, ctx, custom, hiddenCategoryIds, radioCategoryIds) { radio, c, cust, hidden, cats ->
+            if (!radio || c.profileId < 0) null
+            else RadioScope(c.liveSourceIds.ifEmpty { listOf(-1L) }, cust, hidden, cats)
+        }.flatMapLatest { scope ->
+            if (scope == null) {
+                flowOf(0)
+            } else {
+                flow {
+                    val count = withContext(Dispatchers.IO) {
+                        channelDao.snapshotAll(scope.ids, RADIO_SCAN_LIMIT).count { ch ->
+                            tv.own.owntv.core.live.isChannelVisible(ch, scope.cust, scope.hidden, LiveKey.All) &&
+                                isRadioChannel(ch, scope.cats)
+                        }
+                    }
+                    emit(count)
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     /** The open category's channel count, for the crumb ("· 9 channels"). */
     val count: StateFlow<Int> = combine(_selected, ctx, hiddenCategoryIds, sealedCategoryIds) { key, c, hidden, sealed ->
             if (c.profileId < 0) flowOf(0)
@@ -406,6 +465,8 @@ class LiveViewModel(
 
     private data class Args(val key: LiveKey, val ctx: ActiveProfileSources, val cust: SectionCustomizations, val hidden: Set<Long>)
 
+    private data class RadioArgs(val args: Args, val query: String, val radio: Boolean, val radioCats: Set<Long>)
+
     val channels: Flow<PagingData<ChannelEntity>> =
         combine(_selected, ctx, customOnceRead.filterNotNull(), hiddenCategoryIds, ::Args)
             // A folder gaining or losing a manual order changes which query is correct, and the
@@ -414,7 +475,10 @@ class LiveViewModel(
             .combine(orderedContexts) { args, _ -> args }
             .combine(sortMode) { args, _ -> args }
             .combine(_query.debounce(SEARCH_DEBOUNCE_MS).map { it.trim() }.distinctUntilChanged()) { args, q -> args to q }
-            .flatMapLatest { (args, q) ->
+            // Custom 버전06: the 라디오 tab rebuilds the pager with the radio filter on (or off).
+            .combine(_radioOnly) { (args, q), radio -> Triple(args, q, radio) }
+            .combine(radioCategoryIds) { (args, q, radio), radioCats -> RadioArgs(args, q, radio, radioCats) }
+            .flatMapLatest { (args, q, radio, radioCats) ->
                 val (key, c, cust, hidden) = args
                 if (c.profileId < 0) {
                     flowOf(PagingData.empty())
@@ -443,7 +507,11 @@ class LiveViewModel(
                             contextKey = { folderContextKeys.value[it] },
                             hasManualOrder = { it in orderedContexts.value },
                         )
-                    }.flow.map { paging -> paging.applyCustomizations(key, cust, hidden) }
+                    }.flow.map { paging ->
+                        val customized = paging.applyCustomizations(key, cust, hidden)
+                        // Custom 버전06: only the playlist's radio stations (by folder or channel name).
+                        if (radio) customized.filter { ch -> isRadioChannel(ch, radioCats) } else customized
+                    }
                 }
             }
             .cachedIn(viewModelScope)
@@ -552,6 +620,7 @@ class LiveViewModel(
         startupSelection.consumeReveal()?.let { id ->
             startupApplied = true
             restoreJob?.cancel()
+            _radioOnly.value = false
             _query.value = ""
             val channel = channelDao.getById(id) ?: return null
             _selected.value = categoryKeyOf(channel)
@@ -560,12 +629,14 @@ class LiveViewModel(
         if (startupSelection.consumeFavorites()) {
             startupApplied = true
             restoreJob?.cancel()
+            _radioOnly.value = false
             _selected.value = LiveKey.Favorites
             return null
         }
         val channel = startupSelection.consumeChannel(guide = false) ?: return null
         startupApplied = true
         restoreJob?.cancel()
+        _radioOnly.value = false
         _selected.value = categoryKeyOf(channel)
         return Opening(channel, preview = true)
     }
@@ -594,9 +665,10 @@ class LiveViewModel(
         return stored?.let { liveRestoreKey(it, strip, { e -> e.key }, { e -> e.sealed }) } ?: LiveKey.All
     }
 
-    /** The user picks [key]: shown, remembered, and it ends a restore still waiting. */
+    /** The user picks [key]: shown, remembered, and it ends a restore still waiting. Leaves the Radio tab. */
     fun select(key: LiveKey) {
         restoreJob?.cancel()
+        _radioOnly.value = false
         if (_selected.value == key) return
         _selected.value = key
         _query.value = ""
@@ -814,6 +886,8 @@ class LiveViewModel(
         const val SEARCH_DEBOUNCE_MS = 250L
         // "What's on now", one short string per answered channel. Capped — see loadNowPlaying.
         const val MAX_NOW_PLAYING = 500
+        // How many channels the Radio tab's count scans in one snapshot.
+        const val RADIO_SCAN_LIMIT = 50_000
         // How long a start-up selection waits for the category list on a cold start.
         const val CATEGORIES_WAIT_MS = 2_000L
     }

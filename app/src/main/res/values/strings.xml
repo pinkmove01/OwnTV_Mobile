@@ -16,4 +16,17 @@
     <string name="settings_subtitle_external_font_failed" tools:ignore="MissingTranslation">글꼴 파일을 불러오지 못했습니다.</string>
     <string name="settings_subtitle_vertical_position" tools:ignore="MissingTranslation">자막 위아래 위치</string>
     <string name="settings_subtitle_vertical_position_desc" tools:ignore="MissingTranslation">화면 가장자리에서 자막을 띄우는 높이입니다. 0%가 가장 아래입니다.</string>
+
+    <!-- Custom build (버전06): the `< 뒤로가기` glass pill beside the big title of every category
+         page (시리즈 · 영화 · 실시간 TV · 파일 …). Pinned core 1.0.73 has no such label, so it lives
+         in the app module; Korean-only on purpose. -->
+    <string name="header_back_label" tools:ignore="MissingTranslation">뒤로가기</string>
+
+    <!-- Custom build (버전06): the Radio tab beside 모든 채널 on Live TV, and its empty state. -->
+    <string name="live_radio_tab" tools:ignore="MissingTranslation">라디오</string>
+    <string name="live_radio_empty" tools:ignore="MissingTranslation">라디오 채널이 없어요</string>
+
+    <!-- Custom build (버전06): the player's left list panel headings (films and series). -->
+    <string name="player_side_movies_title" tools:ignore="MissingTranslation">같은 카테고리 영화</string>
+    <string name="player_side_episodes_empty" tools:ignore="MissingTranslation">회차 정보가 없습니다.</string>
 </resources>

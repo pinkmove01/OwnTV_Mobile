@@ -1,0 +1,422 @@
+package tv.own.owntv.mobile.ui.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import tv.own.owntv.core.database.entity.ChannelEntity
+import tv.own.owntv.core.database.entity.EpisodeEntity
+import tv.own.owntv.core.database.entity.MovieEntity
+import tv.own.owntv.core.epg.displayLogoUrl
+import tv.own.owntv.core.live.ProviderTags
+import tv.own.owntv.core.model.MediaType
+import tv.own.owntv.core.parser.XtEpgEntry
+import tv.own.owntv.mobile.R
+import tv.own.owntv.mobile.ui.components.ChannelLogoImage
+import tv.own.owntv.mobile.ui.screens.library.VodPlayback
+import tv.own.owntv.mobile.ui.screens.library.VodTuner
+import tv.own.owntv.mobile.ui.screens.live.LiveTuner
+import tv.own.owntv.mobile.ui.stage.stageText
+import tv.own.owntv.mobile.ui.theme.LocalAccentOnVideo
+
+/**
+ * Custom 버전06: the list that slides in on the left of the picture when it is tapped.
+ *
+ * Live TV lists the other channels of the folder (the same list Channel +/- steps through); an
+ * episode lists the show's other episodes, season by season; a film lists the other films of its
+ * category. The item playing carries the accent bar and a brighter row, and tapping another row
+ * switches straight to it. Purely a viewer of the tuners: the playing state stays theirs.
+ */
+@Composable
+internal fun PlayerSideListPanel(
+    channel: ChannelEntity?,
+    film: VodPlayback?,
+    liveChannels: List<ChannelEntity>,
+    modifier: Modifier = Modifier,
+    onTouch: (Boolean) -> Unit = {},
+    onInteraction: () -> Unit = {},
+    tuner: LiveTuner = koinInject(),
+    vodTuner: VodTuner = koinInject(),
+) {
+    val scope = rememberCoroutineScope()
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier
+            .clip(shape)
+            // Colourless glass of the player's chrome, a little more solid so rows read over a
+            // bright scene (black 0.40, white 0.16 rim — 버전05's tones).
+            .playerSidePane(shape)
+            // Every pointer event inside the panel — down, drag, up — counts as use: the shell's
+            // 3-second auto-hide timer restarts on it and holds still while the finger is down.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.isEmpty()) continue
+                        val down = event.changes.any { it.pressed }
+                        onTouch(down)
+                        onInteraction()
+                    }
+                }
+            }
+            // Taps on the panel's empty space stay in the panel instead of reaching the picture,
+            // where they would toggle the controls (and the panel with them) off.
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .padding(vertical = 8.dp),
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            when {
+                channel != null -> LiveSideBody(channel, liveChannels, tuner, scope)
+                film != null && film.mediaType == MediaType.EPISODE -> EpisodeSideBody(film, vodTuner, scope, onInteraction)
+                film != null && film.mediaType == MediaType.MOVIE -> MovieSideBody(film, vodTuner, scope, onInteraction)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SideHeader(title: String, subtitle: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            title,
+            style = stageText(13.5f, 800),
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        subtitle?.let {
+            Text(
+                it,
+                style = stageText(11.5f, 500),
+                color = Color.White.copy(alpha = 0.58f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** One row of the panel: the playing item's accent bar and a brighter wash, the rest quiet. */
+@Composable
+private fun SideRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val accent = LocalAccentOnVideo.current
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .then(
+                if (selected) Modifier.drawBehind {
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(0f, size.height * 0.18f),
+                        size = Size(3.dp.toPx(), size.height * 0.64f),
+                        cornerRadius = CornerRadius(2.dp.toPx()),
+                    )
+                } else Modifier,
+            )
+            .clickable(interaction, indication = null, onClick = onClick)
+            .heightIn(min = 46.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun SideEmpty(text: String) {
+    Box(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 24.dp), contentAlignment = Alignment.Center) {
+        Text(
+            text,
+            style = stageText(13f, 500),
+            color = Color.White.copy(alpha = 0.64f),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Live TV: the other channels of the same folder (the live tuner's siblings list).
+// ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun LiveSideBody(
+    channel: ChannelEntity,
+    channels: List<ChannelEntity>,
+    tuner: LiveTuner,
+    scope: kotlinx.coroutines.CoroutineScope,
+) {
+    val now by produceState(emptyMap<Long, XtEpgEntry>(), channels) {
+        value = runCatching { tuner.nowProgrammes(channels) }.getOrDefault(emptyMap())
+    }
+    SideHeader(
+        title = stringResource(R.string.content_channel_overlay_title),
+        subtitle = channels.size.takeIf { it > 0 }?.toString(),
+    )
+    if (channels.isEmpty()) {
+        SideEmpty(stringResource(R.string.content_no_channels_here))
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(channels, key = { it.id }) { ch ->
+            val selected = ch.id == channel.id
+            val parsed = remember(ch.name) { ProviderTags.parse(ch.name) }
+            SideRow(selected = selected, onClick = { if (!selected) scope.launch { tuner.switchTo(ch) } }) {
+                ch.number?.takeIf { it > 0 }?.let { n ->
+                    Text(
+                        n.toString(),
+                        style = stageText(11.5f, 600).copy(textAlign = TextAlign.End, fontFeatureSettings = "tnum"),
+                        color = Color.White.copy(alpha = 0.55f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(26.dp),
+                    )
+                }
+                Box(
+                    Modifier.size(40.dp, 30.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF004F46)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ChannelLogoImage(
+                        url = ch.displayLogoUrl,
+                        fallback = {
+                            Text(
+                                parsed.name.take(2),
+                                style = stageText(9f, 800),
+                                color = Color(0xFF6FF8E4),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        parsed.name,
+                        style = stageText(13f, if (selected) 800 else 600),
+                        color = if (selected) Color.White else OnVideo,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    now[ch.id]?.let { prog ->
+                        Text(
+                            prog.title,
+                            style = stageText(11f, 400),
+                            color = Color.White.copy(alpha = 0.56f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Series: the show's episodes, by season (the episode playing is the anchor season).
+// ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun EpisodeSideBody(
+    film: VodPlayback,
+    vodTuner: VodTuner,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onInteraction: () -> Unit,
+) {
+    val seriesId = film.seriesId
+    val state by produceState<Pair<Boolean, VodTuner.SideShow?>>(false to null, seriesId) {
+        value = true to (if (seriesId == null) null else runCatching { vodTuner.sideShow(seriesId) }.getOrNull())
+    }
+    if (!state.first) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+        }
+        return
+    }
+    val show = state.second
+    val playingId = film.itemId
+    val currentSeason = show?.episodes?.firstOrNull { it.id == playingId }?.seasonNumber
+    var pickedSeason by remember(seriesId) { mutableStateOf<Int?>(null) }
+    if (show == null || show.episodes.isEmpty()) {
+        SideHeader(title = film.title)
+        SideEmpty(stringResource(R.string.player_side_episodes_empty))
+        return
+    }
+    val seasons = remember(show.episodes) {
+        show.episodes.map { it.seasonNumber }.distinct().sorted().sortedBy { it == 0 }
+    }
+    val activeSeason = pickedSeason?.takeIf { it in seasons } ?: currentSeason ?: seasons.firstOrNull()
+    val listed = remember(show.episodes, activeSeason) { show.episodes.filter { it.seasonNumber == activeSeason } }
+    SideHeader(title = show.name, subtitle = stringResource(R.string.content_episodes))
+    if (seasons.size > 1) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            seasons.forEach { number ->
+                val on = number == activeSeason
+                val accent = LocalAccentOnVideo.current
+                val interaction = remember { MutableInteractionSource() }
+                val label = if (number == 0) stringResource(R.string.content_season_specials)
+                else stringResource(R.string.content_season, number)
+                Text(
+                    label,
+                    style = stageText(11.5f, if (on) 800 else 600),
+                    color = if (on) accent else Color.White.copy(alpha = 0.66f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (on) accent.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.08f))
+                        .clickable(interaction, indication = null) { pickedSeason = number }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize().padding(top = 4.dp)) {
+        items(listed, key = { it.id }) { ep ->
+            val selected = ep.id == playingId
+            SideRow(selected = selected, onClick = {
+                if (!selected) scope.launch {
+                    onInteraction()
+                    vodTuner.playEpisode(ep.id)
+                }
+            }) {
+                Text(
+                    ep.episodeNumber.toString(),
+                    style = stageText(11.5f, 700).copy(textAlign = TextAlign.End, fontFeatureSettings = "tnum"),
+                    color = if (selected) LocalAccentOnVideo.current else Color.White.copy(alpha = 0.55f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(24.dp),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        ep.name.ifBlank { stringResource(R.string.content_season_episode, ep.seasonNumber, ep.episodeNumber) },
+                        style = stageText(13f, if (selected) 800 else 600),
+                        color = if (selected) Color.White else OnVideo,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Film: the other films of the same category (the library's own order and visibility rules).
+// ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun MovieSideBody(
+    film: VodPlayback,
+    vodTuner: VodTuner,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onInteraction: () -> Unit,
+) {
+    val loaded by produceState<Pair<String?, List<MovieEntity>>?>(null, film.itemId, film.categoryId) {
+        value = runCatching { vodTuner.sideMovies(film.categoryId) }.getOrNull()
+    }
+    if (loaded == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+        }
+        return
+    }
+    val categoryName = loaded?.first
+    val movies = loaded?.second.orEmpty()
+    SideHeader(
+        title = categoryName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.player_side_movies_title),
+        subtitle = movies.size.takeIf { it > 0 }?.toString(),
+    )
+    if (movies.isEmpty()) {
+        SideEmpty(stringResource(R.string.content_no_movies_here))
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(movies, key = { it.id }) { movie ->
+            val selected = movie.id == film.itemId
+            SideRow(selected = selected, onClick = {
+                if (!selected) scope.launch {
+                    onInteraction()
+                    vodTuner.playMovie(movie.id)
+                }
+            }) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        movie.name,
+                        style = stageText(13f, if (selected) 800 else 600),
+                        color = if (selected) Color.White else OnVideo,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    movie.year?.let { y ->
+                        Text(
+                            y.toString(),
+                            style = stageText(11f, 400),
+                            color = Color.White.copy(alpha = 0.56f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

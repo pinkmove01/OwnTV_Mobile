@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tv.own.owntv.core.content.AdultCategoryClassifier
 import tv.own.owntv.core.customize.CustomizationStore
+import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.customize.ItemCategory
 import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.HistoryDao
@@ -852,7 +853,43 @@ class VodTuner(
             )
         }
 
+    // --- Custom 버전06: the player's left list panel -------------------------------------------
+
+    /** A series' name and its whole run in episode order, for the player's left list. */
+    data class SideShow(val name: String, val episodes: List<EpisodeEntity>)
+
+    /** The show and its episodes, oldest first. Null when the series row is gone. */
+    suspend fun sideShow(seriesId: Long): SideShow? = withContext(Dispatchers.IO) {
+        val show = seriesDao.getSeriesById(seriesId) ?: return@withContext null
+        val episodes = seriesDao.episodesBySeriesOnce(seriesId)
+            .sortedWith(tv.own.owntv.core.content.EpisodeOrder.episodes)
+        SideShow(show.name, episodes)
+    }
+
+    /**
+     * A film's category name and the films in it (the category's own order), with hidden and
+     * locked-out titles dropped — what the player's left list shows while a film plays. No category
+     * (or one that is gone) is an empty list, so the panel shows its note instead of failing.
+     */
+    suspend fun sideMovies(categoryId: Long?): Pair<String?, List<MovieEntity>> {
+        if (categoryId == null) return null to emptyList()
+        val pid = currentProfileId() ?: return null to emptyList()
+        val category = withContext(Dispatchers.IO) { categoryDao.getById(categoryId) }
+            ?: return null to emptyList()
+        val alpha = settings.sortMovies.first() == SettingsRepository.SortMode.ALPHA
+        val raw = withContext(Dispatchers.IO) {
+            movieDao.snapshotByCategoryManual(category.id, pid, CustomizeKeys.category(category), alpha, SIDE_LIST_LIMIT)
+        }
+        val cust = runCatching { customize.observeVisible(pid, MediaType.MOVIE).first() }.getOrNull()
+        val visible = if (cust == null) raw else raw.filter {
+            CustomizeKeys.movie(it) !in cust.hiddenItems && !cust.sealsItemIn(it.categoryId)
+        }
+        val name = tv.own.owntv.core.live.ProviderTags.parse(category.name).name
+        return name to visible
+    }
+
     private companion object {
         const val PROGRESS_INTERVAL_MS = 5_000L
+        const val SIDE_LIST_LIMIT = 2_000
     }
 }

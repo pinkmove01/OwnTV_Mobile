@@ -320,7 +320,9 @@ private fun TopRow(
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                     Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White, modifier = Modifier.size(22.dp))
                 }
-                ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
+                // Custom 버전06: live TV keeps only the back icon on the left — the channel logo
+                // moved to the centre beside the channel name (see TopTitle).
+                if (!isLive) ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
             }
             TopTitle(
                 title = title,
@@ -329,6 +331,8 @@ private fun TopRow(
                 onTitleArtFailed = { titleArtFailed = true },
                 subtitle = subtitle,
                 matchLine = matchLine,
+                live = isLive,
+                liveLogoUrl = logoUrl,
                 textAlign = TextAlign.Center,
                 centered = true,
                 modifier = Modifier
@@ -347,7 +351,8 @@ private fun TopRow(
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                     Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White, modifier = Modifier.size(22.dp))
                 }
-                ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
+                // Custom 버전06: live TV — back icon only on the left; the logo sits with the name.
+                if (!isLive) ChannelLogo(logoUrl = logoUrl, title = title, number = channelNumber)
                 TopTitle(
                     title = title,
                     titleArt = titleArt,
@@ -355,6 +360,8 @@ private fun TopRow(
                     onTitleArtFailed = { titleArtFailed = true },
                     subtitle = subtitle,
                     matchLine = matchLine,
+                    live = isLive,
+                    liveLogoUrl = logoUrl,
                     textAlign = TextAlign.Center,
                     centered = true,
                     modifier = Modifier.weight(1f).padding(horizontal = MobileDimens.GapSmall),
@@ -405,11 +412,36 @@ private fun TopTitle(
     textAlign: TextAlign,
     centered: Boolean,
     modifier: Modifier = Modifier,
+    /** Custom 버전06: live TV — the channel logo beside the channel name, both centred. */
+    live: Boolean = false,
+    liveLogoUrl: String? = null,
 ) {
     val titleShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), blurRadius = 4f)
     val separator = stringResource(R.string.player_metadata_separator)
     Column(modifier, horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
-        if (titleArt != null && !titleArtFailed) {
+        if (live) {
+            // Custom 버전06: live TV — the channel logo and the channel name centred side by side on
+            // the same line; a channel with no logo keeps the name alone, centred as before.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (!liveLogoUrl.isNullOrBlank()) {
+                    // Custom 버전06 조정: fills the existing 40 dp top-bar row without making it taller
+                    // (ContentScale.Fit keeps the channel logo's shape).
+                    ChannelLogo(logoUrl = liveLogoUrl, title = title, number = null, size = 40.dp)
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(shadow = titleShadow),
+                    color = Color.White,
+                    textAlign = textAlign,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+        } else if (titleArt != null && !titleArtFailed) {
             // The title logo, up to 34 dp tall, fitted and centred in the top bar.
             AsyncImage(
                 model = titleArt,

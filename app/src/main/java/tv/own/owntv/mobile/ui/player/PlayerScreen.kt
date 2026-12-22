@@ -20,15 +20,18 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -235,6 +238,9 @@ fun PlayerScreen(
             sealedHost.clear = null
         }
     }
+    // Custom 버전06: the screen went dark while the grid was up — going Home disposes this page
+    // without pressing Exit, so the tiles' engines are freed here rather than left playing unseen.
+    ReleaseMultiviewOnDispose(multiview)
     var multiviewPickFor by remember { mutableStateOf<Int?>(null) }
     // Which category the Multiview picker is inside, and what it holds. Null = showing categories.
     var multiviewCategory by remember { mutableStateOf<LiveKey?>(null) }
@@ -505,6 +511,35 @@ fun PlayerScreen(
         }
     }
     val showUnlock: () -> Unit = { unlockShown = true; unlockTouch++ }
+    // Custom 버전06: the list panel on the left, shown together with the controls on a tap of the
+    // picture — live channels, a show's episodes, or a film's category list. Tapping the picture
+    // again (or the auto-hide timing out) closes it with the controls.
+    var sidePanelOpen by remember { mutableStateOf(false) }
+    // The panel's pointer events keep the 3-second auto-hide timer still while a finger is down and
+    // restart it on every touch or scroll. State objects handed to a tiny composable, so scrolling
+    // the list does not recompose this whole screen.
+    val sidePanelTouchHeld = remember { mutableStateOf(false) }
+    val sidePanelInteraction = remember { mutableIntStateOf(0) }
+    // Whether what is playing has a list to show at all: a live channel; an episode of a show; a
+    // catalogue film (a local file or a recording has nothing to list and is left out quietly).
+    val sidePanelAvailable = channel != null || (
+        film != null && film.itemId > 0 && (
+            (film.mediaType == MediaType.EPISODE && film.seriesId != null) || film.mediaType == MediaType.MOVIE
+        )
+    )
+    // About 28% of the width, 240–280 dp (a tablet in landscape), and never more than 55% on a
+    // narrow portrait phone.
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val sidePanelWidth = minOf((screenWidthDp * 0.28f).coerceIn(240f, 280f), screenWidthDp * 0.55f).dp
+    val sidePanelVisible = sidePanelOpen && controlsVisible && !inPip && !locked && sheet == null &&
+        multiview == null && sidePanelAvailable
+    // The controls slide right by the panel's width (plus its margin) while the panel is up, so
+    // `< 나가기`, the centre transport and the title all stay clear of it.
+    val controlsStartInset by animateDpAsState(
+        targetValue = if (sidePanelVisible) sidePanelWidth + 10.dp else 0.dp,
+        animationSpec = tween(200),
+        label = "sideInset",
+    )
     // Sports Hub: the extras exist only while the playing channel is one of the match's it was started from.
     val sportsPlayback: tv.own.owntv.mobile.ui.screens.sports.SportsPlayback = koinInject()
     val sportsSession by sportsPlayback.session.collectAsStateWithLifecycle()
@@ -515,6 +550,8 @@ fun PlayerScreen(
     var showSources by remember { mutableStateOf(false) }
     // Closing the sheet forgets which category was open, so the next press starts at the categories.
     LaunchedEffect(sheet) { if (sheet != PlayerSheet.CHANNELS) playerCategory = null }
+    // Custom 버전06: opening any picker takes the left list away; the next tap brings it back.
+    LaunchedEffect(sheet) { if (sheet != null) sidePanelOpen = false }
     val recordWatchingEnabled by settings.recordWhatImWatching.collectAsStateWithLifecycle(initialValue = false)
     val playerRecording by tuner.playerRecording.collectAsStateWithLifecycle()
     // The player's brightness is remembered across videos and launches; until the user picks one,
@@ -704,13 +741,18 @@ fun PlayerScreen(
     }
     // The controls go away on their own, but never while a picker is open over them and never in the
     // middle of a scrub — the bar is the only thing saying where letting go would land.
+    // Custom 버전06: the left list goes with them, and touching/scrolling inside the list holds the
+    // timer still (and restarts it) without recomposing this screen.
     val scrubbing = scrubFraction != null
-    LaunchedEffect(controlsVisible, sheet, isPlaying, scrubbing) {
-        if (controlsVisible && sheet == null && isPlaying && !scrubbing) {
-            delay(CONTROLS_TIMEOUT_MS)
+    ControlsAutoHide(
+        active = controlsVisible && sheet == null && isPlaying && !scrubbing,
+        held = sidePanelTouchHeld,
+        tick = sidePanelInteraction,
+        onTimeout = {
             controlsVisible = false
-        }
-    }
+            sidePanelOpen = false
+        },
+    )
 
     // Back means "I am finished watching" (see stopAndExit above). A stream that outlived a Back
     // press was the app quietly holding one of the provider's allowed connections open with
@@ -741,7 +783,17 @@ fun PlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
             .then(if (locked) Modifier.pointerInput(Unit) { detectTapGestures { showUnlock() } } else Modifier.playerGestures(
-                onTap = { controlsVisible = !controlsVisible },
+                // Custom 버전06: a tap shows the controls and, when there is a list for what is
+                // playing, the left panel; a tap while they are up closes both.
+                onTap = {
+                    if (controlsVisible) {
+                        controlsVisible = false
+                        sidePanelOpen = false
+                    } else {
+                        controlsVisible = true
+                        sidePanelOpen = sidePanelAvailable
+                    }
+                },
                 onDoubleTapLeft = {
                     skip(tuner, isLive, forward = false)
                     tick()
@@ -930,6 +982,7 @@ fun PlayerScreen(
         PlayerControls(
             player = player,
             engine = activeEngine,
+            modifier = Modifier.padding(start = controlsStartInset),
             // Whichever tuner has the surface. Only one of them ever does.
             title = channel?.name ?: film?.title.orEmpty(),
             // On a channel with a guide the Now/Next card carries the programme, so repeating it on
@@ -1060,10 +1113,27 @@ fun PlayerScreen(
                 showSources = false
                 otherChannels = false
                 controlsVisible = false
+                sidePanelOpen = false
                 // Shown once at the start, so the way out is seen before it is needed.
                 showUnlock()
             },
         )
+        // Custom 버전06: the left list panel — live channels, a show's episodes, a film's category
+        // list — drawn over the picture with the controls on a tap.
+        if (sidePanelVisible) {
+            PlayerSideListPanel(
+                channel = channel,
+                film = film,
+                liveChannels = siblings,
+                onTouch = { sidePanelTouchHeld.value = it },
+                onInteraction = { sidePanelInteraction.intValue++ },
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
+                    .width(sidePanelWidth)
+                    .fillMaxHeight(),
+            )
+        }
         channel?.takeIf { showSources }?.let { playing ->
             SourcesSheet(
                 load = { channelVersions.of(playing) },
@@ -1519,3 +1589,30 @@ private class Carry {
 
 /** How long a live stall lasts before the player says it is reconnecting (the TV's value). */
 private const val RECONNECT_NOTICE_AFTER_MS = 10_000L
+
+/**
+ * Custom 버전06: the 3-second controls auto-hide, reading its [held] and [tick] states inside its
+ * own scope so the panel's pointer traffic never recomposes the player screen above it.
+ */
+@Composable
+private fun ControlsAutoHide(
+    active: Boolean,
+    held: State<Boolean>,
+    tick: State<Int>,
+    onTimeout: () -> Unit,
+) {
+    val latest by rememberUpdatedState(onTimeout)
+    LaunchedEffect(active, held.value, tick.value) {
+        if (active && !held.value) {
+            delay(CONTROLS_TIMEOUT_MS)
+            latest()
+        }
+    }
+}
+
+/** Custom 버전06: the player's left list panel is released with its page too. */
+@Composable
+private fun ReleaseMultiviewOnDispose(multiview: tv.own.owntv.mobile.ui.screens.multiview.MobileMultiviewState?) {
+    val latest by rememberUpdatedState(multiview)
+    DisposableEffect(Unit) { onDispose { latest?.releaseAll() } }
+}

@@ -26,12 +26,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -158,6 +161,13 @@ data class PageCrumb(
     val styled: androidx.compose.ui.text.AnnotatedString? = null,
     /** The back stack entry of the page that set it ([ProvidePageCrumb] fills it in). */
     val entryId: String? = null,
+    /**
+     * Custom 버전06: something drawn beside the crumb on the same line — the Live TV header's Radio
+     * tab — outside the crumb's own tap target, so it takes its own taps (opening the category sheet
+     * stays the crumb's job). Kept before [onClick] so the trailing-lambda call sites still name the
+     * tap action.
+     */
+    val trailing: (@Composable () -> Unit)? = null,
     val onClick: () -> Unit,
 )
 
@@ -178,6 +188,29 @@ fun ProvidePageCrumb(crumb: (owner: Any) -> PageCrumb) {
 }
 
 val LocalPageCrumb = staticCompositionLocalOf<MutableState<PageCrumb?>> { mutableStateOf(null) }
+
+/**
+ * Custom 버전06: what a category page lends the bottom bar's back button (↶): whether it is inside a
+ * sub-category (so there is a step back), and what that step does. The bar falls back to Back /
+ * Home when [canGoUp] is false or no page has set one.
+ */
+data class BackUp(val owner: Any, val canGoUp: Boolean, val onUp: () -> Unit)
+
+val LocalBackUp = staticCompositionLocalOf<MutableState<BackUp?>> { mutableStateOf(null) }
+
+/**
+ * Custom 버전06: tell the shell what the bottom bar's back button does inside this page. Call it
+ * wherever the page's selection is known; leaving the composition takes the action away again.
+ */
+@Composable
+fun ProvideBackUp(canGoUp: Boolean, onUp: () -> Unit) {
+    val holder = LocalBackUp.current
+    val owner = remember { Any() }
+    val latestCan by rememberUpdatedState(canGoUp)
+    val latestOnUp by rememberUpdatedState(onUp)
+    SideEffect { holder.value = BackUp(owner, latestCan, latestOnUp) }
+    DisposableEffect(owner) { onDispose { if (holder.value?.owner === owner) holder.value = null } }
+}
 
 /** Where the shell hears that a page is drawn ([ReportShownPage]); its header follows that page. */
 val LocalShownEntry = staticCompositionLocalOf<(androidx.navigation.NavBackStackEntry, Boolean) -> Unit> { { _, _ -> } }
@@ -277,9 +310,12 @@ fun StageNavBar(
     onClick: (MobileDestination) -> Unit,
     onLongClick: (MobileDestination) -> Unit,
     modifier: Modifier = Modifier,
+    /** Custom 버전06: the ↶ back button at the far left, before Home. */
+    onBack: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(StageRadii.BottomBar)
     val searchLabel = stringResource(R.string.common_nav_search)
+    val backLabel = stringResource(R.string.header_back_label)
     Row(
         modifier
             .fillMaxWidth()
@@ -289,6 +325,16 @@ fun StageNavBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Custom 버전06: [↶] sits just left of [🏠] — a fixed-width icon so the tabs keep their room.
+        if (onBack != null) {
+            NavBackItem(
+                label = backLabel,
+                iconSize = 18.dp,
+                itemHeight = if (labels) 34.dp else 30.dp,
+                width = if (labels) 38.dp else 32.dp,
+                onBack = onBack,
+            )
+        }
         destinations.forEach { destination ->
             val on = destination == current
             val label = stringResource(destination.barLabelRes)
@@ -379,9 +425,12 @@ fun StageWideNavBar(
     onClick: (MobileDestination) -> Unit,
     onLongClick: (MobileDestination) -> Unit,
     modifier: Modifier = Modifier,
+    /** Custom 버전06: the ↶ back button at the far left, before Home. */
+    onBack: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(StageRadii.BottomBar)
     val searchLabel = stringResource(R.string.common_nav_search)
+    val backLabel = stringResource(R.string.header_back_label)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -426,6 +475,23 @@ fun StageWideNavBar(
             horizontalArrangement = Arrangement.spacedBy(if (roomy) 3.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Custom 버전06: [↶] just left of [🏠], the same fixed icon width the icon-only tabs use.
+            if (onBack != null) {
+                WideNavItem(
+                    icon = MobileIcons.UndoArrow,
+                    label = backLabel,
+                    on = false,
+                    labelled = false,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
+                    itemHeight = itemHeight,
+                    gap = gap,
+                    horizontalPadding = itemPad,
+                    modifier = Modifier.width(iconOnlyWidth),
+                    onTap = onBack,
+                    role = Role.Button,
+                )
+            }
             destinations.forEach { destination ->
                 val label = stringResource(destination.labelRes)
                 // 🏠 is icon-only; every other place keeps its short label beside the icon.
@@ -621,21 +687,57 @@ private fun PageCrumbRow(crumb: PageCrumb, modifier: Modifier = Modifier) {
     val palette = LocalStagePalette.current
     val interaction = remember { MutableInteractionSource() }
     Row(
-        modifier.stageClickable(interaction, crumb.onClick, null),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The TV Guide's crumb has none: it is a place, not a way back.
-        if (crumb.chevron) StageIcon(MobileIcons.ArrowBack, 13.dp, palette.muted)
-        crumb.styled?.let {
-            Text(it, style = stageText(13f, 500), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            return@Row
+        val styled = crumb.styled
+        Row(
+            // The crumb yields to [trailing] (Live TV's Radio chip) when the name is long.
+            Modifier.weight(1f, fill = false).stageClickable(interaction, crumb.onClick, null),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The TV Guide's crumb has none: it is a place, not a way back.
+            if (crumb.chevron) StageIcon(MobileIcons.ArrowBack, 13.dp, palette.muted)
+            if (styled != null) {
+                Text(styled, style = stageText(13f, 500), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                Text(
+                    crumb.accent, style = stageText(13f, 700), color = stageAccent.accent,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                crumb.rest?.let { Text(stringResource(R.string.content_epg_bits_separator).trimStart() + it, style = stageText(13f, 500), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
         }
-        Text(
-            crumb.accent, style = stageText(13f, 700), color = stageAccent.accent,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-        )
-        crumb.rest?.let { Text(stringResource(R.string.content_epg_bits_separator).trimStart() + it, style = stageText(13f, 500), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        // Custom 버전06: a page's own control beside the crumb (Live TV's Radio tab).
+        crumb.trailing?.invoke()
+    }
+}
+
+/**
+ * Custom 버전06: the bottom bar's back button — the curved undo arrow (↶) a passenger asked for,
+ * the same quiet glass ink as the bar's other glyphs.
+ */
+@Composable
+private fun NavBackItem(
+    label: String,
+    iconSize: Dp,
+    itemHeight: Dp,
+    width: Dp,
+    onBack: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .width(width)
+            .height(itemHeight)
+            .clip(RoundedCornerShape(12.dp))
+            .stageClickable(interaction, onBack, null, Role.Button)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        StageIcon(MobileIcons.UndoArrow, iconSize + 1.dp, GlassInk)
     }
 }
 

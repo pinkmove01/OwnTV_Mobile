@@ -32,6 +32,18 @@ object MobileIcons {
     // ---- Navigation and structure -------------------------------------------------------------
 
     val ArrowBack: ImageVector by lazy { stage(StageGlyph.CHEVRON_LEFT, mirror = true) }
+    /**
+     * Custom 버전06: a curved undo arrow that arches over the top and points left (↶) — the bottom
+     * bar's back button. The corner chevron ([ArrowBack]) read as a plain `<`; passengers asked for
+     * the rounded U-turn instead.
+     */
+    val UndoArrow: ImageVector by lazy {
+        glyph(mirror = true) {
+            arc(13f, 14f, 6.5f, 0f, -180f)
+            line(6.5f, 14f, 10.2f, 10.2f)
+            line(6.5f, 14f, 10.2f, 17.8f)
+        }
+    }
     val KeyboardArrowRight: ImageVector by lazy { stage(StageGlyph.CHEVRON, mirror = true) }
     val KeyboardArrowUp: ImageVector by lazy { stage(StageGlyph.CHEVRON_UP) }
     val KeyboardArrowDown: ImageVector by lazy { stage(StageGlyph.CHEVRON_DOWN) }
