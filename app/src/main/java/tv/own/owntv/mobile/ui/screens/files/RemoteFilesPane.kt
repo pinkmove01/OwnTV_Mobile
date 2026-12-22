@@ -113,8 +113,7 @@ internal fun RemoteFilesPane(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val remote = koinInject<RemoteFiles>()
-    val downloads = koinInject<FilesDownload>()
-    val downloadsAllowed by settings.activeDownloadsAllowed.collectAsStateWithLifecycle(true)
+    // Custom 버전11: VOD/file downloading is disabled, so the Download menu row is gone.
     val sort by settings.filesSort.collectAsStateWithLifecycle(FileSort.NAME to false)
     val view by settings.filesViewMode.collectAsStateWithLifecycle(FileViewMode.LIST)
     val profile by settings.activeProfileId.collectAsStateWithLifecycle(null)
@@ -293,14 +292,6 @@ internal fun RemoteFilesPane(
         MobileBottomSheet(onDismissRequest = { menu = null }, title = file.title) {
             StageSheetHeader(file.title)
             StageMenuItem(stringResource(R.string.content_play), onClick = { menu = null; play(file) }, icon = MobileIcons.PlayArrow)
-            if (downloadsAllowed) StageMenuItem(stringResource(R.string.content_download), onClick = {
-                menu = null
-                val at = root
-                scope.launch {
-                    at?.jellyfin?.let { downloads.jellyfin(it, file) }
-                    at?.webdav?.let { downloads.webdav(it, file) }
-                }
-            }, icon = MobileIcons.Download)
             StageMenuItem(stringResource(R.string.player_tool_info), onClick = { menu = null; info = file }, icon = MobileIcons.Info)
         }
     }

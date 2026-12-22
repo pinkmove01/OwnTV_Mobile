@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
-import tv.own.owntv.core.database.entity.DownloadEntity
 import tv.own.owntv.core.database.entity.MovieEntity
 import tv.own.owntv.core.live.LiveKey
 import tv.own.owntv.core.metadata.HeadlineTitle
@@ -58,11 +57,7 @@ import tv.own.owntv.core.metadata.TrailerKeys
 import tv.own.owntv.core.trending.ProviderVariantParser
 import tv.own.owntv.mobile.R
 import tv.own.owntv.mobile.ui.components.MobileIcons
-import tv.own.owntv.mobile.ui.components.downloadActionFor
-import tv.own.owntv.mobile.ui.components.icon
 import tv.own.owntv.mobile.ui.components.jsonList
-import tv.own.owntv.mobile.ui.components.label
-import tv.own.owntv.mobile.ui.components.onTap
 import tv.own.owntv.mobile.ui.player.rememberResumeGate
 import tv.own.owntv.mobile.ui.screens.home.durationText
 import tv.own.owntv.mobile.ui.screens.home.formatRating
@@ -83,8 +78,8 @@ import tv.own.owntv.mobile.ui.stage.stageText
 /**
  * The movie page: the backdrop across the top (lent to the shell, behind the ‹ pill and the cluster),
  * the TMDB title art — or the title — at 230 dp, "Movies · **category**", the meta line (year · genres ·
- * length · ★ rating, then the quality tags), the plot, Play · Trailer · ⋯, Favourite · Download · versions,
- * the cast, and "More in <category>" — four more of its posters.
+ * length · ★ rating, then the quality tags), the plot, Play · Trailer · ⋯, Favourite · versions (Custom
+ * 버전11: no Download button), the cast, and "More in <category>" — four more of its posters.
  *
  * Play goes through the Resume playback setting, so a part-watched film offers Resume or Start over; ⋯ is
  * the grid's own options menu; versions searches for the title, as Home's "All versions" does.
@@ -102,7 +97,6 @@ internal fun MoviePage(
     val page by vm.titlePage.collectAsStateWithLifecycle()
     val favorite by vm.isFavorite.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
-    val itemDownloads by vm.itemDownloads.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val film = movie
     val meta = page.meta
@@ -139,8 +133,6 @@ internal fun MoviePage(
     // actions find them the moment it opens (and it names the film's category in the menu's header).
     val categories by library.categories.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
-    val downloadsAllowed by org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>().activeDownloadsAllowed
-        .collectAsStateWithLifecycle(true)
     val resumeGate = rememberResumeGate()
 
     val title = HeadlineTitle.of(film.name)
@@ -173,8 +165,6 @@ internal fun MoviePage(
                     film = film,
                     title = title,
                     favorite = favorite,
-                    itemDownloads = itemDownloads,
-                    downloadsAllowed = downloadsAllowed,
                     trailer = trailer,
                     positionMs = progress?.takeIf { it.durationMs > 1L }?.positionMs ?: 0L,
                     resumeGate = resumeGate,
@@ -315,15 +305,16 @@ private fun MovieHeading(
     }
 }
 
-/** Custom 버전07: Play · Trailer · ⋯ then Favourite · Download · versions, width set by [modifier]. */
+/**
+ * Custom 버전07: Play · Trailer · ⋯ then Favourite · versions, width set by [modifier].
+ * Custom 버전11: the Download button is gone — Custom uses no VOD downloads.
+ */
 @Composable
 private fun MovieActions(
     vm: DetailViewModel,
     film: MovieEntity,
     title: String,
     favorite: Boolean,
-    itemDownloads: List<DownloadEntity>,
-    downloadsAllowed: Boolean,
     trailer: String?,
     positionMs: Long,
     resumeGate: (positionMs: Long, play: (Long) -> Unit) -> Unit,
@@ -353,18 +344,6 @@ private fun MovieActions(
                 onClick = vm::toggleFavorite,
                 text = stringResource(R.string.content_favorite),
                 icon = if (favorite) MobileIcons.Favorite else MobileIcons.FavoriteBorder,
-                modifier = Modifier.weight(1f),
-            )
-            val download = downloadActionFor(itemDownloads)
-            if (downloadsAllowed) StageButton(
-                onClick = download.onTap(
-                    onDownload = vm::download,
-                    onRetry = { vm.retryDownloads(itemDownloads) },
-                    onDelete = { vm.deleteDownloads(itemDownloads) },
-                ),
-                text = download.label(),
-                icon = download.icon(),
-                style = if (download.deletes) StageButtonStyle.DANGER else StageButtonStyle.SECONDARY,
                 modifier = Modifier.weight(1f),
             )
             val versions = stringResource(R.string.home_trending_all_versions)

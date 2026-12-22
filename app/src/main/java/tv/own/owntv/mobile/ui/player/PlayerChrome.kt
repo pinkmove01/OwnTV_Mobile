@@ -46,11 +46,13 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tv.own.owntv.mobile.R
@@ -273,6 +275,10 @@ internal fun PlayerExitButton(
     var held by remember { mutableStateOf(false) }
     val tint = if (held) Color.White else OnVideo
     Row(
+        // Custom 버전11: the exit button is the same 40 dp height as the glyph-only CtrlButtons beside
+        // it, and both the window-back glyph and the label are centred on one line. The 20 dp icon
+        // matches their icons, and the label drops the font's extra top/bottom padding so its glyph
+        // centre sits exactly level with the icon rather than a touch low.
         modifier
             .height(40.dp)
             .widthIn(min = 40.dp)
@@ -280,14 +286,17 @@ internal fun PlayerExitButton(
             .holdToReveal(label, onExpanded = { held = it }, onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // Custom 버전10: the `< 나가기` button uses the same window-back glyph as the bottom bar's
         // 뒤로 button (버전08's [창+화살표] white icon), not the old chevron.
-        Icon(MobileIcons.WindowBack, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Icon(MobileIcons.WindowBack, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(
+                lineHeight = 20.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
             color = tint,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

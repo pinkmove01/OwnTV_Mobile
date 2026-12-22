@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import tv.own.owntv.core.content.AdultCategoryClassifier
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.database.dao.CategoryDao
@@ -21,10 +20,6 @@ import tv.own.owntv.core.download.DownloadManager
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.core.settings.SettingsRepository
-import tv.own.owntv.core.storage.StorageAccess
-import tv.own.owntv.mobile.ui.screens.library.MOVIES_DIR
-import tv.own.owntv.mobile.ui.screens.library.episodeDir
-import tv.own.owntv.mobile.ui.screens.library.episodeFileName
 
 /**
  * What a long-press menu can do to a channel, a film or a show, wherever it was pressed.
@@ -77,44 +72,12 @@ class ContentActions(
         }
     }
 
-    /** Download a film, or every episode of a show — the same layout on disk the library writes. */
+    /**
+     * Custom 버전11: VOD downloading is disabled. Every UI entry point is gone, and this guard keeps
+     * any leftover call path from starting a transfer.
+     */
     suspend fun download(type: MediaType, itemId: Long) {
-        val pid = profileId() ?: return
-        if (type == MediaType.MOVIE) {
-            val movie = movieDao.getById(itemId) ?: return
-            if (!AdultCategoryClassifier.allows(pid, movie.categoryId, profileDao, categoryDao)) return
-            downloadManager.enqueue(
-                profileId = pid,
-                mediaType = MediaType.MOVIE,
-                itemId = movie.id,
-                title = movie.name,
-                posterUrl = movie.posterUrl,
-                streamUrl = movie.streamUrl,
-                relativeDir = MOVIES_DIR,
-                fileName = "${StorageAccess.sanitize(movie.name)}." +
-                    (movie.containerExt ?: StorageAccess.extOf(movie.streamUrl)),
-            )
-        } else {
-            val show = seriesDao.getSeriesById(itemId) ?: return
-            if (!AdultCategoryClassifier.allows(pid, show.categoryId, profileDao, categoryDao)) return
-            seriesDao.episodesBySeriesOnce(show.id).forEach { episode ->
-                downloadManager.enqueue(
-                    profileId = pid,
-                    mediaType = MediaType.EPISODE,
-                    itemId = episode.id,
-                    title = episode.name.takeIf { it.isNotBlank() } ?: show.name,
-                    posterUrl = show.posterUrl,
-                    streamUrl = episode.streamUrl,
-                    relativeDir = episodeDir(show.name, episode.seasonNumber),
-                    fileName = episodeFileName(
-                        episode.name,
-                        episode.episodeNumber,
-                        episode.containerExt,
-                        episode.streamUrl,
-                    ),
-                )
-            }
-        }
+        // Disabled in 버전11 — no new downloads.
     }
 
     private suspend fun profileId(): Long? =

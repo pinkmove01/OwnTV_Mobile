@@ -23,15 +23,14 @@ data class ContentTarget(val type: MediaType, val id: Long, val title: String, v
  * would normally sit in — reordering a folder from a Home rail has no folder to reorder.
  *
  * The keys are the ones the rest of the app uses, so the order the user arranged in Settings still
- * applies here. The item's picture is on top, favourite and download under LIBRARY, hide under
- * ORGANIZE.
+ * applies here. The item's picture is on top, favourite under LIBRARY and hide under ORGANIZE.
+ * Custom 버전11: the Download action is removed — Custom uses no VOD downloads.
  */
 @Composable
 fun ContentActionsMenu(
     target: ContentTarget,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
-    onDownload: () -> Unit,
     onHide: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -47,20 +46,6 @@ fun ContentActionsMenu(
                 onClick = onToggleFavorite,
             ),
         )
-        if (target.type != MediaType.LIVE) {
-            add(
-                SheetAction(
-                    key = "download",
-                    label = stringResource(
-                        if (target.type == MediaType.MOVIE) R.string.content_download
-                        else R.string.content_download_all_episodes,
-                    ),
-                    icon = MobileIcons.Download,
-                    group = 0,
-                    onClick = onDownload,
-                ),
-            )
-        }
         add(
             SheetAction(
                 key = "hide",

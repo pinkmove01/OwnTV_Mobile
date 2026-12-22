@@ -314,7 +314,7 @@ fun StageNavBar(
     onClick: (MobileDestination) -> Unit,
     onLongClick: (MobileDestination) -> Unit,
     modifier: Modifier = Modifier,
-    /** Custom 버전08: the 🔙 `뒤로` back button at the far left, before Home. */
+    /** Custom 버전08/11: the 🔙 `뒤로` back button — since 버전11 right of 파일, before Search. */
     onBack: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(StageRadii.BottomBar)
@@ -325,15 +325,13 @@ fun StageNavBar(
             .fillMaxWidth()
             .height(if (labels) 42.dp else 37.dp)
             .glassBar(shape)
+            // Custom 버전11: the quiet pink–purple rim is drawn on the whole pill's outer edge only;
+            // the individual tabs and icons stay colour-free.
+            .stageFocusRim(StageRadii.BottomBar)
             .padding(horizontal = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Custom 버전08: [🔙 뒤로] sits just left of [🏠] in the same weighted cell as the tabs,
-        // so its glyph, word and centre line match 실시간 TV · 영화 · 시리즈 · 파일.
-        if (onBack != null) {
-            NavBackItem(label = backLabel, labels = labels, onBack = onBack)
-        }
         destinations.forEach { destination ->
             val on = destination == current
             val label = stringResource(destination.barLabelRes)
@@ -349,9 +347,8 @@ fun StageNavBar(
                         .height(if (labels) 34.dp else 30.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
-                        // Custom 버전10: the selected tab keeps its grey pill and gains the same quiet
-                        // pink–purple rim as every other focus mark (alpha 0.65, 1.75 dp).
-                        .then(if (on) Modifier.stageFocusRim(12.dp) else Modifier)
+                        // Custom 버전11: the selected tab keeps only its clean grey pill fill and white
+                        // ink — no coloured rim on individual tabs (the rim is on the whole pill now).
                         .stageClickable(interaction, { onClick(destination) }, { onLongClick(destination) }, Role.Tab)
                         .semantics {
                             selected = on
@@ -387,6 +384,11 @@ fun StageNavBar(
                     )
                 }
             }
+        }
+        // Custom 버전11: [🔙 뒤로] moved from the far left to just right of [파일], still in the same
+        // weighted cell as the tabs, right before the search glyph.
+        if (onBack != null) {
+            NavBackItem(label = backLabel, labels = labels, onBack = onBack)
         }
         // 🔍 moved from the far left to the far right, where More (더보기) used to be.
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -427,7 +429,7 @@ fun StageWideNavBar(
     onClick: (MobileDestination) -> Unit,
     onLongClick: (MobileDestination) -> Unit,
     modifier: Modifier = Modifier,
-    /** Custom 버전08: the 🔙 `뒤로` back button at the far left, before Home. */
+    /** Custom 버전08/11: the 🔙 `뒤로` back button — since 버전11 right of 파일, before Search. */
     onBack: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(StageRadii.BottomBar)
@@ -437,7 +439,9 @@ fun StageWideNavBar(
         modifier
             .fillMaxWidth()
             .height(if (compact) 42.dp else 48.dp)
-            .glassBar(shape),
+            .glassBar(shape)
+            // Custom 버전11: the quiet pink–purple rim is drawn on the whole pill's outer edge only.
+            .stageFocusRim(StageRadii.BottomBar),
     ) {
         // A label beside every icon needs a tablet's width; compact and narrow windows keep icons only.
         val labelled = !compact && maxWidth >= 720.dp
@@ -477,25 +481,6 @@ fun StageWideNavBar(
             horizontalArrangement = Arrangement.spacedBy(if (roomy) 3.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Custom 버전08: [🔙 뒤로] just left of [🏠]. A labelled bar gives it the same weighted
-            // cell as the two-letter tabs beside it (영화 · 파일); an icon-only bar gives it the same
-            // equal share as every place.
-            if (onBack != null) {
-                WideNavItem(
-                    icon = MobileIcons.WindowBack,
-                    label = backLabel,
-                    on = false,
-                    labelled = labelled,
-                    iconSize = iconSize,
-                    labelSize = labelSize,
-                    itemHeight = itemHeight,
-                    gap = gap,
-                    horizontalPadding = itemPad,
-                    modifier = if (labelled) Modifier.weight((backLabel.length + 4).toFloat()) else Modifier.weight(1f),
-                    onTap = onBack,
-                    role = Role.Button,
-                )
-            }
             destinations.forEach { destination ->
                 val label = stringResource(destination.labelRes)
                 // 🏠 is icon-only; every other place keeps its short label beside the icon.
@@ -517,6 +502,25 @@ fun StageWideNavBar(
                     },
                     onTap = { onClick(destination) },
                     onLongClick = { onLongClick(destination) },
+                )
+            }
+            // Custom 버전11: [🔙 뒤로] sits just right of [파일], before the search glyph. A labelled
+            // bar gives it the same weighted cell as the two-letter tabs beside it; an icon-only bar
+            // gives it the same equal share as every place.
+            if (onBack != null) {
+                WideNavItem(
+                    icon = MobileIcons.WindowBack,
+                    label = backLabel,
+                    on = false,
+                    labelled = labelled,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
+                    itemHeight = itemHeight,
+                    gap = gap,
+                    horizontalPadding = itemPad,
+                    modifier = if (labelled) Modifier.weight((backLabel.length + 4).toFloat()) else Modifier.weight(1f),
+                    onTap = onBack,
+                    role = Role.Button,
                 )
             }
             // 🔍 at the far right (Custom 버전04: was at the far left).
@@ -561,9 +565,8 @@ private fun WideNavItem(
             .height(itemHeight)
             .clip(RoundedCornerShape(12.dp))
             .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
-            // Custom 버전10: the selected tab keeps its grey pill and gains the same quiet
-            // pink–purple rim as every other focus mark (alpha 0.65, 1.75 dp).
-            .then(if (on) Modifier.stageFocusRim(12.dp) else Modifier)
+            // Custom 버전11: the selected tab keeps only its clean grey pill fill and white ink —
+            // no coloured rim on individual tabs (the rim is on the whole pill now).
             .stageClickable(interaction, onTap, onLongClick, role)
             .semantics {
                 selected = on

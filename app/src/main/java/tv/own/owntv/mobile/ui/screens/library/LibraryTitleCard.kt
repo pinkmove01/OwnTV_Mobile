@@ -1,5 +1,6 @@
 package tv.own.owntv.mobile.ui.screens.library
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,7 +42,8 @@ import tv.own.owntv.mobile.ui.stage.stageText
 
 /**
  * Beside the grid: the picked title in a glass card — its title art (48 dp), the name in 16 / 800, the
- * meta line in 10.5, four lines of plot and Play. A show's button opens its page, where the episodes are.
+ * meta line in 10.5, four lines of plot, Play and — Custom 버전11 — its own big 2:3 portrait poster
+ * below the button, filling the empty room under it. A show's button opens its page, where the episodes are.
  */
 @Composable
 internal fun LibraryTitleCard(
@@ -63,6 +66,11 @@ internal fun LibraryTitleCard(
     val series = show.takeIf { tab == LibraryTab.SERIES }
     val name = film?.name ?: series?.name ?: return
     val title = HeadlineTitle.of(name)
+    // Custom 버전11: the same poster priority as the movie and series pages (DetailPoster): TMDB's when
+    // TMDB wins, else the provider's, falling back to the other side.
+    val providerPoster = (film?.posterUrl ?: series?.posterUrl)?.takeIf { it.isNotBlank() }
+    val tmdbPoster = MetadataImages.poster(meta?.posterPath)
+    val posterUrl = if (page.tmdbWins) tmdbPoster ?: providerPoster else providerPoster ?: tmdbPoster
     val ownPlot = film?.plot ?: series?.plot
     val ownRating = film?.rating ?: series?.rating
     val plot = listOf(meta?.overview, ownPlot).let { if (page.tmdbWins) it else it.reversed() }.firstOrNull { !it.isNullOrBlank() }
@@ -111,6 +119,18 @@ internal fun LibraryTitleCard(
                 small = true,
                 modifier = Modifier.padding(top = 10.dp),
             )
+        }
+        // Custom 버전11: a large 2:3 portrait poster under the Play / Episode button so the card is
+        // not left blank below it. DetailPoster draws a solid card while the picture loads and draws
+        // nothing at all if the URL is missing or the image fails, so the card never breaks.
+        posterUrl?.let { url ->
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
+                DetailPoster(
+                    posterUrl = url,
+                    title = title,
+                    modifier = Modifier.fillMaxWidth(0.82f),
+                )
+            }
         }
     }
 }

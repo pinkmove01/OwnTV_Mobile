@@ -43,12 +43,10 @@ import tv.own.owntv.core.download.DownloadManager
 import tv.own.owntv.core.live.ProviderTags
 import tv.own.owntv.core.metadata.MetadataMode
 import tv.own.owntv.core.metadata.MetadataRepository
-import tv.own.owntv.core.model.DownloadStatus
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.repository.EpisodeLoad
 import tv.own.owntv.core.repository.SeriesRepository
 import tv.own.owntv.core.settings.SettingsRepository
-import tv.own.owntv.core.storage.StorageAccess
 import tv.own.owntv.core.subtitles.SubtitleController
 
 /**
@@ -390,38 +388,11 @@ class DetailViewModel(
     }
 
     /**
-     * Download the film, or **every episode of the show** — which is what the button has always
-     * said, and what the television has always done.
-     *
-     * It used to take the episodes of the season on screen, and the season on screen is null until
-     * either the user taps a season chip or the show has an episode they have already watched. So on
-     * a show opened for the first time the filter matched nothing and the button did nothing at all.
-     * The episodes are read from the database here rather than from the listed ones, the same way
-     * `SeriesViewModel.downloadSeries` does, so what is queued never depends on what is on screen.
+     * Custom 버전11: VOD downloading is disabled. The detail pages no longer draw a Download button;
+     * these methods stay as no-ops so any leftover caller cannot start a transfer.
      */
     fun download() {
-        viewModelScope.launch {
-            val pid = profileId.value.takeIf { it >= 0 } ?: return@launch
-            val film = movie.value
-            if (film != null) {
-                if (!allows(pid, film.categoryId)) return@launch
-                downloadManager.enqueue(
-                    profileId = pid,
-                    mediaType = MediaType.MOVIE,
-                    itemId = film.id,
-                    title = film.name,
-                    posterUrl = film.posterUrl,
-                    streamUrl = film.streamUrl,
-                    relativeDir = MOVIES_DIR,
-                    fileName = "${StorageAccess.sanitize(film.name)}." +
-                        (film.containerExt ?: StorageAccess.extOf(film.streamUrl)),
-                )
-                return@launch
-            }
-            val current = show.value ?: return@launch
-            if (!allows(pid, current.categoryId)) return@launch
-            seriesDao.episodesBySeriesOnce(current.id).forEach { downloadEpisode(current, it, pid) }
-        }
+        // Disabled in 버전11 — no new downloads.
     }
 
     /** How many episodes [season] holds, handed to [then] when there are any. */
@@ -432,51 +403,24 @@ class DetailViewModel(
         }
     }
 
-    /** The series page's ⬇: every episode of [season], as the TV's "Download season". */
+    /** Custom 버전11: disabled with the Download season button. */
     fun downloadSeason(season: Int) {
-        viewModelScope.launch {
-            val pid = profileId.value.takeIf { it >= 0 } ?: return@launch
-            val current = show.value ?: return@launch
-            if (!allows(pid, current.categoryId)) return@launch
-            seriesDao.episodesBySeriesOnce(current.id).filter { it.seasonNumber == season }.forEach { downloadEpisode(current, it, pid) }
-        }
+        // Disabled in 버전11 — no new downloads.
     }
 
+    /** Custom 버전11: disabled with the episode Download menu item. */
     fun download(episode: EpisodeEntity) {
-        viewModelScope.launch {
-            val pid = profileId.value.takeIf { it >= 0 } ?: return@launch
-            val current = show.value ?: return@launch
-            if (!allows(pid, current.categoryId)) return@launch
-            downloadEpisode(current, episode, pid)
-        }
+        // Disabled in 버전11 — no new downloads.
     }
 
-    /** Start the failed rows over — the button that showed the failure is the one that retries it. */
+    /** Custom 버전11: no new downloads (a retry would start a transfer again). */
     fun retryDownloads(rows: List<DownloadEntity>) {
-        rows.filter { it.status == DownloadStatus.FAILED }.forEach { downloadManager.retry(it) }
+        // Disabled in 버전11 — no new downloads.
     }
 
     /** Cancel what is in flight, or remove what has already been saved. Both are one tap, both undoable. */
     fun deleteDownloads(rows: List<DownloadEntity>) {
         rows.forEach { downloadManager.delete(it) }
-    }
-
-    private suspend fun downloadEpisode(show: SeriesEntity, episode: EpisodeEntity, profileId: Long) {
-        downloadManager.enqueue(
-            profileId = profileId,
-            mediaType = MediaType.EPISODE,
-            itemId = episode.id,
-            title = episode.name.takeIf { it.isNotBlank() } ?: show.name,
-            posterUrl = show.posterUrl,
-            streamUrl = episode.streamUrl,
-            relativeDir = episodeDir(show.name, episode.seasonNumber),
-            fileName = episodeFileName(
-                episode.name,
-                episode.episodeNumber,
-                episode.containerExt,
-                episode.streamUrl,
-            ),
-        )
     }
 
     val metadataMode: StateFlow<MetadataMode> = settings.metadataMode

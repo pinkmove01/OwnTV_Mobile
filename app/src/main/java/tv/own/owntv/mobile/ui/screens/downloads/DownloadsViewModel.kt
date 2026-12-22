@@ -335,9 +335,17 @@ class DownloadsViewModel(
         }
     }
 
-    fun retry(download: DownloadEntity) = downloadManager.retry(download)
+    /**
+     * Custom 버전11: VOD downloading is disabled, so neither Retry nor Resume may start a transfer
+     * again. Pause and Delete stay as they are — they do not begin anything new.
+     */
+    fun retry(download: DownloadEntity) {
+        // Disabled in 버전11 — no new downloads.
+    }
     fun pause(download: DownloadEntity) = downloadManager.pause(download)
-    fun resume(download: DownloadEntity) = downloadManager.resume(download)
+    fun resume(download: DownloadEntity) {
+        // Disabled in 버전11 — no new downloads.
+    }
     fun delete(download: DownloadEntity) = downloadManager.delete(download)
 
 }

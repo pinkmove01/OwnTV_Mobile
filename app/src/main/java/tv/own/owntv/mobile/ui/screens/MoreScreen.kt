@@ -62,9 +62,10 @@ import tv.own.owntv.mobile.ui.stage.stageText
 import tv.own.owntv.player.PlaybackErrorLog
 
 /**
- * More, opened from the avatar: the profile card with **Switch**, then Settings and Downloads, YOUR
+ * More, opened from the avatar: the profile card with **Switch**, then Settings, YOUR
  * THINGS (Favourites, History), KEEP IT SAFE (Backup & Restore, Local sync) and APP (Error log, About) — each
  * row with what it holds before you go and look. Two layers: More, then a page.
+ * Custom 버전11: the Downloads entry is gone — Custom uses no VOD downloads.
  *
  * Backup, Local sync, the error log and About are here rather than in Settings because none of them is a
  * setting. The profile manager (edit, PIN, delete) opens from the profile card itself; Switch is the chooser.
@@ -85,7 +86,6 @@ fun MoreScreen(
     val favorites by counts.favorites.collectAsStateWithLifecycle()
     val history by counts.history.collectAsStateWithLifecycle()
     val pinned by counts.pinnedCount.collectAsStateWithLifecycle()
-    val running by counts.runningDownloads.collectAsStateWithLifecycle()
     val lastBackup by counts.lastBackup.collectAsStateWithLifecycle()
     val syncOn by counts.syncOn.collectAsStateWithLifecycle()
     val profiles by profilesVm.profiles.collectAsStateWithLifecycle()
@@ -127,10 +127,6 @@ fun MoreScreen(
                     R.string.common_nav_settings, MobileIcons.Settings,
                     pinned.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.more_settings_pinned_count, it, it) },
                 ) { onNavigate(MobileDestination.SETTINGS) }
-                MoreItem(
-                    R.string.common_nav_downloads, MobileIcons.Download,
-                    running.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.more_downloads_running_count, it, it) },
-                ) { onNavigate(MobileDestination.DOWNLOADS) }
                 if (tv.own.owntv.core.nav.MainSection.FILES in visibleSections) {
                     MoreItem(R.string.files_title, MobileIcons.Folder, null) { onNavigate(MobileDestination.FILES) }
                 }

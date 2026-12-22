@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import tv.own.owntv.mobile.ui.screens.home.formatCount
 import tv.own.owntv.mobile.ui.screens.home.formatYear
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -49,10 +48,6 @@ import tv.own.owntv.mobile.ui.stage.StageMenuItem
 import tv.own.owntv.mobile.ui.stage.StageSearchField
 import tv.own.owntv.mobile.ui.stage.StageSheetHeader
 import tv.own.owntv.mobile.ui.components.ContentMenuSheet
-import tv.own.owntv.mobile.ui.components.downloadActionFor
-import tv.own.owntv.mobile.ui.components.icon
-import tv.own.owntv.mobile.ui.components.label
-import tv.own.owntv.mobile.ui.components.onTap
 import tv.own.owntv.mobile.ui.components.MobileBottomSheet
 import tv.own.owntv.mobile.ui.components.MoveToCategorySheet
 import tv.own.owntv.mobile.ui.components.NewCategoryDialog
@@ -64,7 +59,7 @@ import tv.own.owntv.mobile.ui.components.seriesDetails
 import tv.own.owntv.mobile.ui.components.sheetListHeight
 
 /** Which follow-up the sheet handed off to. Only ever one at a time. */
-private enum class VodDialog { MOVE, MOVE_TO_CATEGORY, NEW_CATEGORY, DETAILS, TMDB_NAME, SUBTITLES, DOWNLOAD_ALL }
+private enum class VodDialog { MOVE, MOVE_TO_CATEGORY, NEW_CATEGORY, DETAILS, TMDB_NAME, SUBTITLES }
 
 /** The menu's groups, in the TV's order (labels in [VodMenu]). */
 private const val GROUP_WATCH = 0
@@ -77,6 +72,7 @@ private const val GROUP_DETAILS = 3
  *
  * The keys are the TV app's, because the order the user arranged in Settings is saved against exactly
  * those strings — a menu rearranged on the television comes out rearranged here.
+ * Custom 버전11: the Download action is removed from the menu.
  *
  * The sheet closes the moment an action is tapped, so [onDismiss] is deliberately *not* called from
  * it: the caller is released only once the sheet is gone **and** nothing it opened is still up.
@@ -117,12 +113,8 @@ fun VodMenu(
         subtitles = if (movie) vm.downloadedSubtitles(item.id).map { it.cacheId } else emptyList()
     }
 
-    // What this item's Download action should now say and do — the row watches its own transfer.
-    val downloadRows by vm.downloadsOf(item.id).collectAsStateWithLifecycle(emptyList())
-    val downloadAction = downloadActionFor(downloadRows)
+    // Custom 버전11: no Download action in the menu — Custom uses no VOD downloads.
     val inHistory by produceState(selected == LiveKey.History, item.id) { value = vm.isInHistory(item.id) }
-    // "Download all episodes 12" — the episodes stored for the show; nothing for one never opened.
-    val episodes by produceState(0, item.id) { if (!movie) value = vm.episodeCount(item.id) }
 
     if (sheetOpen) {
         val canMove = vm.contextKeyOf(selected) != null
@@ -176,26 +168,6 @@ fun VodMenu(
                     ),
                 )
             }
-            add(
-                SheetAction(
-                    key = "download",
-                    label = downloadAction.label(
-                        stringResource(
-                            if (movie) R.string.content_download else R.string.content_download_all_episodes,
-                        ),
-                    ),
-                    icon = downloadAction.icon(),
-                    destructive = downloadAction.deletes,
-                    group = GROUP_LIBRARY,
-                    value = episodes.takeIf { it > 0 && downloadRows.isEmpty() }?.let(::formatCount),
-                    onClick = downloadAction.onTap(
-                        // A show queues every episode, so it asks first with the count.
-                        onDownload = { if (movie || episodes == 0) vm.download(item.id) else dialog = VodDialog.DOWNLOAD_ALL },
-                        onRetry = { vm.retryDownloads(downloadRows) },
-                        onDelete = { vm.deleteDownloads(downloadRows) },
-                    ),
-                ),
-            )
             add(
                 SheetAction(
                     key = "remove_history",
@@ -368,9 +340,6 @@ fun VodMenu(
             onDelete = { cacheId -> vm.deleteSubtitle(cacheId) },
             onDismiss = { dialog = null },
         )
-        VodDialog.DOWNLOAD_ALL -> tv.own.owntv.mobile.ui.components.BulkDownloadConfirm(
-            tv.own.owntv.mobile.ui.components.BulkDownloadAsk(episodes) { vm.download(item.id) },
-        ) { dialog = null }
         null -> Unit
     }
 }

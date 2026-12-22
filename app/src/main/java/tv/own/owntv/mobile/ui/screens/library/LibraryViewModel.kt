@@ -68,7 +68,6 @@ import tv.own.owntv.core.live.serialize
 import tv.own.owntv.core.metadata.MetadataMode
 import tv.own.owntv.core.metadata.MetadataRepository
 import tv.own.owntv.core.metadata.TitleNormalizer
-import tv.own.owntv.core.model.DownloadStatus
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.repository.ActiveProfileSources
 import tv.own.owntv.core.repository.activeProfileSources
@@ -734,41 +733,12 @@ class LibraryViewModel(
         }
     }
 
-    /** Download a film, or every episode of a show — the same layout on disk the TV app writes. */
+    /**
+     * Custom 버전11: VOD downloading is disabled. The library menu no longer carries a Download
+     * action; this guard keeps any leftover call path from starting a transfer.
+     */
     fun download(itemId: Long) {
-        viewModelScope.launch {
-            val pid = ctx.value.profileId.takeIf { it >= 0 } ?: return@launch
-            if (mediaType.value == MediaType.MOVIE) {
-                val movie = movieDao.getById(itemId) ?: return@launch
-                if (!AdultCategoryClassifier.allows(pid, movie.categoryId, profileDao, categoryDao)) return@launch
-                downloadManager.enqueue(
-                    profileId = pid,
-                    mediaType = MediaType.MOVIE,
-                    itemId = movie.id,
-                    title = movie.name,
-                    posterUrl = movie.posterUrl,
-                    streamUrl = movie.streamUrl,
-                    relativeDir = MOVIES_DIR,
-                    fileName = "${StorageAccess.sanitize(movie.name)}." +
-                        (movie.containerExt ?: StorageAccess.extOf(movie.streamUrl)),
-                )
-            } else {
-                val show = seriesDao.getSeriesById(itemId) ?: return@launch
-                if (!AdultCategoryClassifier.allows(pid, show.categoryId, profileDao, categoryDao)) return@launch
-                seriesDao.episodesBySeriesOnce(show.id).forEach { episode ->
-                    downloadManager.enqueue(
-                        profileId = pid,
-                        mediaType = MediaType.EPISODE,
-                        itemId = episode.id,
-                        title = episode.name.takeIf { it.isNotBlank() } ?: show.name,
-                        posterUrl = show.posterUrl,
-                        streamUrl = episode.streamUrl,
-                        relativeDir = episodeDir(show.name, episode.seasonNumber),
-                        fileName = episodeFileName(episode.name, episode.episodeNumber, episode.containerExt, episode.streamUrl),
-                    )
-                }
-            }
-        }
+        // Disabled in 버전11 — no new downloads.
     }
 
     /**
@@ -784,9 +754,9 @@ class LibraryViewModel(
         downloadManager.observeForSeries(itemId)
     }
 
-    /** Start the failed rows over. */
+    /** Custom 버전11: no new downloads (a retry would start a transfer again). */
     fun retryDownloads(rows: List<DownloadEntity>) {
-        rows.filter { it.status == DownloadStatus.FAILED }.forEach { downloadManager.retry(it) }
+        // Disabled in 버전11 — no new downloads.
     }
 
     /** Cancel what is in flight, or remove what has already been saved. */

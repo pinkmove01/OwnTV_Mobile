@@ -61,7 +61,6 @@ import tv.own.owntv.mobile.ui.components.MobileBottomSheet
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.core.theme.parseAccentHex
 import tv.own.owntv.mobile.ui.nav.MobileDestination
-import tv.own.owntv.mobile.ui.screens.downloads.volumeName
 import tv.own.owntv.mobile.ui.stage.StageChevron
 import tv.own.owntv.mobile.ui.stage.StageGroupLabel
 import tv.own.owntv.mobile.ui.stage.StageMenuItem
@@ -609,16 +608,10 @@ private fun appSections(vm: SettingsViewModel): List<SettingSection> {
     val proxy = s.proxyConfig.pref(tv.own.owntv.core.network.ProxyConfig())
     val verifyMpv = s.verifyMpvCertificates.pref(false)
     val dns = s.dnsConfig.pref(tv.own.owntv.core.network.DnsConfig())
-    val root = s.downloadRoot.pref("")
-    val wifiOnly = s.downloadsWifiOnly.pref(false)
-    val context = LocalContext.current
     val nav = LocalSettingsNav.current
     val on = stringResource(R.string.common_on)
     val off = stringResource(R.string.common_off)
     val dnsHost = dns.dohUrl.ifBlank { dns.host }.removePrefix("https://").substringBefore('/')
-    val location = org.koin.compose.koinInject<tv.own.owntv.core.download.DownloadDestination>().locationLabel.pref(null)
-    val volume = location?.ifBlank { stringResource(R.string.files_folder_unavailable) }
-        ?: remember(root) { volumeName(context, root.ifBlank { null }) }
 
     val lockVm: tv.own.owntv.mobile.ui.categorylock.SettingsPinViewModel = org.koin.androidx.compose.koinViewModel()
     val settingsLock by lockVm.lock.collectAsStateWithLifecycle()
@@ -694,21 +687,7 @@ private fun appSections(vm: SettingsViewModel): List<SettingSection> {
                 },
             ),
         ),
-        SettingSection(
-            stringResource(R.string.common_nav_downloads),
-            listOf(
-                // The folder is chosen on Downloads (its folder tool), where it is shown; this row goes there.
-                SettingItem(
-                    "download_folder", MobileIcons.Folder, stringResource(R.string.settings_download_folder),
-                    stringResource(R.string.settings_line_download_folder_mobile), SettingValue.Opens(volume),
-                    onClick = { nav(MobileDestination.DOWNLOADS.route) },
-                ),
-                switchItem(
-                    "downloads_wifi_only", MobileIcons.Download, stringResource(R.string.settings_downloads_wifi_only),
-                    stringResource(R.string.settings_downloads_wifi_only_description), wifiOnly,
-                ) { vm.edit { setDownloadsWifiOnly(it) } },
-            ),
-        ),
+        // Custom 버전11: the Downloads settings section is removed with the VOD download feature.
         SettingSection(
             stringResource(R.string.settings_diagnostics),
             listOf(

@@ -67,7 +67,6 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import tv.own.owntv.core.content.EpisodeOrder
 import tv.own.owntv.core.content.EpisodeTitles
-import tv.own.owntv.core.database.entity.DownloadEntity
 import tv.own.owntv.core.database.entity.EpisodeEntity
 import tv.own.owntv.core.database.entity.MetadataCacheEntity
 import tv.own.owntv.core.database.entity.SeriesEntity
@@ -86,12 +85,8 @@ import tv.own.owntv.mobile.ui.components.TheIntroDbCheckRequests
 import tv.own.owntv.core.menu.CHECK_THEINTRODB_ACTION
 import tv.own.owntv.mobile.ui.components.SheetAction
 import tv.own.owntv.mobile.ui.components.TmdbDetailsSheet
-import tv.own.owntv.mobile.ui.components.downloadActionFor
 import tv.own.owntv.mobile.ui.components.episodeDetails
-import tv.own.owntv.mobile.ui.components.icon
 import tv.own.owntv.mobile.ui.components.jsonList
-import tv.own.owntv.mobile.ui.components.label
-import tv.own.owntv.mobile.ui.components.onTap
 import tv.own.owntv.mobile.ui.components.rememberAirDateLabel
 import tv.own.owntv.mobile.ui.player.rememberResumeGate
 import tv.own.owntv.mobile.ui.screens.home.durationText
@@ -121,7 +116,7 @@ import java.text.NumberFormat
 /**
  * The series page: the backdrop across the top (lent to the shell), "Series · **category**",
  * the 36 / 800 title, the meta line (year · genres · N seasons · ★ rating, then the quality tags), two lines
- * of plot, Resume S1 · E3 · 12 min left · ♥ · ⬇ season · ⋯, the season tabs with their episode counts
+ * of plot, Resume S1 · E3 · 12 min left · ♥ · ⋯ (Custom 버전11: no Download button), the season tabs with their episode counts
  * (Specials after the numbered seasons), Grid | List and the order tool, then the episodes — rows with a
  * still, "3. Title", "date · length · Watched / time left" and the plot, or stills two a row.
  *
@@ -151,8 +146,6 @@ internal fun SeriesPage(
     val hideWatched by vm.hideWatched.collectAsStateWithLifecycle()
     val order by vm.order.collectAsStateWithLifecycle()
     val viewMode by vm.episodeViewMode.collectAsStateWithLifecycle()
-    val seriesDownloads by vm.seriesDownloads.collectAsStateWithLifecycle()
-    val episodeDownloads by vm.episodeDownloadStates.collectAsStateWithLifecycle()
     val palette = LocalStagePalette.current
     val density = LocalDensity.current
     val meta = page.meta
@@ -188,9 +181,6 @@ internal fun SeriesPage(
     }
     val categories by library.categories.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
-    var bulkDownload by remember { mutableStateOf<tv.own.owntv.mobile.ui.components.BulkDownloadAsk?>(null) }
-    val downloadsAllowed by org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>().activeDownloadsAllowed
-        .collectAsStateWithLifecycle(true)
     var orderOpen by remember { mutableStateOf(false) }
     var optionsFor by remember { mutableStateOf<EpisodeEntity?>(null) }
     val resumeGate = rememberResumeGate()
@@ -263,9 +253,6 @@ internal fun SeriesPage(
                     val providerPoster = series.posterUrl?.takeIf { it.isNotBlank() }
                     val tmdbPoster = MetadataImages.poster(meta?.posterPath)
                     val posterUrl = if (page.tmdbWins) tmdbPoster ?: providerPoster else providerPoster ?: tmdbPoster
-                    val onAskSeason: () -> Unit = {
-                        activeSeason?.let { s -> vm.countSeasonEpisodes(s) { n -> bulkDownload = tv.own.owntv.mobile.ui.components.BulkDownloadAsk(n) { vm.downloadSeason(s) } } }
-                    }
                     val actionBar: @Composable (Modifier) -> Unit = { actionModifier ->
                         SeriesActionBar(
                             vm = vm,
@@ -273,10 +260,6 @@ internal fun SeriesPage(
                             resumePositionMs = targetProgress?.positionMs,
                             targetSecondsLeft = target?.let(secondsLeft),
                             favorite = favorite,
-                            seasonEpisodes = seasonEpisodes,
-                            seriesDownloads = seriesDownloads,
-                            downloadsAllowed = downloadsAllowed,
-                            onAskSeason = onAskSeason,
                             onMenu = { menuOpen = true },
                             onPlay = onPlay,
                             modifier = actionModifier,
@@ -395,7 +378,6 @@ internal fun SeriesPage(
         item(key = "bottom") { Spacer(Modifier.height(22.dp)) }
     }
 
-    bulkDownload?.let { tv.own.owntv.mobile.ui.components.BulkDownloadConfirm(it) { bulkDownload = null } }
     if (menuOpen) {
         VodMenu(
             item = VodItem(
@@ -434,7 +416,6 @@ internal fun SeriesPage(
                 if (ep.seasonNumber == 0) stringResource(R.string.content_season_specials) else stringResource(R.string.content_season, ep.seasonNumber),
             still = episodeStillUrl(ep, epMeta, series),
             watched = ep.id in completedIds,
-            downloadRows = listOfNotNull(episodeDownloads[ep.id]),
             vm = vm,
             onPlay = onPlay,
             onDismiss = { optionsFor = null },
@@ -510,8 +491,9 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
 }
 
 /**
- * Custom 버전07: the series page's action row — Play / Resume, Favourite, Download season and ⋯ —
- * width set by [modifier] (75 % beside the poster on a tablet, half otherwise).
+ * Custom 버전07: the series page's action row — Play / Resume, Favourite and ⋯ — width set by
+ * [modifier] (75 % beside the poster on a tablet, half otherwise).
+ * Custom 버전11: the season Download button is gone — Custom uses no VOD downloads.
  */
 @Composable
 private fun SeriesActionBar(
@@ -520,10 +502,6 @@ private fun SeriesActionBar(
     resumePositionMs: Long?,
     targetSecondsLeft: Long?,
     favorite: Boolean,
-    seasonEpisodes: List<EpisodeEntity>,
-    seriesDownloads: List<DownloadEntity>,
-    downloadsAllowed: Boolean,
-    onAskSeason: () -> Unit,
     onMenu: () -> Unit,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
@@ -552,23 +530,6 @@ private fun SeriesActionBar(
             onClick = vm::toggleFavorite,
             icon = if (favorite) MobileIcons.Favorite else MobileIcons.FavoriteBorder,
             modifier = Modifier.semantics { contentDescription = favourite },
-        )
-        // ⬇ the listed season, as the TV's "Download season"; once its episodes are queued it says
-        // what is left to do with them (retry a failure, delete what is saved).
-        val seasonIds = remember(seasonEpisodes) { seasonEpisodes.map { it.id }.toSet() }
-        val seasonRows = remember(seriesDownloads, seasonIds) { seriesDownloads.filter { it.itemId in seasonIds } }
-        val download = downloadActionFor(seasonRows)
-        val downloadLabel = download.label(stringResource(R.string.content_download_season))
-        if (downloadsAllowed) StageButton(
-            onClick = download.onTap(
-                // The whole season at once, so it asks first with the count.
-                onDownload = onAskSeason,
-                onRetry = { vm.retryDownloads(seasonRows) },
-                onDelete = { vm.deleteDownloads(seasonRows) },
-            ),
-            icon = download.icon(),
-            style = if (download.deletes) StageButtonStyle.DANGER else StageButtonStyle.SECONDARY,
-            modifier = Modifier.semantics { contentDescription = downloadLabel },
         )
         val more = stringResource(R.string.content_key_options)
         StageButton(onClick = onMenu, icon = MobileIcons.MoreHoriz, modifier = Modifier.semantics { contentDescription = more })
@@ -794,7 +755,6 @@ private fun EpisodeOptions(
     subtitle: String,
     still: String?,
     watched: Boolean,
-    downloadRows: List<tv.own.owntv.core.database.entity.DownloadEntity>,
     vm: DetailViewModel,
     onPlay: () -> Unit,
     onDismiss: () -> Unit,
@@ -812,7 +772,6 @@ private fun EpisodeOptions(
     LaunchedEffect(episode.id) { if (mode.enrich) meta = vm.episodeMeta(episode) }
     var hasSubtitles by remember { mutableStateOf(false) }
     LaunchedEffect(episode.id) { hasSubtitles = vm.downloadedSubtitles(episode).isNotEmpty() }
-    val download = downloadActionFor(downloadRows)
 
     if (sheetOpen) {
         val actions = buildList {
@@ -822,20 +781,6 @@ private fun EpisodeOptions(
             if (!tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(episode.streamUrl)) add(SheetAction("play_external", stringResource(R.string.content_play_external_short), MobileIcons.OpenInNew, group = GROUP_WATCH) {
                 vm.playExternal(episode) {}
             })
-            add(
-                SheetAction(
-                    key = "download",
-                    label = download.label(stringResource(R.string.content_download)),
-                    icon = download.icon(),
-                    destructive = download.deletes,
-                    group = GROUP_LIBRARY,
-                    onClick = download.onTap(
-                        onDownload = { vm.download(episode) },
-                        onRetry = { vm.retryDownloads(downloadRows) },
-                        onDelete = { vm.deleteDownloads(downloadRows) },
-                    ),
-                ),
-            )
             add(
                 SheetAction(
                     key = "mark_watched",
