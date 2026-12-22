@@ -983,7 +983,10 @@ fun PlayerScreen(
         PlayerControls(
             player = player,
             engine = activeEngine,
-            modifier = Modifier.padding(start = controlsStartInset),
+            // Custom 버전09: the chrome is laid out in the room left of the left list panel
+            // (startInset), so its top bar, centre transport and bottom bar end at the screen's
+            // right edge instead of being pushed past it.
+            startInset = controlsStartInset,
             // Whichever tuner has the surface. Only one of them ever does.
             title = channel?.name ?: film?.title.orEmpty(),
             // On a channel with a guide the Now/Next card carries the programme, so repeating it on

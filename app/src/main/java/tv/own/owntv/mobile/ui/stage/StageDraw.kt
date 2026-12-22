@@ -1,6 +1,7 @@
 package tv.own.owntv.mobile.ui.stage
 
 import android.os.Build
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.drawWithContent
@@ -21,9 +22,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
@@ -268,45 +267,49 @@ private fun glow(color: Color, alpha: Float, center: Offset, rx: Float, ry: Floa
 )
 
 /**
- * `.fx`, the current / open item: a horizontal accent sweep, a 1.5 dp inner ring in the focus colour and
- * a soft accent glow. In light the sweep is paler, the ring is the accent and the glow drops 6 dp.
+ * Custom 버전09: the one focus mark for lists and cards — a quiet pink–purple rim.
+ *
+ * The colour is the owner's own selection highlight (the pink–purple ring the film grid already drew),
+ * or this pink–purple when none is set. Toned down to a rim only: alpha 0.65, 1.75 dp, with no inner
+ * fill and no glow ("은은하게. 테두리만 가자").
  */
+private val SoftFocusPink = Color(0xFFD851DC)
+private const val SOFT_FOCUS_ALPHA = 0.65f
+private val SoftFocusStroke = 1.75.dp
+
 @Composable
-fun Modifier.stageFx(radius: Dp): Modifier {
-    val accent = stageAccent
-    val light = LocalStagePalette.current.isLight
-    val sweep = Brush.horizontalGradient(
-        listOf(accent.accent.copy(alpha = if (light) 0.16f else 0.30f), accent.accent.copy(alpha = if (light) 0.05f else 0.12f)),
-    )
-    return drawWithCache {
-        val r = radius.toPx()
-        val outline = Path().apply { addRoundRect(RoundRect(size.toRect(), CornerRadius(r))) }
-        onDrawBehind {
-            if (light) {
-                drawBoxShadow(outline, accent.accent.copy(alpha = 0.16f), 18.dp.toPx(), 6.dp.toPx())
-            } else {
-                drawBoxShadow(outline, accent.accent.copy(alpha = 0.22f), 24.dp.toPx())
-            }
-            drawRoundRect(sweep, cornerRadius = CornerRadius(r))
-            drawInnerRing(accent.focus, 1.5.dp.toPx(), r)
-        }
-    }
+@ReadOnlyComposable
+private fun softFocusColor(): Color = (LocalFocusHighlight.current ?: SoftFocusPink).copy(alpha = SOFT_FOCUS_ALPHA)
+
+/** The quiet pink–purple rim just inside an element's rounded edge (rows, list items). */
+@Composable
+fun Modifier.stageFocusRim(radius: Dp): Modifier {
+    val rim = softFocusColor()
+    val stroke = SoftFocusStroke
+    return drawBehind { drawInnerRing(rim, stroke.toPx(), radius.toPx()) }
 }
 
-/** `.selbar`: the selected item's 3 dp accent bar at the left, 12 dp in from top and bottom, glowing. */
+/** The same quiet rim just outside a shape (posters sit in a grid; their ring lives in the gap). */
 @Composable
-fun Modifier.stageSelectedBar(): Modifier {
-    val accent = stageAccent.accent
-    return drawBehind {
-        val w = 3.dp.toPx()
-        val inset = 12.dp.toPx()
-        val bar = Path().apply {
-            addRoundRect(RoundRect(0f, inset, w, size.height - inset, CornerRadius(2.dp.toPx())))
-        }
-        drawBoxShadow(bar, accent, 8.dp.toPx())
-        drawPath(bar, accent)
-    }
+fun Modifier.stageFocusRing(radius: Dp): Modifier {
+    val rim = softFocusColor()
+    val stroke = SoftFocusStroke
+    return drawBehind { drawOuterRing(rim, stroke.toPx(), radius.toPx()) }
 }
+
+/**
+ * `.fx`, the current / open / pressed item: Custom 버전09 — the quiet pink–purple rim, drawn just
+ * inside the shape, with no accent sweep fill and no glow (was a mint wash, ring and shadow).
+ */
+@Composable
+fun Modifier.stageFx(radius: Dp): Modifier = stageFocusRim(radius)
+
+/**
+ * `.selbar`: Custom 버전09 — the old 3 dp accent bar is now the same quiet rim as [stageFx], so a
+ * selected row (the playing channel, the title last opened) carries one focus mark everywhere.
+ */
+@Composable
+fun Modifier.stageSelectedBar(): Modifier = stageFocusRim(StageRadii.Row)
 
 /** A plain `box-shadow` behind an element of [shape] (poster and button glows). */
 fun Modifier.stageShadow(color: Color, blur: Dp, dy: Dp = 0.dp, shape: Shape = RectangleShape): Modifier =

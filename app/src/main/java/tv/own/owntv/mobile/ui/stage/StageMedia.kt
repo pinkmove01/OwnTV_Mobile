@@ -88,18 +88,12 @@ fun StagePoster(
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .then(
-                    if (selected) {
-                        Modifier
-                            .stageShadow(accent.accent.copy(alpha = if (light) 0.25f else 0.3f), if (light) 26.dp else 34.dp, if (light) 12.dp else 14.dp, shape)
-                            .drawWithContent {
-                                drawContent()
-                                val r = StageRadii.Poster.toPx()
-                                drawOuterRing(accent.accent.copy(alpha = if (light) 0.22f else 0.3f), 3.dp.toPx(), r, inset = 2.dp.toPx())
-                                drawOuterRing(accent.focus, 2.dp.toPx(), r)
-                            }
-                    } else {
-                        Modifier.stageShadow(palette.shadow.copy(alpha = if (light) 0.16f else 0.45f), if (light) 16.dp else 20.dp, if (light) 6.dp else 8.dp, shape)
-                    },
+                    // Custom 버전09: the selected poster keeps its normal soft shadow and carries only
+                    // the quiet pink–purple rim the rest of the app's focus marks use (the accent halo
+                    // and glow are gone) — "은은하게. 테두리만 가자".
+                    Modifier
+                        .stageShadow(palette.shadow.copy(alpha = if (light) 0.16f else 0.45f), if (light) 16.dp else 20.dp, if (light) 6.dp else 8.dp, shape)
+                        .then(if (selected) Modifier.stageFocusRing(StageRadii.Poster) else Modifier),
                 )
                 .clip(shape)
                 .background(palette.cardSolid),

@@ -95,8 +95,9 @@ fun StageRow(
         modifier
             .fillMaxWidth()
             .then(if (height != null) Modifier.height(height) else Modifier.heightIn(min = minHeight))
-            .then(if (current || pressed) Modifier.stageFx(StageRadii.Row) else Modifier)
-            .then(if (selected) Modifier.stageSelectedBar() else Modifier)
+            // Custom 버전09: current / pressed / selected all draw the same quiet pink–purple rim
+            // (the mint sweep, glow and 3 dp accent bar are gone), once — never twice on one row.
+            .then(if (current || pressed || selected) Modifier.stageFx(StageRadii.Row) else Modifier)
             .clip(shape)
             .stageClickable(interaction, onClick, onLongClick, role)
             .padding(horizontal = 12.dp),

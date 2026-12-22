@@ -127,13 +127,14 @@ private fun Modifier.playerPane(shape: Shape, light: PaneLight = ControlsLight, 
         .border(1.dp, DockRim, shape)
 }
 
-/** Custom 버전06: the left list panel over the picture — the dock's colourless glass, a touch more
- *  solid (black 0.40, white 0.16 rim) so rows stay readable over a bright scene. */
-private val SidePanelLight = PaneLight(sheen = 0.62f, rim = 0.14f, edge = 0.22f, shadow = 10.dp)
+/** Custom 버전06: the left list panel over the picture — the dock's colourless glass. Custom 버전09:
+ *  black 0.72 with the white 0.16 rim, solid enough that channel names and logos read clearly over
+ *  bright footage behind the panel (was black 0.40). */
+private val SidePanelLight = PaneLight(sheen = 0.62f, rim = 0.16f, edge = 0.22f, shadow = 10.dp)
 
 @Composable
 internal fun Modifier.playerSidePane(shape: Shape): Modifier =
-    playerPane(shape, SidePanelLight, Color.Black.copy(alpha = 0.40f))
+    playerPane(shape, SidePanelLight, Color.Black.copy(alpha = 0.72f))
 
 /**
  * The bright half of the rim: strongest at the top-left where the light comes from, gone by the middle —

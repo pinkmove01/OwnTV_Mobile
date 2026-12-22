@@ -45,6 +45,7 @@ import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
@@ -57,6 +58,7 @@ import tv.own.owntv.mobile.R
 import tv.own.owntv.core.player.PlayerControl
 import tv.own.owntv.core.player.ControlCluster
 import tv.own.owntv.mobile.cast.CastRouteButton
+import tv.own.owntv.mobile.ui.components.ChannelLogoImage
 import tv.own.owntv.mobile.ui.components.rememberClockTick
 import tv.own.owntv.mobile.ui.theme.LocalAccentOnVideo
 import tv.own.owntv.mobile.ui.theme.LocalMobileMotion
@@ -114,6 +116,13 @@ fun PlayerControls(
     /** The provider's own number for the channel, or null when the user has numbers turned off. */
     channelNumber: Int?,
     modifier: Modifier = Modifier,
+    /**
+     * Custom 버전09: the room the left list panel takes (its width plus its margin). The chrome
+     * lays itself out in what is left of the screen — the top bar's centred logo and its right-hand
+     * controls, the centre transport and the bottom bar stay inside the remaining width instead of
+     * being pushed past the right edge while the panel is open.
+     */
+    startInset: Dp = 0.dp,
     /**
      * Whether live is playing on ExoPlayer right now. Ignored off live.
      *
@@ -193,6 +202,8 @@ fun PlayerControls(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    // Custom 버전09: laid out in the room left of the left list panel.
+                    .padding(start = startInset)
                     .background(TopScrim)
                     .systemBarsPadding()
                     .padding(horizontal = MobileDimens.GapSmall, vertical = MobileDimens.GapTiny),
@@ -230,13 +241,16 @@ fun PlayerControls(
                 behindLive = behindLive,
                 onChannelPrevious = onChannelPrevious,
                 onChannelNext = onChannelNext,
-                modifier = Modifier.align(Alignment.Center),
+                // Custom 버전09: padded on the start so its centre is the centre of what is left.
+                modifier = Modifier.align(Alignment.Center).padding(start = startInset),
             )
 
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    // Custom 버전09: laid out in the room left of the left list panel.
+                    .padding(start = startInset)
                     .background(BottomScrim)
                     .systemBarsPadding()
                     .padding(horizontal = MobileDimens.GapSmall, vertical = MobileDimens.GapTiny),
@@ -474,14 +488,16 @@ private fun TopTitle(
         if (live) {
             // Custom 버전06: live TV — the channel logo and the channel name centred side by side on
             // the same line; a channel with no logo keeps the name alone, centred as before.
+            // Custom 버전09: the row fills the bar and centres its content, and the logo fills the
+            // bar's height in a wider plate — a channel mark is wide, so ContentScale.Fit draws it
+            // across the full height instead of shrinking it inside a small square.
             Row(
+                Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
                 if (!liveLogoUrl.isNullOrBlank()) {
-                    // Custom 버전06 조정: fills the existing 40 dp top-bar row without making it taller
-                    // (ContentScale.Fit keeps the channel logo's shape).
-                    ChannelLogo(logoUrl = liveLogoUrl, title = title, number = null, size = 40.dp)
+                    TopBarChannelLogo(url = liveLogoUrl, title = title)
                 }
                 Text(
                     text = title,
@@ -490,7 +506,6 @@ private fun TopTitle(
                     textAlign = textAlign,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
             }
         } else if (titleArt != null && !titleArtFailed) {
@@ -544,6 +559,40 @@ private fun TopTitle(
             }
         }
         matchLine?.invoke()
+    }
+}
+
+/** Custom 버전09: the live channel logo fills the top bar's height (46 dp, up from the 40 dp square)
+ *  in a wider plate, so a wide channel mark (SBS, tvN) is drawn across the full height instead of
+ *  shrinking inside a small square. ContentScale.Fit keeps the logo's own shape — nothing clipped —
+ *  and the bar itself grows only as tall as this plate. */
+private val TopBarLogoHeight = 46.dp
+private const val TopBarLogoAspect = 1.55f
+
+@Composable
+private fun TopBarChannelLogo(url: String, title: String) {
+    Box(
+        Modifier
+            .height(TopBarLogoHeight)
+            .aspectRatio(TopBarLogoAspect)
+            .clip(SquircleShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        ChannelLogoImage(
+            url = url,
+            contentScale = ContentScale.Fit,
+            fallback = {
+                Text(
+                    title.take(2),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFF6FF8E4),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -956,24 +1005,42 @@ private fun ToolBar(
     val exitLabel = stringResource(R.string.player_exit_label)
 
     if (landscape) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
-            ) {
-                // The way out sits to the left of the volume button, with its `< 나가기` label drawn.
-                PlayerExitButton(label = exitLabel, onClick = onBack)
-                media.forEach { render(it) }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
-            ) {
-                tools.forEach { render(it) }
+        // Custom 버전09: with the left list open the chrome is narrower than the screen. When the two
+        // clusters no longer fit side by side (under ~720 dp), the bar falls back to the one
+        // scrollable row the phone uses, so no tool is pushed past the right edge.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 720.dp) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
+                    ) {
+                        // The way out sits to the left of the volume button, with its `< 나가기` label drawn.
+                        PlayerExitButton(label = exitLabel, onClick = onBack)
+                        media.forEach { render(it) }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
+                    ) {
+                        tools.forEach { render(it) }
+                    }
+                }
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapTiny),
+                ) {
+                    PlayerExitButton(label = exitLabel, onClick = onBack)
+                    (media + tools).forEach { render(it) }
+                }
             }
         }
     } else {

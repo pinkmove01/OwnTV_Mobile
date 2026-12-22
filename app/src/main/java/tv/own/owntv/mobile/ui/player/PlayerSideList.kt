@@ -31,10 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -56,6 +52,7 @@ import tv.own.owntv.mobile.ui.components.ChannelLogoImage
 import tv.own.owntv.mobile.ui.screens.library.VodPlayback
 import tv.own.owntv.mobile.ui.screens.library.VodTuner
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
+import tv.own.owntv.mobile.ui.stage.stageFx
 import tv.own.owntv.mobile.ui.stage.stageText
 import tv.own.owntv.mobile.ui.theme.LocalAccentOnVideo
 
@@ -64,7 +61,7 @@ import tv.own.owntv.mobile.ui.theme.LocalAccentOnVideo
  *
  * Live TV lists the other channels of the folder (the same list Channel +/- steps through); an
  * episode lists the show's other episodes, season by season; a film lists the other films of its
- * category. The item playing carries the accent bar and a brighter row, and tapping another row
+ * category. The item playing carries the quiet pink–purple focus rim, and tapping another row
  * switches straight to it. Purely a viewer of the tuners: the playing state stays theirs.
  */
 @Composable
@@ -141,31 +138,22 @@ private fun SideHeader(title: String, subtitle: String? = null) {
     }
 }
 
-/** One row of the panel: the playing item's accent bar and a brighter wash, the rest quiet. */
+/** One row of the panel: the playing item carries the quiet pink–purple rim, the rest are quiet. */
 @Composable
 private fun SideRow(
     selected: Boolean,
     onClick: () -> Unit,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val accent = LocalAccentOnVideo.current
     val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp, vertical = 1.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-            .then(
-                if (selected) Modifier.drawBehind {
-                    drawRoundRect(
-                        color = accent,
-                        topLeft = Offset(0f, size.height * 0.18f),
-                        size = Size(3.dp.toPx(), size.height * 0.64f),
-                        cornerRadius = CornerRadius(2.dp.toPx()),
-                    )
-                } else Modifier,
-            )
+            // Custom 버전09: only the quiet pink–purple rim marks the playing / selected line
+            // (the white wash and the mint bar are gone; the inside is left unfilled).
+            .then(if (selected) Modifier.stageFx(12.dp) else Modifier)
             .clickable(interaction, indication = null, onClick = onClick)
             .heightIn(min = 46.dp)
             .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -225,19 +213,27 @@ private fun LiveSideBody(
                     )
                 }
                 Box(
-                    Modifier.size(40.dp, 30.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF004F46)),
+                    Modifier.size(40.dp, 30.dp).clip(RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     ChannelLogoImage(
                         url = ch.displayLogoUrl,
                         fallback = {
-                            Text(
-                                parsed.name.take(2),
-                                style = stageText(9f, 800),
-                                color = Color(0xFF6FF8E4),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            // Custom 버전09: no green plate behind the logo — a channel with a logo
+                            // shows the logo alone on the panel; only the letter fallback gets a faint
+                            // neutral tile of its own.
+                            Box(
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.10f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    parsed.name.take(2),
+                                    style = stageText(9f, 800),
+                                    color = Color(0xFF6FF8E4),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
