@@ -757,14 +757,16 @@ private fun RowScope.NavBackItem(
 
 /**
  * The top-right cluster (`.cl`): [extra] — anything that must stay reachable from every page (the
- * app launcher and the cast button; a weighted item there, Home's Resume pill, is the one that
- * shortens, so the avatar never leaves the screen) — and the avatar that opens More.
+ * YouTube quick button and the cast button; a weighted item there, Home's Resume pill, is the one
+ * that shortens, so the avatar never leaves the screen) — and the avatar that opens More.
  *
  * Custom 버전04: More moved off the bottom bar to the right of search here. Custom 버전12: the
  * separate `[⊞]` (Tiles) More pill is gone — the avatar beside it still opens More, which leads to
  * Settings. Custom 버전13: the playlist pill (the green layers icon with its chevron) and the top
  * search pill are removed at the owner's request ("오른쪽 위에 표시할플레이리스트,돋보기도 지워");
- * the bottom bar's 🔍 still opens Search and the avatar still opens More → Settings.
+ * the bottom bar's 🔍 still opens Search and the avatar still opens More → Settings. Custom 버전14:
+ * the app drawer (9-dot) pill is replaced by the YouTube mark, which opens an installed YouTube
+ * app directly (see [YouTubeQuickPill]).
  */
 @Composable
 fun ShellCluster(

@@ -52,4 +52,7 @@
     <!-- Custom build (버전13): the YouTube shortcut the app drawer shows when no YouTube app is
          installed on the device (it opens m.youtube.com in the browser). -->
     <string name="app_launcher_youtube" tools:ignore="MissingTranslation">YouTube</string>
+    <!-- Custom build (버전14): the top-right YouTube button says this when no YouTube app is
+         installed (there is deliberately no browser fallback). -->
+    <string name="youtube_app_unavailable" tools:ignore="MissingTranslation">설치된 YouTube 앱을 찾을 수 없어요.</string>
 </resources>

@@ -325,6 +325,9 @@ fun HomeScreen(
                         guide = state.recentGuide,
                         mode = vm.modeOf(row, state),
                         onToggleMode = { vm.toggleLiveMode(row) },
+                        // Custom 버전14: no dim `카드` word beside `최근 채널` (the row heading is the
+                        // outlined title alone). The cards / On now choice still lives in Settings › Home.
+                        showMode = false,
                         onOpenChannel = onOpenChannel,
                         onMenu = { menuFor = it },
                     )
@@ -624,12 +627,14 @@ private fun LiveRow(
     onToggleMode: () -> Unit,
     onOpenChannel: (Long) -> Unit,
     onMenu: (ContentTarget) -> Unit,
+    // Custom 버전14: false hides the dim mode word after the title (최근 채널 row).
+    showMode: Boolean = true,
 ) {
     Column {
         RowHeading(
             title,
-            mode = stringResource(if (mode == HomeLiveRowMode.ON_NOW) R.string.home_row_on_now else R.string.home_row_cards),
-            onMode = onToggleMode,
+            mode = if (showMode) stringResource(if (mode == HomeLiveRowMode.ON_NOW) R.string.home_row_on_now else R.string.home_row_cards) else null,
+            onMode = if (showMode) onToggleMode else null,
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
             items(channels, key = { it.id }, contentType = { mode }) { channel ->
