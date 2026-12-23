@@ -64,4 +64,10 @@
     <!-- Custom build (버전13): the player's left episode list shows `1회`, `2회`… — the number with its
          counter after it, so a row reads as an episode rather than a bare number. -->
     <string name="player_side_episode_suffix" tools:ignore="MissingTranslation">회</string>
+
+    <!-- Custom build (버전17): the subtitle sheet tags a forced / hearing-impaired (SDH) track beside
+         its bare language name (e.g. `Korean (강제)` / `Korean (청각)`), so the three `Korean` rows of a
+         release can be told apart at a glance. Tracks without the flag stay untouched. -->
+    <string name="player_subtitle_track_forced_hint" tools:ignore="MissingTranslation">(강제)</string>
+    <string name="player_subtitle_track_sdh_hint" tools:ignore="MissingTranslation">(청각)</string>
 </resources>

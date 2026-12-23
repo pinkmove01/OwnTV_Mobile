@@ -30,7 +30,14 @@ fun TrackOption.displayLabel(): String {
         TrackLabelKind.AUDIO -> stringResource(R.string.player_audio_track_number, displayNumber())
         TrackLabelKind.SUBTITLE -> stringResource(R.string.player_subtitle_track_number, displayNumber())
     }
-    return raw ?: language ?: fallback
+    val base = raw ?: language ?: fallback
+    if (labelKind != TrackLabelKind.SUBTITLE) return base
+    // Custom 버전17: a forced / hearing-impaired (SDH) subtitle track carries the same bare language
+    // name as the full track next to it — tag it right in the row so the rows can be told apart.
+    val forcedHint = if (forced) stringResource(R.string.player_subtitle_track_forced_hint) else null
+    val sdhHint = if (hearingImpaired) stringResource(R.string.player_subtitle_track_sdh_hint) else null
+    val hints = listOfNotNull(forcedHint, sdhHint)
+    return if (hints.isEmpty()) base else base + " " + hints.joinToString(" ")
 }
 
 private fun TrackOption.displayNumber(): Int = (typeIndex.takeIf { it >= 0 } ?: mpvId) + 1

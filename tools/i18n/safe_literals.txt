@@ -241,6 +241,7 @@
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/player/SubtitleTuning.kt	owntv_subtitle_tuning
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/player/SubtitleTuning.kt	subtitle_bottom_percent
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/player/SubtitleTuning.kt	subtitle_custom_font_name
+2	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/TrackOptionText.kt	\0
 1	locale	app/src/main/java/tv/own/owntv/mobile/ui/player/TrackOptionText.kt	und
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/profiles/ProfileAvatar.kt	\0
 1	uri	app/src/main/java/tv/own/owntv/mobile/ui/profiles/ProfileAvatar.kt	content:
