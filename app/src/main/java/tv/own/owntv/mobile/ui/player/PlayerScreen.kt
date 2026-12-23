@@ -433,12 +433,23 @@ fun PlayerScreen(
     // the start of the end credits when they are known — counting down to the advance. Skipping the
     // end credits automatically shows a short notice instead, which a tap turns into watching them.
     var autoNextDismissed by remember { mutableStateOf(false) }
-    LaunchedEffect(nextUpTitle, nav.hasNext) { autoNextDismissed = false }
+    // A new episode (or reaching the last one) starts with the card undismissed again.
+    LaunchedEffect(nextUpTitle, nav.hasNext, film?.itemId) { autoNextDismissed = false }
     // Derived, so the screen recomposes only when the countdown's second changes, not on every tick.
-    val secondsToAdvance by remember(isLive, duration, positionState, upNext) {
+    val secondsToAdvance by remember(isLive, duration, positionState, upNext, film?.itemId) {
         derivedStateOf {
-            val msToAdvance = if (!isLive && duration > 0L) upNext.advanceAtMs - positionState.value else Long.MAX_VALUE
-            if (positionState.value >= upNext.cardAtMs && msToAdvance >= 0L) ((msToAdvance + 999L) / 1000L).toInt().coerceIn(0, 30) else null
+            // Custom 버전15: never show "다음 에피소드까지 30초" right on start. Core's up-next state
+            // can carry cardAtMs = 0 before the stream length is known, which used to satisfy the
+            // countdown at position 0. Require a real duration (> 1 minute), playback past the first
+            // 30 seconds, and a genuinely remaining time inside the countdown window.
+            val pos = positionState.value
+            if (isLive || duration <= 60_000L || pos < 30_000L) return@derivedStateOf null
+            if (upNext.cardAtMs <= 0L || upNext.advanceAtMs <= 0L) return@derivedStateOf null
+            val remaining = duration - pos
+            val msToAdvance = upNext.advanceAtMs - pos
+            if (remaining in 1L..60_000L && pos >= upNext.cardAtMs && msToAdvance in 0L..30_000L) {
+                ((msToAdvance + 999L) / 1000L).toInt().coerceIn(0, 30)
+            } else null
         }
     }
     val nextDue = !isLive && error == null && nav.hasNext && nextUpTitle != null && !stopsAtItemEnd &&
