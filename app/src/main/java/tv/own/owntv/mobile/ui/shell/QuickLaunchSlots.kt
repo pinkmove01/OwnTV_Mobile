@@ -50,7 +50,10 @@ import java.util.concurrent.ConcurrentHashMap
  *  실행되게 설정에서+ 칸만 만들면 되는거 아닌가?").
  *
  * Replaces the single hardcoded YouTube mark of 버전14. Up to [MaxQuickSlots] chosen apps sit left
- * of the Cast button, each drawn as ONLY its real launcher icon inside the same 36 dp glass chip.
+ * of the Cast button, each drawn as ONLY its real launcher icon inside the same glass chip.
+ * Custom 버전18: the launcher icon fills its chip at 32 dp — the same diameter as the 32 dp
+ * lightning (⚡) avatar at the right end of the cluster — so the YouTube icon etc. match it in
+ * size (both at normal and compact widths).
  * A tap launches the app straight away; a long press opens the slot manager ([QuickLaunchSheet]).
  * While fewer than five are chosen a `+` chip sits right beside them and opens the app picker for
  * the next empty slot. The ordered package list lives in SharedPreferences and is shared by the
@@ -181,7 +184,8 @@ fun QuickLaunchSlots(
     val context = LocalContext.current
     val slots = rememberQuickSlots()
     val chipSize = if (compact) 32.dp else 36.dp
-    val iconSize = if (compact) 22.dp else 26.dp
+    // Custom 버전18: the app icon itself is 32 dp, matching the 32 dp ⚡ profile avatar beside it.
+    val iconSize = 32.dp
     val spacing = if (compact) 4.dp else 5.dp
     Row(
         modifier,
@@ -202,7 +206,7 @@ fun QuickLaunchSlots(
         if (slots.size < MaxQuickSlots) {
             QuickLaunchAddChip(
                 chipSize = chipSize,
-                iconSize = if (compact) 15.dp else 18.dp,
+                iconSize = if (compact) 20.dp else 24.dp,
                 onClick = { onAdd(slots.size) },
             )
         }
@@ -242,7 +246,7 @@ private fun QuickLaunchIconChip(
                 modifier = Modifier.size(iconSize).clip(RoundedCornerShape(8.dp)),
             )
         } else {
-            StageIcon(MobileIcons.Apps, if (chipSize == 32.dp) 16.dp else 18.dp, if (pressed) accent.onAccent else palette.text)
+            StageIcon(MobileIcons.Apps, if (chipSize == 32.dp) 20.dp else 24.dp, if (pressed) accent.onAccent else palette.text)
         }
     }
 }

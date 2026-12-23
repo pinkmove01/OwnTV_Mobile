@@ -474,9 +474,11 @@ fun MobileShell(
         // No left rail any more: the navigation lives in the horizontal bottom bar at every width,
         // so the page keeps the full width and only reserves the bar's height below it.
         val onDestinationClick: (MobileDestination) -> Unit = { destination ->
-            // Movies and Series open with the category sheet already up; the screen takes this
-            // request once, so rotation or dismissing it never reopens it.
-            if (destination == MobileDestination.MOVIES || destination == MobileDestination.SERIES) {
+            // Movies, Series and Live TV open with the category sheet already up (Custom 버전18:
+            // Live TV too, so tapping 실시간 TV — even while already on it — opens the left
+            // floating category sheet); the screen takes this request once, so rotation or
+            // dismissing it never reopens it.
+            if (destination == MobileDestination.MOVIES || destination == MobileDestination.SERIES || destination == MobileDestination.LIVE) {
                 libraryCategories.request(destination.route)
             }
             navController.onNavClick(destination, current, shellViewModel, sportsPlayback)

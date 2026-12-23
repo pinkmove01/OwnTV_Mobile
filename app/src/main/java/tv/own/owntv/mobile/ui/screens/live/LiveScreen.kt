@@ -94,6 +94,8 @@ import tv.own.owntv.mobile.ui.components.TwoPane
 import tv.own.owntv.mobile.ui.nav.isExpandedWidth
 import tv.own.owntv.mobile.ui.screens.ObeyScrollToTop
 import tv.own.owntv.mobile.ui.shell.LocalStreamOnScreen
+import tv.own.owntv.mobile.ui.shell.LibraryCategoriesRequest
+import tv.own.owntv.mobile.ui.nav.MobileDestination
 import tv.own.owntv.mobile.ui.theme.MobileDimens
 
 /**
@@ -141,6 +143,18 @@ fun LiveScreen(
     var menuFor by remember { mutableStateOf<ChannelEntity?>(null) }
     val lock = tv.own.owntv.mobile.ui.categorylock.rememberCategoryLock(tv.own.owntv.core.model.MediaType.LIVE)
     var categoryPicker by remember { mutableStateOf(false) }
+    // Custom 버전18: a bottom-bar tap on 실시간 TV asks for the category sheet once — both when
+    // the tab is opened from another screen and when it is tapped again while already on Live TV.
+    // The shell sets the pending route; consuming it here keeps rotation and dismissal from
+    // reopening the sheet.
+    val categoriesRequest: LibraryCategoriesRequest = koinInject()
+    val pendingCategories by categoriesRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(MobileDestination.LIVE.route, pendingCategories) {
+        if (pendingCategories == MobileDestination.LIVE.route) {
+            categoriesRequest.consume(MobileDestination.LIVE.route)
+            categoryPicker = true
+        }
+    }
     var categoryMenuFor by remember { mutableStateOf<LiveCategory?>(null) }
     var restoreFor by remember { mutableStateOf<LiveCategory?>(null) }
     var catchupFor by remember { mutableStateOf<ChannelEntity?>(null) }
