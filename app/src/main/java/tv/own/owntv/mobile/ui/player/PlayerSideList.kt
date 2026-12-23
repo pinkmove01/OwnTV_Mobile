@@ -125,17 +125,19 @@ internal fun PlayerSideListPanel(
     }
 }
 
+/** Custom 버전15: the side panel's header — warm yellow, larger, centred over the list. */
 @Composable
 private fun SideHeader(title: String, subtitle: String? = null) {
+    val headerColor = Color(0xFFFFD54F)
     Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.Center,
     ) {
         Text(
             title,
-            style = stageText(13.5f, 800),
-            color = Color.White,
+            style = stageText(17.5f, 800).copy(textAlign = TextAlign.Center),
+            color = headerColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
@@ -143,10 +145,11 @@ private fun SideHeader(title: String, subtitle: String? = null) {
         subtitle?.let {
             Text(
                 it,
-                style = stageText(11.5f, 500),
-                color = Color.White.copy(alpha = 0.58f),
+                style = stageText(14.5f, 700),
+                color = headerColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 6.dp),
             )
         }
     }
