@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -78,6 +79,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tv.own.owntv.core.theme.AnimationLevel
 import tv.own.owntv.mobile.ui.nav.windowHeightDp
+import tv.own.owntv.mobile.ui.nav.windowWidthDp
 import tv.own.owntv.mobile.ui.theme.LocalAnimations
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageRadii
@@ -99,6 +101,13 @@ private const val BACK_SCALE = 0.92f
 /** A sheet never spans a tablet: past this it is a panel at the bottom, not a wall. */
 private val SheetMaxWidth = 640.dp
 
+/**
+ * Custom 버전15: how far a bottom-left floating panel (the category browser) keeps clear of the
+ * screen's bottom edge — the bottom navigation bar (48 dp) plus its margin and the gesture inset,
+ * so the bar stays visible and unobstructed beneath the panel.
+ */
+private val FloatingPanelBottomClearance = 84.dp
+
 /** One open sheet's registration with the host. Mutable, because the caller keeps recomposing. */
 @Stable
 internal class SheetEntry(
@@ -107,12 +116,14 @@ internal class SheetEntry(
     title: String?,
     content: @Composable ColumnScope.() -> Unit,
     centered: Boolean = false,
+    floatingLeft: Boolean = false,
 ) {
     var onDismissRequest by mutableStateOf(onDismissRequest)
     var modifier by mutableStateOf(modifier)
     var title by mutableStateOf(title)
     var content by mutableStateOf(content)
     var centered by mutableStateOf(centered)
+    var floatingLeft by mutableStateOf(floatingLeft)
 }
 
 /**
@@ -187,6 +198,7 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
     val scope = rememberCoroutineScope()
     val state = remember { AnchoredDraggableState(SheetAnchor.HIDDEN) }
     val centered = entry.centered
+    val floatingLeft = entry.floatingLeft
 
     var containerHeight by remember { mutableIntStateOf(0) }
     var sheetHeight by remember { mutableIntStateOf(0) }
@@ -332,10 +344,10 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
     // A Stage sheet (`.ph .sheet`) runs edge to edge at the bottom with only its top corners curved, and
     // keeps 30 dp under its last row — never less than the gesture bar. A centred sheet keeps a
     // rounded outline on every corner instead.
-    val stageShape = if (centered) {
-        RoundedCornerShape(StageRadii.Sheet)
-    } else {
-        RoundedCornerShape(topStart = StageRadii.Sheet, topEnd = StageRadii.Sheet)
+    val stageShape = when {
+        centered -> RoundedCornerShape(StageRadii.Sheet)
+        floatingLeft -> RoundedCornerShape(22.dp)
+        else -> RoundedCornerShape(topStart = StageRadii.Sheet, topEnd = StageRadii.Sheet)
     }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val shown = {
@@ -388,11 +400,28 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
 
     Column(
         entry.modifier
-            .align(if (centered) Alignment.Center else Alignment.BottomCenter)
-            .widthIn(max = SheetMaxWidth)
-            .fillMaxWidth()
+            .align(
+                when {
+                    floatingLeft -> Alignment.BottomStart
+                    centered -> Alignment.Center
+                    else -> Alignment.BottomCenter
+                },
+            )
             .then(
-                if (centered) Modifier.heightIn(max = (windowHeightDp() * 0.86f).dp) else Modifier,
+                if (floatingLeft) {
+                    // Custom 버전15: a compact bottom-left panel — about a fifth of the screen — with
+                    // the bottom navigation bar's room kept free beneath it.
+                    Modifier
+                        .padding(start = 12.dp, bottom = FloatingPanelBottomClearance)
+                        .width((windowWidthDp() * 0.22f).coerceIn(210f, 270f).dp)
+                } else {
+                    Modifier.widthIn(max = SheetMaxWidth).fillMaxWidth()
+                },
+            )
+            .then(
+                if (centered) Modifier.heightIn(max = (windowHeightDp() * 0.86f).dp)
+                else if (floatingLeft) Modifier.heightIn(max = (windowHeightDp() * 0.84f).dp)
+                else Modifier,
             )
             // Measured with its bottom margin included, so "pushed off by its own height" still
             // clears the screen now that the sheet rests above the edge rather than on it.
@@ -401,7 +430,7 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
             // A tall bottom sheet with the keyboard up is the one case that reaches the top of the
             // screen, and its title must not end up printed across the clock. A centred sheet keeps a
             // margin on every side, so its glass is not pushed down by the status bar inset.
-            .then(if (centered) Modifier else Modifier.statusBarsPadding())
+            .then(if (centered || floatingLeft) Modifier else Modifier.statusBarsPadding())
             .offset { IntOffset(0, offset().roundToInt()) }
             .graphicsLayer {
                 val shrink = lerp(1f, BACK_SCALE, backProgress.value)

@@ -61,7 +61,8 @@ internal fun VodCategoriesSheet(
     fun countOf(key: LiveKey) = counts[key]?.takeIf { showCounts }?.let(::formatCount)
 
     val title = stringResource(R.string.content_category_browser_title)
-    MobileBottomSheet(onDismissRequest = onDismiss, title = title, centered = true) {
+    // Custom 버전15: a compact bottom-left floating panel (~1/5 of the screen), clear of the bottom bar.
+    MobileBottomSheet(onDismissRequest = onDismiss, title = title, floatingLeft = true) {
         StageSheetHeader(
             title = title,
             extra = stringResource(if (tab == LibraryTab.MOVIES) R.string.common_nav_movies else R.string.common_nav_series),

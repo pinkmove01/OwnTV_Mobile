@@ -76,12 +76,14 @@ fun MobileBottomSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     centered: Boolean = false,
+    /** Custom 버전15: a compact panel floating at the bottom-left (the category browsers). */
+    floatingLeft: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val host = checkNotNull(LocalSheetHost.current) {
         "MobileBottomSheet needs a MobileSheetHost above it"
     }
-    val entry = remember { SheetEntry(onDismissRequest, modifier, title, content, centered) }
+    val entry = remember { SheetEntry(onDismissRequest, modifier, title, content, centered, floatingLeft) }
     // The caller recomposes with new lambdas and a new title on every frame it feels like; the entry
     // is the same open sheet throughout, so it is updated in place rather than replaced.
     SideEffect {
@@ -90,6 +92,7 @@ fun MobileBottomSheet(
         entry.title = title
         entry.content = content
         entry.centered = centered
+        entry.floatingLeft = floatingLeft
     }
     DisposableEffect(host) {
         host.entries.add(entry)

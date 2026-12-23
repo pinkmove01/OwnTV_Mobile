@@ -201,6 +201,11 @@ internal fun SeriesPage(
     }
     val targetProgress = target?.let { episodeProgress[it.id] }
         ?.takeIf { it.positionMs > 0 && it.durationMs > 0 && target.id !in completedIds }
+    // Custom 버전15: two-tap play on the episode list — the first tap moves the purple→pink rim
+    // highlight to that episode only (nothing plays yet); a second tap on the highlighted row plays
+    // it. Until the user picks another row the highlight rests on the next-up episode, as before.
+    var selectedEpisodeId by remember(series.id, activeSeason) { mutableStateOf<Long?>(null) }
+    val highlightedEpisodeId = selectedEpisodeId ?: target?.id
 
     val resources = LocalResources.current
     // The provider's show name often carries its own prefix ("4K-NF - Minerva Academy (2026) (IT)") while the
@@ -340,6 +345,7 @@ internal fun SeriesPage(
                 ) {
                     row.forEach { ep ->
                         val epMeta = seasonMeta[ep.id]
+                        val highlighted = ep.id == highlightedEpisodeId
                         EpisodeTile(
                             ep = ep,
                             title = titleOf(ep, epMeta),
@@ -347,8 +353,10 @@ internal fun SeriesPage(
                             still = episodeStillUrl(ep, epMeta, series),
                             watched = ep.id in completedIds,
                             progress = progressOf(ep),
-                            current = ep.id == target?.id,
-                            onClick = { play(ep) },
+                            current = highlighted,
+                            onClick = {
+                                if (highlighted) play(ep) else selectedEpisodeId = ep.id
+                            },
                             onLongClick = { optionsFor = ep },
                             modifier = Modifier.weight(1f),
                         )
@@ -361,6 +369,7 @@ internal fun SeriesPage(
             items(shown, key = { it.id }, contentType = { "row" }) { ep ->
                 val epMeta = seasonMeta[ep.id]
                 val watched = ep.id in completedIds
+                val highlighted = ep.id == highlightedEpisodeId
                 // Custom 버전04: on a wide (tablet) screen the episode list rows take half the
                 // page's width, left-aligned with the resume button above (was full width).
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -374,8 +383,10 @@ internal fun SeriesPage(
                             still = episodeStillUrl(ep, epMeta, series),
                             watched = watched,
                             progress = progressOf(ep),
-                            current = ep.id == target?.id,
-                            onClick = { play(ep) },
+                            current = highlighted,
+                            onClick = {
+                                if (highlighted) play(ep) else selectedEpisodeId = ep.id
+                            },
                             onLongClick = { optionsFor = ep },
                             modifier = if (wide) Modifier.fillMaxWidth(0.5f) else Modifier.fillMaxWidth(),
                         )

@@ -79,7 +79,8 @@ internal fun LiveCategoriesSheet(
     }
     fun countOf(key: LiveKey) = counts[key]?.takeIf { showCounts }?.let(::formatCount)
 
-    MobileBottomSheet(onDismissRequest = onDismiss, title = title, centered = true) {
+    // Custom 버전15: a compact bottom-left floating panel (~1/5 of the screen), clear of the bottom bar.
+    MobileBottomSheet(onDismissRequest = onDismiss, title = title, floatingLeft = true) {
         StageSheetHeader(title = title, extra = extra)
         StageSearchField(
             value = query,
