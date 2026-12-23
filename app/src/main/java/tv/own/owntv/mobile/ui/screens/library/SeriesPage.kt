@@ -280,14 +280,22 @@ internal fun SeriesPage(
                     if (wide && posterUrl != null) {
                         // On a tablet the poster fills the right side that the half-width buttons and
                         // episode rows leave free, beside the header, buttons and season tabs.
+                        // Custom 버전15: the poster no longer takes part in the row's height — as the
+                        // tallest child it used to push the episode list a whole poster-height below
+                        // the season tab, leaving a large empty gap. Now the episodes follow the
+                        // season tab directly while the poster continues beside them on the right.
                         val posterWidth = (maxWidth * 0.24f).coerceIn(190.dp, 300.dp)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                            Column(Modifier.weight(1f)) {
+                        Box(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(end = posterWidth + 24.dp)) {
                                 SeriesHeader(series, page, seasons)
                                 actionBar(Modifier.fillMaxWidth(0.72f))
                                 seasonBar()
                             }
-                            DetailPoster(posterUrl = posterUrl, title = series.name, modifier = Modifier.width(posterWidth))
+                            DetailPoster(
+                                posterUrl = posterUrl,
+                                title = series.name,
+                                modifier = Modifier.align(Alignment.TopEnd).width(posterWidth),
+                            )
                         }
                     } else {
                         SeriesHeader(series, page, seasons)
@@ -887,8 +895,11 @@ private fun episodeStillUrl(ep: EpisodeEntity, meta: MetadataCacheEntity?, serie
 /** An episode number as a plain figure in the user's digits, never grouped ("1000", not "1,000"). */
 private fun episodeNumber(n: Int): String = NumberFormat.getIntegerInstance().apply { isGroupingUsed = false }.format(n)
 
-/** Where the crumb starts, from the top of the screen (`top: 200px` of the frame). */
-private val CRUMB_TOP = 200.dp
+/**
+ * Where the crumb starts, from the top of the screen. Custom 버전15: 200 → 96 dp, so the header and
+ * the episode list are pulled up and the first episodes show without scrolling on a tablet.
+ */
+private val CRUMB_TOP = 96.dp
 
 /** Custom 버전04: from this width the episode list rows take half the page (a tablet / wide window). */
 private val WIDE_EPISODES_DP = 600.dp
