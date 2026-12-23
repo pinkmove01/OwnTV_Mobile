@@ -36,7 +36,7 @@ class BackupViewModel(
     private val backup: BackupManager,
     private val context: android.app.Application,
     profileDao: ProfileDao,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val companion: CompanionController,
     private val protection: tv.own.owntv.core.profile.ProfileProtection,
 ) : ViewModel() {
@@ -126,7 +126,12 @@ class BackupViewModel(
         viewModelScope.launch {
             busy = true
             preparingRemote = true
-            backup.export(companion.backupExportDir, sections, password, profileIds).fold(
+            // Custom 버전15: add the saved API keys and quick-launch slots before it is served.
+            backup.export(companion.backupExportDir, sections, password, profileIds).mapCatching { path ->
+                val file = File(path)
+                BackupExtras.inject(file, password, settings, context).getOrThrow()
+                path
+            }.fold(
                 onSuccess = { path -> companion.startForBackupDownload(CompanionLink.DEFAULT_PORT, File(path)) },
                 onFailure = { outcome = Outcome.Failed(R.string.settings_backup_export_error) },
             )
@@ -142,7 +147,11 @@ class BackupViewModel(
             busy = true
             // One shared backup at a time: the last one is gone by the time the next is written.
             val dir = File(context.cacheDir, SHARE_DIR).apply { deleteRecursively(); mkdirs() }
-            backup.export(dir, sections, password, profileIds).fold(
+            backup.export(dir, sections, password, profileIds).mapCatching { path ->
+                val file = File(path)
+                BackupExtras.inject(file, password, settings, context).getOrThrow()
+                path
+            }.fold(
                 onSuccess = { path -> onReady(File(path)) },
                 onFailure = { outcome = Outcome.Failed(R.string.settings_backup_export_error) },
             )
@@ -193,7 +202,12 @@ class BackupViewModel(
             busy = true
             val staged = File(context.cacheDir, EXPORT_DIR)
             val result = backup.export(staged, sections, password, profileIds)
-                .mapCatching { path -> copyOut(File(path), target) }
+                .mapCatching { path ->
+                    val file = File(path)
+                    // Custom 버전15: add the saved API keys and quick-launch slots to the backup.
+                    BackupExtras.inject(file, password, settings, context).getOrThrow()
+                    copyOut(file, target)
+                }
             staged.deleteRecursively()
             outcome = result.fold(
                 onSuccess = { Outcome.Exported(name, passwordsOmitted = password.isNullOrBlank()) },
@@ -264,6 +278,8 @@ class BackupViewModel(
             }
             backup.import(current.file, sections, key, deviceSettings = deviceSettings, profileChoices = choices.orEmpty()).fold(
                 onSuccess = {
+                    // Custom 버전15: quick-launch slots ride in the file's "quickLaunch" (older files skip).
+                    BackupExtras.restore(current.file, key, context)
                     outcome = Outcome.Restored(it)
                     current.file.delete()
                     pending = null

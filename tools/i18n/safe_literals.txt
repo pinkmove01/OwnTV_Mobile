@@ -425,6 +425,12 @@
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/AddSourcePage.kt	import
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/AddSourcePage.kt	remote
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/AddSourcePage.kt	type
+1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/BackupExtras.kt	.tmp
+1	json	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/BackupExtras.kt	opensub_api_key_enc
+1	json	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/BackupExtras.kt	quickLaunch
+1	json	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/BackupExtras.kt	settings
+1	json	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/BackupExtras.kt	theintrodb_key_enc
+1	json	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/BackupExtras.kt	tmdb_key_enc
 1	log	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/BackupViewModel.kt	backup target unavailable
 1	file-path	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/BackupViewModel.kt	backup-export
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/BackupViewModel.kt	backup-share

@@ -77,10 +77,11 @@ private fun String.withoutTrailingYear(): String = replace(TrailingYear, "").tri
  * category. The item playing carries the quiet pink–purple focus rim, and tapping another row
  * switches straight to it. Purely a viewer of the tuners: the playing state stays theirs.
  *
- * Custom 버전15: a two-tap list. A tap on another row only moves the mint text + pink–purple rim
- * highlight onto it — the video that was playing keeps playing. A second tap on the highlighted
- * row then switches to it; tapping the row that is already playing does nothing. The highlight
- * starts on the playing item every time the panel opens.
+ * Custom 버전15: a two-tap list for films and episodes (a tap on another row only moves the mint
+ * text + pink–purple rim highlight onto it — the video that was playing keeps playing; a second tap
+ * on the highlighted row then switches to it; tapping the row that is already playing does nothing).
+ * Live TV keeps the owner's preferred single-tap switch. The highlight starts on the playing item
+ * every time the panel opens.
  */
 @Composable
 internal fun PlayerSideListPanel(
@@ -245,23 +246,17 @@ private fun LiveSideBody(
         }
         return
     }
-    var highlightedId by remember(channel.id) { mutableStateOf(channel.id) }
     SidePanel(
         title = stringResource(R.string.content_channel_overlay_title),
         subtitle = channels.size.takeIf { it > 0 }?.toString(),
     ) {
     LazyColumn(Modifier.fillMaxSize()) {
         items(channels, key = { it.id }) { ch ->
-            // Custom 버전15: the highlight may sit on another channel than the one playing.
-            val selected = ch.id == highlightedId
+            // Custom 버전15: live TV keeps single-tap switching (the owner prefers it: "실시간은
+            // 한번누르면 대기 하고 한번더 누르면플레이 하지마 이건 지금이 좋아").
+            val selected = ch.id == channel.id
             val parsed = remember(ch.name) { ProviderTags.parse(ch.name) }
-            SideRow(selected = selected, onClick = {
-                if (ch.id == highlightedId) {
-                    if (ch.id != channel.id) scope.launch { tuner.switchTo(ch) }
-                } else {
-                    highlightedId = ch.id
-                }
-            }) {
+            SideRow(selected = selected, onClick = { if (!selected) scope.launch { tuner.switchTo(ch) } }) {
                 // Custom 버전13: the playing / selected row is mint from number to title (was white).
                 val accent = LocalAccentOnVideo.current
                 ch.number?.takeIf { it > 0 }?.let { n ->
