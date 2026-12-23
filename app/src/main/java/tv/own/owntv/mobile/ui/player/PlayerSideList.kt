@@ -72,6 +72,11 @@ private fun String.withoutTrailingYear(): String = replace(TrailingYear, "").tri
  * episode lists the show's other episodes, season by season; a film lists the other films of its
  * category. The item playing carries the quiet pink–purple focus rim, and tapping another row
  * switches straight to it. Purely a viewer of the tuners: the playing state stays theirs.
+ *
+ * Custom 버전15: a two-tap list. A tap on another row only moves the mint text + pink–purple rim
+ * highlight onto it — the video that was playing keeps playing. A second tap on the highlighted
+ * row then switches to it; tapping the row that is already playing does nothing. The highlight
+ * starts on the playing item every time the panel opens.
  */
 @Composable
 internal fun PlayerSideListPanel(
@@ -206,11 +211,19 @@ private fun LiveSideBody(
         SideEmpty(stringResource(R.string.content_no_channels_here))
         return
     }
+    var highlightedId by remember(channel.id) { mutableStateOf(channel.id) }
     LazyColumn(Modifier.fillMaxSize()) {
         items(channels, key = { it.id }) { ch ->
-            val selected = ch.id == channel.id
+            // Custom 버전15: the highlight may sit on another channel than the one playing.
+            val selected = ch.id == highlightedId
             val parsed = remember(ch.name) { ProviderTags.parse(ch.name) }
-            SideRow(selected = selected, onClick = { if (!selected) scope.launch { tuner.switchTo(ch) } }) {
+            SideRow(selected = selected, onClick = {
+                if (ch.id == highlightedId) {
+                    if (ch.id != channel.id) scope.launch { tuner.switchTo(ch) }
+                } else {
+                    highlightedId = ch.id
+                }
+            }) {
                 // Custom 버전13: the playing / selected row is mint from number to title (was white).
                 val accent = LocalAccentOnVideo.current
                 ch.number?.takeIf { it > 0 }?.let { n ->
@@ -297,6 +310,8 @@ private fun EpisodeSideBody(
     val playingId = film.itemId
     val currentSeason = show?.episodes?.firstOrNull { it.id == playingId }?.seasonNumber
     var pickedSeason by remember(seriesId) { mutableStateOf<Int?>(null) }
+    // Custom 버전15: the row the highlight sits on; starts at the playing episode.
+    var highlightedId by remember(film.itemId) { mutableStateOf(film.itemId) }
     if (show == null || show.episodes.isEmpty()) {
         SideHeader(title = film.title)
         SideEmpty(stringResource(R.string.player_side_episodes_empty))
@@ -337,11 +352,16 @@ private fun EpisodeSideBody(
     }
     LazyColumn(Modifier.fillMaxSize().padding(top = 4.dp)) {
         items(listed, key = { it.id }) { ep ->
-            val selected = ep.id == playingId
+            // Custom 버전15: the highlight may sit on another episode than the one playing.
+            val selected = ep.id == highlightedId
             SideRow(selected = selected, onClick = {
-                if (!selected) scope.launch {
-                    onInteraction()
-                    vodTuner.playEpisode(ep.id)
+                if (ep.id == highlightedId) {
+                    if (ep.id != playingId) scope.launch {
+                        onInteraction()
+                        vodTuner.playEpisode(ep.id)
+                    }
+                } else {
+                    highlightedId = ep.id
                 }
             }) {
                 // Custom 버전13: `1회`, `2회`… and the playing / selected row is mint from the
@@ -401,13 +421,20 @@ private fun MovieSideBody(
         SideEmpty(stringResource(R.string.content_no_movies_here))
         return
     }
+    // Custom 버전15: the film the highlight sits on; starts at the playing one.
+    var highlightedId by remember(film.itemId) { mutableStateOf(film.itemId) }
     LazyColumn(Modifier.fillMaxSize()) {
         items(movies, key = { it.id }) { movie ->
-            val selected = movie.id == film.itemId
+            // Custom 버전15: the highlight may sit on another film than the one playing.
+            val selected = movie.id == highlightedId
             SideRow(selected = selected, onClick = {
-                if (!selected) scope.launch {
-                    onInteraction()
-                    vodTuner.playMovie(movie.id)
+                if (movie.id == highlightedId) {
+                    if (movie.id != film.itemId) scope.launch {
+                        onInteraction()
+                        vodTuner.playMovie(movie.id)
+                    }
+                } else {
+                    highlightedId = movie.id
                 }
             }) {
                 // Custom 버전13: the playing / selected film is mint from title through year.
