@@ -857,14 +857,14 @@ class VodTuner(
     // --- Custom 버전06: the player's left list panel -------------------------------------------
 
     /** A series' name and its whole run in episode order, for the player's left list. */
-    data class SideShow(val name: String, val episodes: List<EpisodeEntity>)
+    data class SideShow(val name: String, val episodes: List<EpisodeEntity>, val posterUrl: String? = null)
 
     /** The show and its episodes, oldest first. Null when the series row is gone. */
     suspend fun sideShow(seriesId: Long): SideShow? = withContext(Dispatchers.IO) {
         val show = seriesDao.getSeriesById(seriesId) ?: return@withContext null
         val episodes = seriesDao.episodesBySeriesOnce(seriesId)
             .sortedWith(tv.own.owntv.core.content.EpisodeOrder.episodes)
-        SideShow(show.name, episodes)
+        SideShow(show.name, episodes, show.posterUrl)
     }
 
     /**

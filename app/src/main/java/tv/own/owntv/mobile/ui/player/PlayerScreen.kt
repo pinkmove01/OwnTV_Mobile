@@ -20,6 +20,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -520,6 +521,8 @@ fun PlayerScreen(
     // the list does not recompose this whole screen.
     val sidePanelTouchHeld = remember { mutableStateOf(false) }
     val sidePanelInteraction = remember { mutableIntStateOf(0) }
+    // Custom 버전15: the poster preview of the non-playing item highlighted in the side list.
+    var sidePreview by remember { mutableStateOf<SidePreview?>(null) }
     // Whether what is playing has a list to show at all: a live channel; an episode of a show; a
     // catalogue film (a local file or a recording has nothing to list and is left out quietly).
     val playingFilm = film
@@ -1131,12 +1134,37 @@ fun PlayerScreen(
                 liveChannels = siblings,
                 onTouch = { sidePanelTouchHeld.value = it },
                 onInteraction = { sidePanelInteraction.intValue++ },
+                onPreview = { sidePreview = it },
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
                     .width(sidePanelWidth)
                     .fillMaxHeight(),
             )
+            // Custom 버전15: the highlighted item's poster floats right beside the list, clear of the
+            // top and bottom control bars; tapping it starts that item.
+            val preview = sidePreview
+            if (preview != null) {
+                SidePreviewCard(
+                    preview = preview,
+                    onPlay = {
+                        sidePreview = null
+                        scope.launch {
+                            sidePanelInteraction.intValue++
+                            when (preview.kind) {
+                                MediaType.MOVIE -> vodTuner.playMovie(preview.itemId)
+                                MediaType.EPISODE -> vodTuner.playEpisode(preview.itemId)
+                                else -> Unit
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 10.dp + sidePanelWidth + 8.dp, top = 72.dp, bottom = 132.dp)
+                        .width((sidePanelWidth * 0.62f).coerceIn(120.dp, 190.dp))
+                        .aspectRatio(2f / 3f),
+                )
+            }
         }
         channel?.takeIf { showSources }?.let { playing ->
             SourcesSheet(

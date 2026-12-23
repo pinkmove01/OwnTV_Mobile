@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -38,10 +39,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import tv.own.owntv.core.database.entity.ChannelEntity
@@ -91,10 +94,14 @@ internal fun PlayerSideListPanel(
     modifier: Modifier = Modifier,
     onTouch: (Boolean) -> Unit = {},
     onInteraction: () -> Unit = {},
+    /** Custom 버전15: the poster preview for the highlighted (not yet playing) film/episode. */
+    onPreview: (SidePreview?) -> Unit = {},
     tuner: LiveTuner = koinInject(),
     vodTuner: VodTuner = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
+    // Closing the side list also takes its poster preview away.
+    DisposableEffect(Unit) { onDispose { onPreview(null) } }
     // Custom 버전15: the category header is its own pill above the list pane, with a small gap.
     Column(
         modifier
@@ -114,8 +121,8 @@ internal fun PlayerSideListPanel(
     ) {
         when {
             channel != null -> LiveSideBody(channel, liveChannels, tuner, scope)
-            film != null && film.mediaType == MediaType.EPISODE -> EpisodeSideBody(film, vodTuner, scope, onInteraction)
-            film != null && film.mediaType == MediaType.MOVIE -> MovieSideBody(film, vodTuner, scope, onInteraction)
+            film != null && film.mediaType == MediaType.EPISODE -> EpisodeSideBody(film, vodTuner, scope, onInteraction, onPreview)
+            film != null && film.mediaType == MediaType.MOVIE -> MovieSideBody(film, vodTuner, scope, onInteraction, onPreview)
         }
     }
 }
@@ -185,6 +192,60 @@ private fun SideHeaderPill(title: String, subtitle: String? = null) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 6.dp),
             )
+        }
+    }
+}
+
+/**
+ * Custom 버전15: the poster preview for the film or episode the first tap highlighted in the side
+ * list. Tapping the card starts that item — the same as the second tap on its row.
+ */
+internal data class SidePreview(
+    val kind: MediaType,
+    val itemId: Long,
+    val posterUrl: String?,
+    val title: String,
+)
+
+/** The floating 2:3 poster card shown beside the side list, in the player's glass with a crisp rim. */
+@Composable
+internal fun SidePreviewCard(
+    preview: SidePreview,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val posterShape = RoundedCornerShape(13.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .playerSidePane(shape)
+            .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onPlay)
+            .padding(5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!preview.posterUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = preview.posterUrl,
+                contentDescription = preview.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(posterShape),
+            )
+        } else {
+            // No poster URL: a neat fallback card with the title's first letters, never a broken box.
+            Box(
+                Modifier.fillMaxSize().clip(posterShape).background(Color.White.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    preview.title.take(2),
+                    style = stageText(22f, 800),
+                    color = Color(0xFF6FF8E4),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -329,6 +390,7 @@ private fun EpisodeSideBody(
     vodTuner: VodTuner,
     scope: kotlinx.coroutines.CoroutineScope,
     onInteraction: () -> Unit,
+    onPreview: (SidePreview?) -> Unit,
 ) {
     val seriesId = film.seriesId
     val state by produceState<Pair<Boolean, VodTuner.SideShow?>>(false to null, seriesId) {
@@ -382,7 +444,7 @@ private fun EpisodeSideBody(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(if (on) accent.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.08f))
-                        .clickable(interaction, indication = null) { pickedSeason = number }
+                        .clickable(interaction, indication = null) { pickedSeason = number; onPreview(null) }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
@@ -392,14 +454,24 @@ private fun EpisodeSideBody(
         items(listed, key = { it.id }) { ep ->
             // Custom 버전15: the highlight may sit on another episode than the one playing.
             val selected = ep.id == highlightedId
+            val rowTitle = ep.name.withoutTrailingYear().ifBlank {
+                stringResource(R.string.content_season_episode, ep.seasonNumber, ep.episodeNumber)
+            }
             SideRow(selected = selected, onClick = {
                 if (ep.id == highlightedId) {
-                    if (ep.id != playingId) scope.launch {
-                        onInteraction()
-                        vodTuner.playEpisode(ep.id)
+                    if (ep.id != playingId) {
+                        onPreview(null)
+                        scope.launch {
+                            onInteraction()
+                            vodTuner.playEpisode(ep.id)
+                        }
                     }
                 } else {
                     highlightedId = ep.id
+                    onPreview(
+                        if (ep.id == playingId) null
+                        else SidePreview(MediaType.EPISODE, ep.id, ep.imageUrl ?: show.posterUrl, rowTitle),
+                    )
                 }
             }) {
                 // Custom 버전13: `1회`, `2회`… and the playing / selected row is mint from the
@@ -415,9 +487,7 @@ private fun EpisodeSideBody(
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        ep.name.withoutTrailingYear().ifBlank {
-                            stringResource(R.string.content_season_episode, ep.seasonNumber, ep.episodeNumber)
-                        },
+                        rowTitle,
                         style = stageText(13f, if (selected) 800 else 600),
                         color = if (selected) accent else OnVideo,
                         maxLines = 2,
@@ -441,6 +511,7 @@ private fun MovieSideBody(
     vodTuner: VodTuner,
     scope: kotlinx.coroutines.CoroutineScope,
     onInteraction: () -> Unit,
+    onPreview: (SidePreview?) -> Unit,
 ) {
     val loaded by produceState<Pair<String?, List<MovieEntity>>?>(null, film.itemId, film.categoryId) {
         value = runCatching { vodTuner.sideMovies(film.categoryId) }.getOrNull()
@@ -471,12 +542,19 @@ private fun MovieSideBody(
             val selected = movie.id == highlightedId
             SideRow(selected = selected, onClick = {
                 if (movie.id == highlightedId) {
-                    if (movie.id != film.itemId) scope.launch {
-                        onInteraction()
-                        vodTuner.playMovie(movie.id)
+                    if (movie.id != film.itemId) {
+                        onPreview(null)
+                        scope.launch {
+                            onInteraction()
+                            vodTuner.playMovie(movie.id)
+                        }
                     }
                 } else {
                     highlightedId = movie.id
+                    onPreview(
+                        if (movie.id == film.itemId) null
+                        else SidePreview(MediaType.MOVIE, movie.id, movie.posterUrl, movie.name),
+                    )
                 }
             }) {
                 // Custom 버전13: the playing / selected film is mint from title through year.
