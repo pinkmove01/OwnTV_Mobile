@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.clip
@@ -25,6 +27,7 @@ import tv.own.owntv.mobile.ui.screens.home.formatYear
 import tv.own.owntv.mobile.ui.screens.live.LiveChannelRow
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
 import tv.own.owntv.mobile.ui.stage.StageSheetHeader
+import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageButton
 import tv.own.owntv.mobile.ui.stage.StageGroupLabel
@@ -37,6 +40,7 @@ import tv.own.owntv.mobile.ui.stage.stageText
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import tv.own.owntv.mobile.ui.stage.stageSelectedBar
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -209,7 +213,11 @@ private fun SubtitleSheet(
     val timing = remember { player.subtitleTimingAvailable() }
     val title = stringResource(R.string.player_subtitles)
     MobileBottomSheet(onDismissRequest = onDismiss, title = title) {
-        StageSheetHeader(title)
+        // Custom 버전15: the "자막" heading is gone and the OpenSubtitles search pill sits centred at
+        // the very top, above 끄기 and the language list, so it is reachable without scrolling.
+        if (canAddSubtitles) {
+            OpenSubtitlesSearchPill(onClick = onSearch)
+        }
         SheetScroll {
             // Off is the choice when no track is on.
             StageMenuItem(
@@ -232,7 +240,6 @@ private fun SubtitleSheet(
             }
             if (canAddSubtitles) {
                 StageGroupLabel(stringResource(R.string.player_add_subtitles))
-                StageMenuItem(stringResource(R.string.player_search_subtitles), onClick = onSearch, icon = MobileIcons.Search)
                 StageMenuItem(
                     stringResource(R.string.player_select_local_subtitle),
                     onClick = { onPickLocalSubtitle(); onDismiss() },
@@ -244,6 +251,39 @@ private fun SubtitleSheet(
                 StageGroupLabel(stringResource(R.string.player_subtitle_timing))
                 SubtitleTimingRow(player)
             }
+        }
+    }
+}
+
+/** Custom 버전15: the centred OpenSubtitles search pill at the top of the Subtitles sheet. */
+@Composable
+private fun OpenSubtitlesSearchPill(onClick: () -> Unit) {
+    val palette = LocalStagePalette.current
+    val shape = RoundedCornerShape(999.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier
+                .clip(shape)
+                .background(if (pressed) palette.text.copy(alpha = 0.20f) else palette.text.copy(alpha = 0.08f))
+                .border(1.dp, palette.text.copy(alpha = 0.26f), shape)
+                .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 20.dp, vertical = 11.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StageIcon(MobileIcons.Search, 17.dp, palette.text)
+            Text(
+                stringResource(R.string.player_search_subtitles),
+                style = stageText(14.5f, 700),
+                color = palette.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
