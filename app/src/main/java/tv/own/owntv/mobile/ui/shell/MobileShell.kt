@@ -352,6 +352,10 @@ fun MobileShell(
     val playlists by shellViewModel.playlists.collectAsStateWithLifecycle()
     val activePlaylistId by shellViewModel.activePlaylistId.collectAsStateWithLifecycle()
     var playlistSheet by remember { mutableStateOf(false) }
+    // Custom 버전15: the top cluster's quick-launch manager sheet. [quickSheetPickSlot]
+    // is the slot whose app picker opens first (tapped `+` chip), or null for the slot manager.
+    var quickSheetOpen by remember { mutableStateOf(false) }
+    var quickSheetPickSlot by remember { mutableStateOf<Int?>(null) }
 
     val chrome = remember { ShellChromeState() }
     val homeChrome = remember { HomeChrome() }
@@ -514,9 +518,19 @@ fun MobileShell(
                             }
                             // It appears only when there is a receiver to send to; which way round it is
                             // drawn follows the app's own theme, not the phone's night mode.
-                            // Custom 버전14: the app drawer pill is replaced by the YouTube mark alone —
-                            // a tap jumps straight into the installed YouTube app (no sheet, no browser).
-                            YouTubeQuickPill(onClick = { launchInstalledYouTube(context) })
+                            // Custom 버전15: up to five chosen apps as real launcher-icon chips, plus a
+                            // `+` chip while there is room. Tap launches the app, long-press edits.
+                            QuickLaunchSlots(
+                                onAdd = { slot ->
+                                    quickSheetPickSlot = slot
+                                    quickSheetOpen = true
+                                },
+                                onEdit = {
+                                    quickSheetPickSlot = null
+                                    quickSheetOpen = true
+                                },
+                                compact = !wideBar,
+                            )
                             CastRouteButton(light = onSurfaceLight)
                         },
                     )
@@ -656,6 +670,16 @@ fun MobileShell(
             names = playlists.map { it.displayName() },
             onSelect = shellViewModel::selectPlaylist,
             onDismiss = { playlistSheet = false },
+        )
+    }
+    // Custom 버전15: the quick-launch 5-slot manager / app picker over the shell.
+    if (quickSheetOpen) {
+        QuickLaunchSheet(
+            initialPickSlot = quickSheetPickSlot,
+            onDismiss = {
+                quickSheetOpen = false
+                quickSheetPickSlot = null
+            },
         )
     }
 

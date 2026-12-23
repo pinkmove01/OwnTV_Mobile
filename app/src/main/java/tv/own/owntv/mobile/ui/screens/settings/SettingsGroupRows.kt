@@ -61,6 +61,8 @@ import tv.own.owntv.mobile.ui.components.MobileBottomSheet
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.core.theme.parseAccentHex
 import tv.own.owntv.mobile.ui.nav.MobileDestination
+import tv.own.owntv.mobile.ui.shell.QuickLaunchSheet
+import tv.own.owntv.mobile.ui.shell.rememberQuickSlots
 import tv.own.owntv.mobile.ui.stage.StageChevron
 import tv.own.owntv.mobile.ui.stage.StageGroupLabel
 import tv.own.owntv.mobile.ui.stage.StageMenuItem
@@ -454,12 +456,23 @@ private fun layoutSections(vm: SettingsViewModel): List<SettingSection> {
         s.rememberLastLive.pref(false), s.rememberLastMovies.pref(false), s.rememberLastSeries.pref(false),
     )
     val sep = stringResource(R.string.content_epg_bits_separator)
+    val quickSlots = rememberQuickSlots()
     val liveViews = SettingsRepository.LiveView.entries
     val vodViews = SettingsRepository.VodViewMode.entries
     return listOf(
         SettingSection(
             null,
             listOf(
+                // Custom 버전15: the same 5-slot quick-launch manager the top cluster's long-press opens.
+                SettingItem(
+                    "quick_launch_apps", MobileIcons.Apps, stringResource(R.string.app_quicklaunch_title),
+                    stringResource(R.string.app_quicklaunch_settings_line),
+                    SettingValue.Opens(
+                        if (quickSlots.isEmpty()) stringResource(R.string.app_quicklaunch_count_empty)
+                        else stringResource(R.string.app_quicklaunch_count, quickSlots.size),
+                    ),
+                    sheet = { dismiss -> QuickLaunchSheet(onDismiss = dismiss) },
+                ),
                 SettingItem(
                     "navigation", MobileIcons.MoreHoriz, stringResource(R.string.settings_navigation), stringResource(R.string.settings_line_navigation_mobile),
                     SettingValue.Opens(

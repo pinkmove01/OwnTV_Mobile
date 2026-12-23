@@ -35,24 +35,33 @@
     <string name="player_side_movies_title" tools:ignore="MissingTranslation">같은 카테고리 영화</string>
     <string name="player_side_episodes_empty" tools:ignore="MissingTranslation">회차 정보가 없습니다.</string>
 
-    <!-- Custom build (버전12): the top cluster's Android app quick launcher. Korean-only on purpose,
-         like the custom strings above (pinned core 1.0.73 has no such entries). -->
-    <string name="app_launcher_title" tools:ignore="MissingTranslation">앱 빠른 실행</string>
-    <string name="app_launcher_subtitle" tools:ignore="MissingTranslation">자주 쓰는 앱을 골라 두면 여기서 바로 열 수 있어요</string>
-    <string name="app_launcher_edit" tools:ignore="MissingTranslation">편집</string>
-    <string name="app_launcher_done" tools:ignore="MissingTranslation">완료</string>
-    <string name="app_launcher_empty" tools:ignore="MissingTranslation">선택한 앱이 없어요. 편집을 눌러 앱을 골라 보세요.</string>
-    <string name="app_launcher_max" tools:ignore="MissingTranslation">최대 5개까지 선택할 수 있어요.</string>
-    <string name="app_launcher_unavailable" tools:ignore="MissingTranslation">이 앱을 실행할 수 없어요.</string>
-    <string name="app_launcher_no_apps" tools:ignore="MissingTranslation">실행할 수 있는 앱이 없어요.</string>
+    <!-- Custom build (버전15): the top cluster's 5 quick-launch slots, their manager sheet and the
+         Settings row that opens it. Replaces the 버전12/13 app drawer and the 버전14 YouTube mark.
+         Korean-only on purpose, like the custom strings above (pinned core 1.0.73 has no such
+         entries). -->
+    <string name="app_quicklaunch_title" tools:ignore="MissingTranslation">빠른 실행 앱</string>
+    <string name="app_quicklaunch_subtitle" tools:ignore="MissingTranslation">위쪽 아이콘 자리 5칸에 바로 열 앱을 정해 둘 수 있어요</string>
+    <string name="app_quicklaunch_settings_line" tools:ignore="MissingTranslation">상단 오른쪽 아이콘 5칸에 열 앱을 정해요</string>
+    <string name="app_quicklaunch_count" tools:ignore="MissingTranslation">%1$d개</string>
+    <string name="app_quicklaunch_count_empty" tools:ignore="MissingTranslation">비어 있음</string>
+    <string name="app_quicklaunch_add" tools:ignore="MissingTranslation">앱 추가</string>
+    <string name="app_quicklaunch_slot_number" tools:ignore="MissingTranslation">%1$d번 자리</string>
+    <string name="app_quicklaunch_slot_empty" tools:ignore="MissingTranslation">%1$d번 자리에 앱 추가</string>
+    <string name="app_quicklaunch_pick_title" tools:ignore="MissingTranslation">앱 선택</string>
+    <string name="app_quicklaunch_pick_subtitle" tools:ignore="MissingTranslation">%1$d번 자리에 넣을 앱을 골라 주세요</string>
+    <string name="app_quicklaunch_change" tools:ignore="MissingTranslation">변경</string>
+    <string name="app_quicklaunch_remove" tools:ignore="MissingTranslation">삭제</string>
+    <string name="app_quicklaunch_missing_app" tools:ignore="MissingTranslation">설치되지 않은 앱</string>
+    <string name="app_quicklaunch_missing_hint" tools:ignore="MissingTranslation">앱이 지워졌어요. 삭제하거나 다른 앱으로 바꿔 주세요.</string>
+    <string name="app_quicklaunch_missing_toast" tools:ignore="MissingTranslation">설치되지 않은 앱이에요. 아이콘을 길게 눌러 지울 수 있어요.</string>
+    <string name="app_quicklaunch_duplicate" tools:ignore="MissingTranslation">이미 다른 자리에 들어 있는 앱이에요.</string>
+    <string name="app_quicklaunch_search" tools:ignore="MissingTranslation">앱 이름으로 찾기</string>
+    <string name="app_quicklaunch_no_match" tools:ignore="MissingTranslation">찾는 앱이 없어요.</string>
+    <string name="app_quicklaunch_no_apps" tools:ignore="MissingTranslation">실행할 수 있는 앱이 없어요.</string>
+    <string name="app_quicklaunch_hint" tools:ignore="MissingTranslation">위쪽 아이콘을 길게 누르면 이 창이 열려요.</string>
+    <string name="app_quicklaunch_back" tools:ignore="MissingTranslation">뒤로</string>
 
     <!-- Custom build (버전13): the player's left episode list shows `1회`, `2회`… — the number with its
          counter after it, so a row reads as an episode rather than a bare number. -->
     <string name="player_side_episode_suffix" tools:ignore="MissingTranslation">회</string>
-    <!-- Custom build (버전13): the YouTube shortcut the app drawer shows when no YouTube app is
-         installed on the device (it opens m.youtube.com in the browser). -->
-    <string name="app_launcher_youtube" tools:ignore="MissingTranslation">YouTube</string>
-    <!-- Custom build (버전14): the top-right YouTube button says this when no YouTube app is
-         installed (there is deliberately no browser fallback). -->
-    <string name="youtube_app_unavailable" tools:ignore="MissingTranslation">설치된 YouTube 앱을 찾을 수 없어요.</string>
 </resources>

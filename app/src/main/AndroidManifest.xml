@@ -63,12 +63,18 @@
          stream's scheme/type (MX Player with an .m3u8 or content:// URI, for one) is still seen,
          added to the chooser, and started on the stream. -->
     <queries>
-        <!-- Custom 버전12: the top cluster's app quick launcher asks which apps have a launcher icon,
-             so it can offer the installed ones (and the popular streaming apps among them) and start
-             them by package. An intent query only — no QUERY_ALL_PACKAGES. -->
+        <!-- Custom 버전12/버전15: the top cluster's 5 quick-launch slots ask which apps have a
+             launcher icon, so the picker can offer every installed app and start one by package.
+             LAUNCHER covers phones and tablets; LEANBACK_LAUNCHER covers apps that only declare an
+             Android TV entry point. Intent queries only — no QUERY_ALL_PACKAGES, no package
+             allow-list. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
         </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
