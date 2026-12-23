@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -465,27 +466,27 @@ private fun TopTitle(
     val separator = stringResource(R.string.player_metadata_separator)
     Column(modifier, horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
         if (live) {
-            // Custom 버전06: live TV — the channel logo and the channel name centred side by side on
-            // the same line; a channel with no logo keeps the name alone, centred as before.
-            // Custom 버전09: the row fills the bar and centres its content, and the logo fills the
-            // bar's height in a wider plate — a channel mark is wide, so ContentScale.Fit draws it
-            // across the full height instead of shrinking it inside a small square.
+            // Custom 버전15: the channel logo stands alone at the centre of the top bar, as large
+            // as the bar allows — the redundant white channel name beside it is gone. Only a channel
+            // with no logo URL, or one whose logo fails to load (TopBarChannelLogo's fallback),
+            // shows the white name text.
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.Center,
             ) {
                 if (!liveLogoUrl.isNullOrBlank()) {
                     TopBarChannelLogo(url = liveLogoUrl, title = title)
+                } else {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(shadow = titleShadow),
+                        color = Color.White,
+                        textAlign = textAlign,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(shadow = titleShadow),
-                    color = Color.White,
-                    textAlign = textAlign,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         } else if (titleArt != null && !titleArtFailed) {
             // The title logo, up to 34 dp tall, fitted and centred in the top bar.
@@ -541,31 +542,35 @@ private fun TopTitle(
     }
 }
 
-/** Custom 버전09: the live channel logo fills the top bar's height (46 dp, up from the 40 dp square)
- *  in a wider plate, so a wide channel mark (SBS, tvN) is drawn across the full height instead of
- *  shrinking inside a small square. ContentScale.Fit keeps the logo's own shape — nothing clipped —
- *  and the bar itself grows only as tall as this plate. */
-private val TopBarLogoHeight = 46.dp
-private const val TopBarLogoAspect = 1.55f
+/**
+ * Custom 버전15: the live channel logo stands alone and large in the top bar — the bar is 64 dp
+ * tall and the logo may use up to 260 dp of width (ContentScale.Fit), so a wide mark such as SBS is
+ * drawn full-height instead of shrinking inside a small 1.55:1 plate. The white channel name is
+ * shown only as the fallback when the logo has no usable URL or fails to load.
+ */
+private val TopBarLogoHeight = 64.dp
+private val TopBarLogoMaxWidth = 260.dp
 
 @Composable
 private fun TopBarChannelLogo(url: String, title: String) {
     Box(
         Modifier
+            .widthIn(max = TopBarLogoMaxWidth)
+            .fillMaxWidth()
             .height(TopBarLogoHeight)
-            .aspectRatio(TopBarLogoAspect)
-            .clip(SquircleShape(10.dp)),
+            .padding(vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         ChannelLogoImage(
             url = url,
             contentScale = ContentScale.Fit,
             fallback = {
+                // Reached only when the logo URL cannot be loaded: the channel name in white.
                 Text(
-                    title.take(2),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF6FF8E4),
-                    fontWeight = FontWeight.Bold,
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
