@@ -216,6 +216,7 @@ private fun SubtitleSheet(
                 stringResource(R.string.common_off),
                 onClick = { player.disableSubtitles(); onDismiss() },
                 checked = tracks.none { it.selected },
+                checkedPill = true,
             )
             if (tracks.isEmpty()) {
                 EmptyNote(stringResource(R.string.player_no_tracks))
@@ -226,6 +227,7 @@ private fun SubtitleSheet(
                     if (track.image) stringResource(R.string.player_image_track, label) else label,
                     onClick = { player.selectSubtitle(track.mpvId); onDismiss() },
                     checked = track.selected,
+                    checkedPill = true,
                 )
             }
             if (canAddSubtitles) {
@@ -308,6 +310,7 @@ private fun AudioSheet(player: PlaybackEngine, onDismiss: () -> Unit) {
                     track.displayLabel(),
                     onClick = { player.selectAudio(track.mpvId); onDismiss() },
                     checked = track.selected,
+                    checkedPill = true,
                 )
             }
             if (tunneled && (remembered || delay != 0)) {

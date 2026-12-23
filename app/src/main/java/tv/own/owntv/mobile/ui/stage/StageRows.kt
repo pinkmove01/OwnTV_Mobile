@@ -2,6 +2,7 @@ package tv.own.owntv.mobile.ui.stage
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -37,6 +38,11 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -326,17 +332,24 @@ fun StageMenuItem(
     /** More's rows are 48 high and end in a dim 13 dp chevron. */
     height: Dp = 46.dp,
     chevron: Boolean = false,
+    /**
+     * Custom 버전15: a tickable choice row (subtitle and audio tracks) gets a pill-shaped row with a
+     * purple→pink rim and translucent fill while checked, and a pill checkbox outline on every row.
+     */
+    checkedPill: Boolean = false,
 ) {
     val palette = LocalStagePalette.current
     val accent = stageAccent
     val interaction = remember { MutableInteractionSource() }
     val pressed = interaction.collectIsPressedAsState().value || filled
-    val shape = RoundedCornerShape(StageRadii.MenuItem)
+    val shape = if (checkedPill) RoundedCornerShape(50) else RoundedCornerShape(StageRadii.MenuItem)
+    val highlighted = checkedPill && checked && !pressed
     val fg: Color
     val iconTint: Color
     when {
         pressed -> { fg = accent.onAccent; iconTint = accent.onAccent }
         danger -> { fg = palette.danger; iconTint = palette.danger }
+        highlighted -> { fg = palette.text; iconTint = accent.accent }
         selected -> { fg = accent.accent; iconTint = accent.accent }
         else -> { fg = palette.item; iconTint = palette.muted }
     }
@@ -348,7 +361,14 @@ fun StageMenuItem(
             // Not available here (no trailer, not in history): the whole row at 45%.
             .then(if (enabled) Modifier else Modifier.alpha(0.45f))
             .clip(shape)
-            .then(if (pressed) Modifier.background(accent.accent) else Modifier)
+            .then(
+                when {
+                    pressed -> Modifier.background(accent.accent)
+                    highlighted -> Modifier.background(palette.ink.copy(alpha = 0.10f))
+                    else -> Modifier
+                },
+            )
+            .then(if (highlighted) Modifier.stagePinkPillRim() else Modifier)
             .stageClickable(interaction, onClick.takeIf { enabled }, onLongClick?.takeIf { enabled }, role)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(if (leading != null) 10.dp else 12.dp),
@@ -374,11 +394,64 @@ fun StageMenuItem(
             tags?.let { Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically, content = it) }
             value?.let { Text(it, style = stageText(12f, 700), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             count?.let { Text(it, style = stageText(12f, 600), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            if (checked) StageIcon(MobileIcons.Check, 18.dp, if (pressed) accent.onAccent else accent.accent)
+            if (checkedPill) {
+                TrackCheckPill(checked = checked, pressed = pressed)
+            } else if (checked) {
+                StageIcon(MobileIcons.Check, 18.dp, if (pressed) accent.onAccent else accent.accent)
+            }
             // On a filled row the playlist's own colour would vanish into the accent: it takes the row's text colour.
             mark?.let { StagePlaylistMark(it, Modifier.padding(start = 2.dp), tint = if (pressed) accent.onAccent else null) }
             if (chevron) StageIcon(MobileIcons.KeyboardArrowRight, 13.dp, sideTint)
         }
+    }
+}
+
+/**
+ * Custom 버전15: the purple→pink rim of a checked subtitle/audio track pill — the same quiet
+ * pink–purple family as the bottom bar's focus rim, drawn as a gradient just inside the pill edge.
+ */
+@Composable
+private fun Modifier.stagePinkPillRim(strokeWidth: Dp = 2.dp): Modifier = drawBehind {
+    val stroke = strokeWidth.toPx()
+    val half = stroke / 2f
+    drawRoundRect(
+        brush = Brush.linearGradient(
+            colors = listOf(Color(0xFFA46BFF), Color(0xFFFF5FA8)),
+            start = Offset.Zero,
+            end = Offset(size.width, size.height),
+        ),
+        topLeft = Offset(half, half),
+        size = Size(size.width - stroke, size.height - stroke),
+        cornerRadius = CornerRadius((size.height / 2f - half).coerceAtLeast(0f)),
+        style = Stroke(stroke),
+    )
+}
+
+/**
+ * Custom 버전15: the pill checkbox on a subtitle/audio track row — an empty rounded pill outline
+ * when unselected, and a filled pill ringed in purple→pink with a mint ✓ when selected.
+ */
+@Composable
+private fun TrackCheckPill(checked: Boolean, pressed: Boolean) {
+    val palette = LocalStagePalette.current
+    val accent = stageAccent
+    val shape = RoundedCornerShape(50)
+    val outline = if (pressed) accent.onAccent.copy(alpha = 0.7f) else palette.dim.copy(alpha = 0.65f)
+    Box(
+        Modifier
+            .size(width = 36.dp, height = 26.dp)
+            .clip(shape)
+            .then(
+                when {
+                    pressed -> Modifier.background(accent.onAccent.copy(alpha = 0.16f))
+                    checked -> Modifier.background(accent.accent.copy(alpha = 0.18f))
+                    else -> Modifier
+                },
+            )
+            .then(if (checked) Modifier.stagePinkPillRim(1.75.dp) else Modifier.border(1.25.dp, outline, shape)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) StageIcon(MobileIcons.Check, 17.dp, if (pressed) accent.onAccent else accent.accent)
     }
 }
 
