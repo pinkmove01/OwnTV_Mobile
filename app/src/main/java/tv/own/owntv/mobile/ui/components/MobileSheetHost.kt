@@ -81,6 +81,7 @@ import tv.own.owntv.core.theme.AnimationLevel
 import tv.own.owntv.mobile.ui.nav.windowHeightDp
 import tv.own.owntv.mobile.ui.nav.windowWidthDp
 import tv.own.owntv.mobile.ui.theme.LocalAnimations
+import tv.own.owntv.mobile.ui.stage.LocalStageCompact
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageRadii
 import tv.own.owntv.mobile.ui.stage.stageGlass
@@ -102,11 +103,11 @@ private const val BACK_SCALE = 0.92f
 private val SheetMaxWidth = 640.dp
 
 /**
- * Custom 버전15: how far a bottom-left floating panel (the category browser) keeps clear of the
- * screen's bottom edge — the bottom navigation bar (48 dp) plus its margin and the gesture inset,
- * so the bar stays visible and unobstructed beneath the panel.
+ * Custom 버전15/16: how far a bottom-left floating panel (the category browser) keeps clear of the
+ * screen's bottom edge — the bottom navigation bar (42–48 dp) plus its 8 dp margin and the gesture /
+ * taskbar inset, so the entire pill bar sits clearly below the panel with breathing room.
  */
-private val FloatingPanelBottomClearance = 84.dp
+private val FloatingPanelBottomClearance = 112.dp
 
 /** One open sheet's registration with the host. Mutable, because the caller keeps recomposing. */
 @Stable
@@ -420,7 +421,8 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
             )
             .then(
                 if (centered) Modifier.heightIn(max = (windowHeightDp() * 0.86f).dp)
-                else if (floatingLeft) Modifier.heightIn(max = (windowHeightDp() * 0.84f).dp)
+                // Custom 버전16: the compact category panel is shorter still so it never crowds the top.
+                else if (floatingLeft) Modifier.heightIn(max = (windowHeightDp() * 0.62f).dp)
                 else Modifier,
             )
             // Measured with its bottom margin included, so "pushed off by its own height" still
@@ -464,12 +466,13 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
             .clip(stageShape),
     ) {
         // Our own handle, not Material's: theirs pads 22 dp above and below a 4 dp bar, which is a
-        // finger's width of empty sheet before the first word.
+        // finger's width of empty sheet before the first word. Custom 버전16: smaller in the compact
+        // category panel.
         Box(
             Modifier
                 .align(Alignment.CenterHorizontally)
-                .padding(top = 10.dp, bottom = 12.dp)
-                .size(38.dp, 4.dp)
+                .padding(top = if (floatingLeft) 7.dp else 10.dp, bottom = if (floatingLeft) 7.dp else 12.dp)
+                .size(if (floatingLeft) 30.dp else 38.dp, if (floatingLeft) 3.5.dp else 4.dp)
                 .clip(CircleShape)
                 .background(stagePalette.ink.copy(alpha = 0.25f)),
         )
@@ -478,12 +481,20 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, bottom = maxOf(30.dp, navBottom))
+                .padding(
+                    start = if (floatingLeft) 6.dp else 12.dp,
+                    end = if (floatingLeft) 6.dp else 12.dp,
+                    bottom = if (floatingLeft) 10.dp else maxOf(30.dp, navBottom),
+                )
                 .graphicsLayer { translationY = settle.value * density },
             // The rows stack flush (`.mi`, `.grp`); the header and labels carry their own space.
             verticalArrangement = Arrangement.Top,
         ) {
-            body()
+            // Custom 버전16: the floating category panel draws its shared menu / header / search /
+            // chip parts in their compact size.
+            CompositionLocalProvider(LocalStageCompact provides floatingLeft) {
+                body()
+            }
         }
     }
 }

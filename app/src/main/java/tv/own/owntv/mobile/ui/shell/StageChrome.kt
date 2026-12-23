@@ -70,8 +70,8 @@ import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.StageRadii
 import tv.own.owntv.mobile.ui.stage.stageAccent
+import tv.own.owntv.mobile.ui.stage.stageBottomBarRim
 import tv.own.owntv.mobile.ui.stage.stageClickable
-import tv.own.owntv.mobile.ui.stage.stageFocusRim
 import tv.own.owntv.mobile.ui.stage.stageShadow
 import tv.own.owntv.mobile.ui.stage.stageText
 
@@ -323,9 +323,8 @@ fun StageNavBar(
             .fillMaxWidth()
             .height(if (labels) 42.dp else 37.dp)
             .glassBar(shape)
-            // Custom 버전11: the quiet pink–purple rim is drawn on the whole pill's outer edge only;
-            // the individual tabs and icons stay colour-free.
-            .stageFocusRim(StageRadii.BottomBar)
+            // Custom 버전16: the whole pill's outer rim is now a clean lime green (연두색).
+            .stageBottomBarRim(StageRadii.BottomBar)
             .padding(horizontal = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -438,8 +437,8 @@ fun StageWideNavBar(
             .fillMaxWidth()
             .height(if (compact) 42.dp else 48.dp)
             .glassBar(shape)
-            // Custom 버전11: the quiet pink–purple rim is drawn on the whole pill's outer edge only.
-            .stageFocusRim(StageRadii.BottomBar),
+            // Custom 버전16: the whole pill's outer rim is now a clean lime green (연두색).
+            .stageBottomBarRim(StageRadii.BottomBar),
     ) {
         // A label beside every icon needs a tablet's width; compact and narrow windows keep icons only.
         val labelled = !compact && maxWidth >= 720.dp

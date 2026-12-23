@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.produceState
@@ -40,6 +41,8 @@ import tv.own.owntv.mobile.ui.stage.stageText
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import tv.own.owntv.mobile.ui.stage.stageSelectedBar
 import androidx.compose.foundation.rememberScrollState
@@ -213,19 +216,12 @@ private fun SubtitleSheet(
     val timing = remember { player.subtitleTimingAvailable() }
     val title = stringResource(R.string.player_subtitles)
     MobileBottomSheet(onDismissRequest = onDismiss, title = title) {
-        // Custom 버전15: the "자막" heading is gone and the OpenSubtitles search pill sits centred at
-        // the very top, above 끄기 and the language list, so it is reachable without scrolling.
+        // Custom 버전15/16: no "자막" heading; the OpenSubtitles search pill sits centred at the very
+        // top with a matching folder button right beside it, above the track list.
         if (canAddSubtitles) {
-            OpenSubtitlesSearchPill(onClick = onSearch)
+            OpenSubtitlesSearchRow(onSearch = onSearch, onFindInFolder = onFindInFolder)
         }
         SheetScroll {
-            // Off is the choice when no track is on.
-            StageMenuItem(
-                stringResource(R.string.common_off),
-                onClick = { player.disableSubtitles(); onDismiss() },
-                checked = tracks.none { it.selected },
-                checkedPill = true,
-            )
             if (tracks.isEmpty()) {
                 EmptyNote(stringResource(R.string.player_no_tracks))
             }
@@ -238,6 +234,13 @@ private fun SubtitleSheet(
                     checkedPill = true,
                 )
             }
+            // Custom 버전16: 끄기(Off) moved down below the tracks as a small row, right above 자막 추가.
+            StageMenuItem(
+                stringResource(R.string.common_off),
+                onClick = { player.disableSubtitles(); onDismiss() },
+                checked = tracks.none { it.selected },
+                small = true,
+            )
             if (canAddSubtitles) {
                 StageGroupLabel(stringResource(R.string.player_add_subtitles))
                 StageMenuItem(
@@ -255,23 +258,30 @@ private fun SubtitleSheet(
     }
 }
 
-/** Custom 버전15: the centred OpenSubtitles search pill at the top of the Subtitles sheet. */
+/**
+ * Custom 버전15/16: the centred OpenSubtitles search pill at the top of the Subtitles sheet, with a
+ * matching glass folder button right beside it that finds a subtitle file in the chosen folder.
+ */
 @Composable
-private fun OpenSubtitlesSearchPill(onClick: () -> Unit) {
+private fun OpenSubtitlesSearchRow(onSearch: () -> Unit, onFindInFolder: () -> Unit) {
     val palette = LocalStagePalette.current
     val shape = RoundedCornerShape(999.dp)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    Box(
+    val folderInteraction = remember { MutableInteractionSource() }
+    val folderPressed by folderInteraction.collectIsPressedAsState()
+    val folderLabel = stringResource(R.string.player_subtitle_find_in_folder)
+    Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
-        contentAlignment = Alignment.Center,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             Modifier
                 .clip(shape)
                 .background(if (pressed) palette.text.copy(alpha = 0.20f) else palette.text.copy(alpha = 0.08f))
                 .border(1.dp, palette.text.copy(alpha = 0.26f), shape)
-                .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+                .clickable(interaction, indication = null, role = Role.Button, onClick = onSearch)
                 .padding(horizontal = 20.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -284,6 +294,20 @@ private fun OpenSubtitlesSearchPill(onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        // The folder button matches the pill's height, glass, rim and text colour.
+        Box(
+            Modifier
+                .height(42.dp)
+                .width(50.dp)
+                .clip(shape)
+                .background(if (folderPressed) palette.text.copy(alpha = 0.20f) else palette.text.copy(alpha = 0.08f))
+                .border(1.dp, palette.text.copy(alpha = 0.26f), shape)
+                .clickable(folderInteraction, indication = null, role = Role.Button, onClick = onFindInFolder)
+                .semantics { contentDescription = folderLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            StageIcon(MobileIcons.Folder, 19.dp, palette.text)
         }
     }
 }

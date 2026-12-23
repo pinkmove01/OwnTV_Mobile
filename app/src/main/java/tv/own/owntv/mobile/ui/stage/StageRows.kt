@@ -269,8 +269,19 @@ fun StageSectionHead(text: String, modifier: Modifier = Modifier) {
 
 /** `.grp`: a sheet's group label (WATCH, CHANNEL, CHOICES). */
 @Composable
-fun StageGroupLabel(text: String, modifier: Modifier = Modifier) =
-    StageLabel(text, modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp))
+fun StageGroupLabel(text: String, modifier: Modifier = Modifier) {
+    // Custom 버전16: tighter in the compact category panel.
+    val compact = LocalStageCompact.current
+    StageLabel(
+        text,
+        modifier.padding(
+            start = if (compact) 8.dp else 12.dp,
+            end = if (compact) 8.dp else 12.dp,
+            top = if (compact) 6.dp else 12.dp,
+            bottom = if (compact) 2.dp else 4.dp,
+        ),
+    )
+}
 
 /**
  * `.sheet .hd`: what a sheet is about — an optional [leading] picture (a logo plate 44 × 32 or poster
@@ -287,20 +298,21 @@ fun StageSheetHeader(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalStagePalette.current
+    val compact = LocalStageCompact.current
     Row(
-        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = if (compact) 0.dp else 2.dp, bottom = if (compact) 5.dp else 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
             eyebrow?.let { StageLabel(it, Modifier.padding(bottom = 3.dp)) }
-            Text(title, style = stageText(18f, 800), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = stageText(if (compact) 14.5f else 18f, 800), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
-                Text(it, style = stageText(12f, 500), color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
+                Text(it, style = stageText(if (compact) 11f else 12f, 500), color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
             }
         }
-        extra?.let { Text(it, style = stageText(12f, 700), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        extra?.let { Text(it, style = stageText(if (compact) 10.5f else 12f, 700), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -334,12 +346,18 @@ fun StageMenuItem(
     chevron: Boolean = false,
     /**
      * Custom 버전15: a tickable choice row (subtitle and audio tracks) gets a pill-shaped row with a
-     * purple→pink rim and translucent fill while checked, and a pill checkbox outline on every row.
+     * purple→pink rim and translucent fill while checked. Custom 버전16: the small pill checkbox is
+     * gone — the selected row carries only the bare mint ✓.
      */
     checkedPill: Boolean = false,
+    /** Custom 버전16: a smaller, tighter row (the subtitle sheet's 꺼짐 row). */
+    small: Boolean = false,
 ) {
     val palette = LocalStagePalette.current
     val accent = stageAccent
+    // Custom 버전16: the floating category panel (LocalStageCompact) and [small] rows draw tighter,
+    // smaller type so more categories fit in the compact panel.
+    val dense = LocalStageCompact.current || small
     val interaction = remember { MutableInteractionSource() }
     val pressed = interaction.collectIsPressedAsState().value || filled
     val shape = if (checkedPill) RoundedCornerShape(50) else RoundedCornerShape(StageRadii.MenuItem)
@@ -357,7 +375,7 @@ fun StageMenuItem(
     Row(
         modifier
             .fillMaxWidth()
-            .height(height)
+            .height(if (dense) minOf(height, 36.dp) else height)
             // Not available here (no trailer, not in history): the whole row at 45%.
             .then(if (enabled) Modifier else Modifier.alpha(0.45f))
             .clip(shape)
@@ -370,17 +388,17 @@ fun StageMenuItem(
             )
             .then(if (highlighted) Modifier.stagePinkPillRim() else Modifier)
             .stageClickable(interaction, onClick.takeIf { enabled }, onLongClick?.takeIf { enabled }, role)
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (leading != null) 10.dp else 12.dp),
+            .padding(horizontal = if (dense) 8.dp else 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (leading != null) 10.dp else if (dense) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
             leading != null -> leading()
-            icon != null -> StageIcon(icon, 18.dp, iconTint)
+            icon != null -> StageIcon(icon, if (dense) 15.dp else 18.dp, iconTint)
         }
         Text(
             label,
-            style = stageText(14.5f, 600),
+            style = stageText(if (dense) 12.5f else 14.5f, 600),
             color = fg,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -392,12 +410,16 @@ fun StageMenuItem(
         // 6 dp between the trailing parts (`.mi .tag + .n`).
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             tags?.let { Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically, content = it) }
-            value?.let { Text(it, style = stageText(12f, 700), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            count?.let { Text(it, style = stageText(12f, 600), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            value?.let { Text(it, style = stageText(if (dense) 10.5f else 12f, 700), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            count?.let { Text(it, style = stageText(if (dense) 10.5f else 12f, 600), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (checkedPill) {
-                TrackCheckPill(checked = checked, pressed = pressed)
+                // Custom 버전16: only the bare mint ✓ on the selected row — no small pill checkbox on
+                // unselected rows and no ringed pill around the ✓ on the selected one.
+                if (checked) {
+                    StageIcon(MobileIcons.Check, 18.dp, if (pressed) accent.onAccent else accent.accent)
+                }
             } else if (checked) {
-                StageIcon(MobileIcons.Check, 18.dp, if (pressed) accent.onAccent else accent.accent)
+                StageIcon(MobileIcons.Check, if (dense) 16.dp else 18.dp, if (pressed) accent.onAccent else accent.accent)
             }
             // On a filled row the playlist's own colour would vanish into the accent: it takes the row's text colour.
             mark?.let { StagePlaylistMark(it, Modifier.padding(start = 2.dp), tint = if (pressed) accent.onAccent else null) }
@@ -425,34 +447,6 @@ private fun Modifier.stagePinkPillRim(strokeWidth: Dp = 2.dp): Modifier = drawBe
         cornerRadius = CornerRadius((size.height / 2f - half).coerceAtLeast(0f)),
         style = Stroke(stroke),
     )
-}
-
-/**
- * Custom 버전15: the pill checkbox on a subtitle/audio track row — an empty rounded pill outline
- * when unselected, and a filled pill ringed in purple→pink with a mint ✓ when selected.
- */
-@Composable
-private fun TrackCheckPill(checked: Boolean, pressed: Boolean) {
-    val palette = LocalStagePalette.current
-    val accent = stageAccent
-    val shape = RoundedCornerShape(50)
-    val outline = if (pressed) accent.onAccent.copy(alpha = 0.7f) else palette.dim.copy(alpha = 0.65f)
-    Box(
-        Modifier
-            .size(width = 36.dp, height = 26.dp)
-            .clip(shape)
-            .then(
-                when {
-                    pressed -> Modifier.background(accent.onAccent.copy(alpha = 0.16f))
-                    checked -> Modifier.background(accent.accent.copy(alpha = 0.18f))
-                    else -> Modifier
-                },
-            )
-            .then(if (checked) Modifier.stagePinkPillRim(1.75.dp) else Modifier.border(1.25.dp, outline, shape)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (checked) StageIcon(MobileIcons.Check, 17.dp, if (pressed) accent.onAccent else accent.accent)
-    }
 }
 
 /**

@@ -289,6 +289,21 @@ fun Modifier.stageFocusRim(radius: Dp): Modifier {
     return drawBehind { drawInnerRing(rim, stroke.toPx(), radius.toPx()) }
 }
 
+/**
+ * Custom 버전16: the bottom navigation bar's outer rim — a clean bright lime green (연두색) instead
+ * of the pink–purple focus rim, drawn just inside the whole pill's edge.
+ */
+private val BottomBarLime = Color(0xFF9BFF6A)
+private const val BOTTOM_BAR_RIM_ALPHA = 0.80f
+private val BottomBarRimStroke = 1.75.dp
+
+@Composable
+fun Modifier.stageBottomBarRim(radius: Dp): Modifier {
+    val rim = BottomBarLime.copy(alpha = BOTTOM_BAR_RIM_ALPHA)
+    val stroke = BottomBarRimStroke
+    return drawBehind { drawInnerRing(rim, stroke.toPx(), radius.toPx()) }
+}
+
 /** The same quiet rim just outside a shape (posters sit in a grid; their ring lives in the gap). */
 @Composable
 fun Modifier.stageFocusRing(radius: Dp): Modifier {

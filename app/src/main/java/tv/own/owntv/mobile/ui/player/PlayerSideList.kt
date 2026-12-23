@@ -102,7 +102,7 @@ internal fun PlayerSideListPanel(
     val scope = rememberCoroutineScope()
     // Closing the side list also takes its poster preview away.
     DisposableEffect(Unit) { onDispose { onPreview(null) } }
-    // Custom 버전15: the category header is its own pill above the list pane, with a small gap.
+    // Custom 버전16: the category header pill is gone, so the list pane starts cleanly at the top.
     Column(
         modifier
             // Every pointer event inside the panel — down, drag, up — counts as use: the shell's
@@ -128,72 +128,27 @@ internal fun PlayerSideListPanel(
 }
 
 /**
- * Custom 버전15: the header pill on top and, under a small gap, the scrolling list pane. The pane keeps
- * the colourless glass of the player's chrome (a little more solid so rows read over a bright scene).
+ * Custom 버전15/16: the scrolling list pane only. The floating yellow title pill above it is gone for
+ * every category (live channels, series episodes, films) — the player's centred title already names
+ * what is playing — so the list box starts cleanly at the top of the side panel. The pane keeps the
+ * colourless glass of the player's chrome (a little more solid so rows read over a bright scene).
  */
 @Composable
 private fun SidePanel(
-    title: String,
-    subtitle: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        SideHeaderPill(title, subtitle)
-        Spacer(Modifier.height(8.dp))
-        val shape = RoundedCornerShape(20.dp)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(shape)
-                .playerSidePane(shape)
-                // Taps on the panel's empty space stay in the panel instead of reaching the picture,
-                // where they would toggle the controls (and the panel with them) off.
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .padding(vertical = 8.dp),
-            content = content,
-        )
-    }
-}
-
-/**
- * Custom 버전15: the floating category header pill — warm yellow, larger and centred, over the
- * player's glass with a thin yellow rim so it reads clearly over bright scenes.
- */
-@Composable
-private fun SideHeaderPill(title: String, subtitle: String? = null) {
-    val headerColor = Color(0xFFFFD54F)
-    val shape = RoundedCornerShape(999.dp)
-    Row(
+    val shape = RoundedCornerShape(20.dp)
+    Box(
         Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp)
+            .fillMaxSize()
             .clip(shape)
             .playerSidePane(shape)
-            .border(1.dp, headerColor.copy(alpha = 0.45f), shape)
-            .padding(horizontal = 18.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            title,
-            style = stageText(17.5f, 800).copy(textAlign = TextAlign.Center),
-            color = headerColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        subtitle?.let {
-            Text(
-                it,
-                style = stageText(14.5f, 700),
-                color = headerColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 6.dp),
-            )
-        }
-    }
+            // Taps on the panel's empty space stay in the panel instead of reaching the picture,
+            // where they would toggle the controls (and the panel with them) off.
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .padding(vertical = 8.dp),
+        content = content,
+    )
 }
 
 /**
@@ -302,15 +257,12 @@ private fun LiveSideBody(
         value = runCatching { tuner.nowProgrammes(channels) }.getOrDefault(emptyMap())
     }
     if (channels.isEmpty()) {
-        SidePanel(title = stringResource(R.string.content_channel_overlay_title)) {
+        SidePanel {
             SideEmpty(stringResource(R.string.content_no_channels_here))
         }
         return
     }
-    SidePanel(
-        title = stringResource(R.string.content_channel_overlay_title),
-        subtitle = channels.size.takeIf { it > 0 }?.toString(),
-    ) {
+    SidePanel {
     LazyColumn(Modifier.fillMaxSize()) {
         items(channels, key = { it.id }) { ch ->
             // Custom 버전15: live TV keeps single-tap switching (the owner prefers it: "실시간은
@@ -397,7 +349,7 @@ private fun EpisodeSideBody(
         value = true to (if (seriesId == null) null else runCatching { vodTuner.sideShow(seriesId) }.getOrNull())
     }
     if (!state.first) {
-        SidePanel(title = film.title) {
+        SidePanel {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
             }
@@ -411,7 +363,7 @@ private fun EpisodeSideBody(
     // Custom 버전15: the row the highlight sits on; starts at the playing episode.
     var highlightedId by remember(film.itemId) { mutableStateOf(film.itemId) }
     if (show == null || show.episodes.isEmpty()) {
-        SidePanel(title = film.title) {
+        SidePanel {
             SideEmpty(stringResource(R.string.player_side_episodes_empty))
         }
         return
@@ -421,7 +373,7 @@ private fun EpisodeSideBody(
     }
     val activeSeason = pickedSeason?.takeIf { it in seasons } ?: currentSeason ?: seasons.firstOrNull()
     val listed = remember(show.episodes, activeSeason) { show.episodes.filter { it.seasonNumber == activeSeason } }
-    SidePanel(title = show.name, subtitle = stringResource(R.string.content_episodes)) {
+    SidePanel {
     Column(Modifier.fillMaxSize()) {
     if (seasons.size > 1) {
         Row(
@@ -517,25 +469,23 @@ private fun MovieSideBody(
         value = runCatching { vodTuner.sideMovies(film.categoryId) }.getOrNull()
     }
     if (loaded == null) {
-        SidePanel(title = film.title) {
+        SidePanel {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
             }
         }
         return
     }
-    val categoryName = loaded?.first
     val movies = loaded?.second.orEmpty()
-    val headerTitle = categoryName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.player_side_movies_title)
     if (movies.isEmpty()) {
-        SidePanel(title = headerTitle) {
+        SidePanel {
             SideEmpty(stringResource(R.string.content_no_movies_here))
         }
         return
     }
     // Custom 버전15: the film the highlight sits on; starts at the playing one.
     var highlightedId by remember(film.itemId) { mutableStateOf(film.itemId) }
-    SidePanel(title = headerTitle, subtitle = movies.size.takeIf { it > 0 }?.toString()) {
+    SidePanel {
     LazyColumn(Modifier.fillMaxSize()) {
         items(movies, key = { it.id }) { movie ->
             // Custom 버전15: the highlight may sit on another film than the one playing.

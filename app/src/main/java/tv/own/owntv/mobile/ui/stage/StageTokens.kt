@@ -123,6 +123,13 @@ data class StageAccent(val accent: Color, val onAccent: Color, val focus: Color)
 /** The user's focus highlight, or null for "same as the accent"; provided by `MobileTheme`. */
 val LocalFocusHighlight = staticCompositionLocalOf<Color?> { null }
 
+/**
+ * Custom 버전16: true while the compact bottom-left category panel is drawing. The shared menu / header /
+ * search / chip parts read it to shrink their type, heights and paddings so more categories fit in
+ * the small floating pane without touching any other screen.
+ */
+val LocalStageCompact = staticCompositionLocalOf { false }
+
 val stageAccent: StageAccent
     @Composable
     @ReadOnlyComposable

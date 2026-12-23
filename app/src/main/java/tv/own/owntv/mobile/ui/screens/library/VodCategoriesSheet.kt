@@ -61,7 +61,7 @@ internal fun VodCategoriesSheet(
     fun countOf(key: LiveKey) = counts[key]?.takeIf { showCounts }?.let(::formatCount)
 
     val title = stringResource(R.string.content_category_browser_title)
-    // Custom 버전15: a compact bottom-left floating panel (~1/5 of the screen), clear of the bottom bar.
+    // Custom 버전15/16: a compact bottom-left floating panel (~1/5 of the screen), clear of the bottom bar.
     MobileBottomSheet(onDismissRequest = onDismiss, title = title, floatingLeft = true) {
         StageSheetHeader(
             title = title,
@@ -71,10 +71,11 @@ internal fun VodCategoriesSheet(
             value = query,
             onValueChange = { query = it },
             placeholder = stringResource(R.string.content_search_categories),
-            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
         )
-        // `max-height: 700px` of an 887 dp frame, less the header and the search above.
-        val listMax = (windowHeightDp() * 0.79f).dp - 141.dp
+        // Custom 버전16: the compact panel is capped at 62% of the screen height and its header, search
+        // and handle take ~100 dp, so the list scrolls within what is left.
+        val listMax = (windowHeightDp() * 0.62f).dp - 100.dp
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = listMax)) {
             items(shownFixed, key = { it.key.toString() }) { c ->
                 StageMenuItem(
