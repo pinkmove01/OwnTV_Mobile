@@ -1,16 +1,20 @@
 package tv.own.owntv.mobile.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -90,13 +94,9 @@ internal fun PlayerSideListPanel(
     vodTuner: VodTuner = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(20.dp)
-    Box(
+    // Custom 버전15: the category header is its own pill above the list pane, with a small gap.
+    Column(
         modifier
-            .clip(shape)
-            // Colourless glass of the player's chrome, a little more solid so rows read over a
-            // bright scene (black 0.40, white 0.16 rim — 버전05's tones).
-            .playerSidePane(shape)
             // Every pointer event inside the panel — down, drag, up — counts as use: the shell's
             // 3-second auto-hide timer restarts on it and holds still while the finger is down.
             .pointerInput(Unit) {
@@ -109,28 +109,61 @@ internal fun PlayerSideListPanel(
                         onInteraction()
                     }
                 }
-            }
-            // Taps on the panel's empty space stay in the panel instead of reaching the picture,
-            // where they would toggle the controls (and the panel with them) off.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            .padding(vertical = 8.dp),
+            },
     ) {
-        Column(Modifier.fillMaxSize()) {
-            when {
-                channel != null -> LiveSideBody(channel, liveChannels, tuner, scope)
-                film != null && film.mediaType == MediaType.EPISODE -> EpisodeSideBody(film, vodTuner, scope, onInteraction)
-                film != null && film.mediaType == MediaType.MOVIE -> MovieSideBody(film, vodTuner, scope, onInteraction)
-            }
+        when {
+            channel != null -> LiveSideBody(channel, liveChannels, tuner, scope)
+            film != null && film.mediaType == MediaType.EPISODE -> EpisodeSideBody(film, vodTuner, scope, onInteraction)
+            film != null && film.mediaType == MediaType.MOVIE -> MovieSideBody(film, vodTuner, scope, onInteraction)
         }
     }
 }
 
-/** Custom 버전15: the side panel's header — warm yellow, larger, centred over the list. */
+/**
+ * Custom 버전15: the header pill on top and, under a small gap, the scrolling list pane. The pane keeps
+ * the colourless glass of the player's chrome (a little more solid so rows read over a bright scene).
+ */
 @Composable
-private fun SideHeader(title: String, subtitle: String? = null) {
+private fun SidePanel(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        SideHeaderPill(title, subtitle)
+        Spacer(Modifier.height(8.dp))
+        val shape = RoundedCornerShape(20.dp)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(shape)
+                .playerSidePane(shape)
+                // Taps on the panel's empty space stay in the panel instead of reaching the picture,
+                // where they would toggle the controls (and the panel with them) off.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(vertical = 8.dp),
+            content = content,
+        )
+    }
+}
+
+/**
+ * Custom 버전15: the floating category header pill — warm yellow, larger and centred, over the
+ * player's glass with a thin yellow rim so it reads clearly over bright scenes.
+ */
+@Composable
+private fun SideHeaderPill(title: String, subtitle: String? = null) {
     val headerColor = Color(0xFFFFD54F)
+    val shape = RoundedCornerShape(999.dp)
     Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, bottom = 6.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp)
+            .clip(shape)
+            .playerSidePane(shape)
+            .border(1.dp, headerColor.copy(alpha = 0.45f), shape)
+            .padding(horizontal = 18.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -206,15 +239,17 @@ private fun LiveSideBody(
     val now by produceState(emptyMap<Long, XtEpgEntry>(), channels) {
         value = runCatching { tuner.nowProgrammes(channels) }.getOrDefault(emptyMap())
     }
-    SideHeader(
-        title = stringResource(R.string.content_channel_overlay_title),
-        subtitle = channels.size.takeIf { it > 0 }?.toString(),
-    )
     if (channels.isEmpty()) {
-        SideEmpty(stringResource(R.string.content_no_channels_here))
+        SidePanel(title = stringResource(R.string.content_channel_overlay_title)) {
+            SideEmpty(stringResource(R.string.content_no_channels_here))
+        }
         return
     }
     var highlightedId by remember(channel.id) { mutableStateOf(channel.id) }
+    SidePanel(
+        title = stringResource(R.string.content_channel_overlay_title),
+        subtitle = channels.size.takeIf { it > 0 }?.toString(),
+    ) {
     LazyColumn(Modifier.fillMaxSize()) {
         items(channels, key = { it.id }) { ch ->
             // Custom 버전15: the highlight may sit on another channel than the one playing.
@@ -286,6 +321,7 @@ private fun LiveSideBody(
             }
         }
     }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -304,8 +340,10 @@ private fun EpisodeSideBody(
         value = true to (if (seriesId == null) null else runCatching { vodTuner.sideShow(seriesId) }.getOrNull())
     }
     if (!state.first) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+        SidePanel(title = film.title) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+            }
         }
         return
     }
@@ -316,8 +354,9 @@ private fun EpisodeSideBody(
     // Custom 버전15: the row the highlight sits on; starts at the playing episode.
     var highlightedId by remember(film.itemId) { mutableStateOf(film.itemId) }
     if (show == null || show.episodes.isEmpty()) {
-        SideHeader(title = film.title)
-        SideEmpty(stringResource(R.string.player_side_episodes_empty))
+        SidePanel(title = film.title) {
+            SideEmpty(stringResource(R.string.player_side_episodes_empty))
+        }
         return
     }
     val seasons = remember(show.episodes) {
@@ -325,7 +364,8 @@ private fun EpisodeSideBody(
     }
     val activeSeason = pickedSeason?.takeIf { it in seasons } ?: currentSeason ?: seasons.firstOrNull()
     val listed = remember(show.episodes, activeSeason) { show.episodes.filter { it.seasonNumber == activeSeason } }
-    SideHeader(title = show.name, subtitle = stringResource(R.string.content_episodes))
+    SidePanel(title = show.name, subtitle = stringResource(R.string.content_episodes)) {
+    Column(Modifier.fillMaxSize()) {
     if (seasons.size > 1) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp),
@@ -392,6 +432,8 @@ private fun EpisodeSideBody(
             }
         }
     }
+    }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -409,23 +451,25 @@ private fun MovieSideBody(
         value = runCatching { vodTuner.sideMovies(film.categoryId) }.getOrNull()
     }
     if (loaded == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+        SidePanel(title = film.title) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+            }
         }
         return
     }
     val categoryName = loaded?.first
     val movies = loaded?.second.orEmpty()
-    SideHeader(
-        title = categoryName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.player_side_movies_title),
-        subtitle = movies.size.takeIf { it > 0 }?.toString(),
-    )
+    val headerTitle = categoryName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.player_side_movies_title)
     if (movies.isEmpty()) {
-        SideEmpty(stringResource(R.string.content_no_movies_here))
+        SidePanel(title = headerTitle) {
+            SideEmpty(stringResource(R.string.content_no_movies_here))
+        }
         return
     }
     // Custom 버전15: the film the highlight sits on; starts at the playing one.
     var highlightedId by remember(film.itemId) { mutableStateOf(film.itemId) }
+    SidePanel(title = headerTitle, subtitle = movies.size.takeIf { it > 0 }?.toString()) {
     LazyColumn(Modifier.fillMaxSize()) {
         items(movies, key = { it.id }) { movie ->
             // Custom 버전15: the highlight may sit on another film than the one playing.
@@ -462,5 +506,6 @@ private fun MovieSideBody(
                 }
             }
         }
+    }
     }
 }
