@@ -30,7 +30,6 @@ import tv.own.owntv.core.database.dao.MovieDao
 import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.database.dao.ProgressDao
 import tv.own.owntv.core.database.dao.SeriesDao
-import tv.own.owntv.core.database.dao.SeriesSortOrderDao
 import tv.own.owntv.core.database.dao.resolveExistingProfileId
 import tv.own.owntv.core.database.entity.DownloadEntity
 import tv.own.owntv.core.database.entity.EpisodeEntity
@@ -71,7 +70,8 @@ class DetailViewModel(
     private val seriesRepository: SeriesRepository,
     private val downloadManager: DownloadManager,
     private val tuner: VodTuner,
-    private val seriesSortOrderDao: SeriesSortOrderDao,
+    /** Custom 버전22: the global `에피소드 순서` choice shared by every series. */
+    private val episodeOrder: EpisodeOrderStore,
     private val metadata: MetadataRepository,
     private val subtitleController: SubtitleController,
     private val customize: CustomizationStore,
@@ -179,26 +179,21 @@ class DetailViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
-     * How this show's seasons and episodes are presented. Persisted per profile and per series in the
-     * database the TV app writes too, so a show reversed on the television opens reversed here.
+     * How seasons and episodes are presented. Custom 버전22: ONE setting for every series
+     * ([EpisodeOrderStore]) instead of a value remembered per series — a per-series row an earlier
+     * build left in the database is not read: the global choice wins.
      *
      * Presentation only: playing on from one episode to the next always follows episode order.
      */
     data class SeriesOrder(val seasonsDescending: Boolean = false, val episodesDescending: Boolean = false)
 
-    val order: StateFlow<SeriesOrder> = combine(target, profileId) { t, pid -> t to pid }
-        .flatMapLatest { (t, pid) ->
-            if (t?.tab != LibraryTab.SERIES || pid < 0) flowOf(null) else seriesSortOrderDao.observe(pid, t.id)
-        }
-        .map { row -> row?.let { SeriesOrder(it.seasonsDescending, it.episodesDescending) } ?: SeriesOrder() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SeriesOrder())
+    val order: StateFlow<SeriesOrder> =
+        combine(episodeOrder.seasonsDescending, episodeOrder.episodesDescending) { seasons, episodes ->
+            SeriesOrder(seasons, episodes)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SeriesOrder())
 
     fun setOrder(seasonsDescending: Boolean, episodesDescending: Boolean) {
-        val t = target.value ?: return
-        viewModelScope.launch {
-            val pid = profileId.value.takeIf { it >= 0 } ?: return@launch
-            seriesSortOrderDao.setOrder(pid, t.id, seasonsDescending, episodesDescending)
-        }
+        episodeOrder.setOrder(seasonsDescending, episodesDescending)
     }
 
     /** The seasons this show actually has episodes for, in the order the user chose — Specials
@@ -287,10 +282,9 @@ class DetailViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** "Hide watched" for the episode list. Off on every open, exactly as on the television. */
-    private val _hideWatched = MutableStateFlow(false)
-    val hideWatched: StateFlow<Boolean> = _hideWatched
-    fun setHideWatched(value: Boolean) { _hideWatched.value = value }
+    /** "Hide watched" for the episode list — Custom 버전22: global and remembered, like [order]. */
+    val hideWatched: StateFlow<Boolean> = episodeOrder.hideWatched
+    fun setHideWatched(value: Boolean) { episodeOrder.setHideWatched(value) }
 
     /**
      * Point the screen at an item. For a show this also fetches the episode list if the provider has

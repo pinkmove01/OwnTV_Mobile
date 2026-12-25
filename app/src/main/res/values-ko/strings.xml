@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Custom build (버전22): the `에피소드 순서` sheet is now ONE setting for every series, so its
+         hint no longer says it is remembered for this series. Overrides core's values-ko string
+         (app resources win over the library's for the same qualifier). Korean-only on purpose. -->
+    <string name="content_episode_order_hint">모든 시리즈에 공통 적용됩니다</string>
+</resources>

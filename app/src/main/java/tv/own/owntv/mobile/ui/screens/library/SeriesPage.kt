@@ -797,7 +797,10 @@ private fun episodeLine(aired: String?, durationSecs: Long?, secondsLeft: Long?,
     if (watched) stringResource(R.string.content_episode_watched) else null,
 ).joinToString(stringResource(R.string.content_epg_bits_separator))
 
-/** Seasons and episodes each oldest or newest first, remembered for this series, and Hide watched. */
+/**
+ * Seasons and episodes each oldest or newest first, and Hide watched — Custom 버전22: ONE global
+ * choice for every series ([EpisodeOrderStore]), which is why the hint says 모든 시리즈에 공통 적용됩니다.
+ */
 @Composable
 private fun EpisodeOrderSheet(
     order: DetailViewModel.SeriesOrder,

@@ -368,6 +368,31 @@ fun MobileNavHost(
                     }
                 }
             }
+            // Custom 버전22: the player's bottom-bar `홈` tool — end playback cleanly and land
+            // straight on Home with the back stack wiped (the same wipe the screen-off does, so no
+            // tab tap can bring a dead player back). The stop runs in the DisposableEffect below.
+            val goHome: () -> Unit = {
+                if (!closing.value) {
+                    closing.value = true
+                    miniRequested.value = false
+                    navController.navigate(MobileDestination.HOME.route) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+            // Custom 버전22: the left list's 🔍 — end playback cleanly and open Search in place of
+            // the player; Back from Search returns to whatever was under the player.
+            val goSearch: () -> Unit = {
+                if (!closing.value) {
+                    closing.value = true
+                    miniRequested.value = false
+                    navController.navigate(SEARCH_ROUTE) {
+                        popUpTo(PLAYER_ROUTE) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
             // The stream is stopped here rather than inside `close`: this runs in the apply pass that
             // takes the player page off the screen, and the posted stop then runs after it — the
             // SurfaceView has detached, so the engine stops without racing the surface teardown.
@@ -386,7 +411,7 @@ fun MobileNavHost(
                     onClose = close,
                 )
             } else {
-                PlayerScreen(onExit = minimize, onClose = close)
+                PlayerScreen(onExit = minimize, onClose = close, onHome = goHome, onSearch = goSearch)
             }
         }
         page(

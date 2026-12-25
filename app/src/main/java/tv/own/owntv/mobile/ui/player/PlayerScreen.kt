@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,6 +58,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -147,6 +149,10 @@ fun PlayerScreen(
     onExit: () -> Unit,
     /** Back / the player's own Back button: ends playback and closes the page (no mini player). */
     onClose: () -> Unit = onExit,
+    /** Custom 버전22: the bottom bar's `홈` tool — ends playback and clears the back stack to Home. */
+    onHome: () -> Unit = onClose,
+    /** Custom 버전22: the left list's `🔍` — ends playback and opens the Search screen. */
+    onSearch: () -> Unit = onClose,
     modifier: Modifier = Modifier,
     tuner: LiveTuner = koinInject(),
     vodTuner: VodTuner = koinInject(),
@@ -380,6 +386,13 @@ fun PlayerScreen(
     // and the key together, must not close two pages or stop a stream started afterwards.
     val closing = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val stopAndExit: () -> Unit = { if (closing.compareAndSet(false, true)) onClose() }
+    // Custom 버전22: the two leaving tools that end playback and land somewhere new — the bottom
+    // bar's `홈` and the left list's `🔍`. Mono one way, exactly like Back (same guard).
+    val stopAndHome: () -> Unit = { if (closing.compareAndSet(false, true)) onHome() }
+    val stopAndSearch: () -> Unit = { if (closing.compareAndSet(false, true)) onSearch() }
+    // Custom 버전22: the chrome's measured bounds (written by PlayerControls), so the loading poster
+    // and the side list's preview card can be placed against the real docks and centre capsule.
+    val layoutMetrics = remember { PlayerLayoutMetrics() }
 
     // A one-stream playlist a download was using: core has paused the download and asks what next.
     // Dismissing is watching — the picture is already on and the download stays paused.
@@ -965,6 +978,10 @@ fun PlayerScreen(
             PlayerPosterLoader(
                 posterUrl = posterUrl,
                 title = posterTitle,
+                // Custom 버전22: centred over the transport capsule (together with the side panel's
+                // room) and placed right above it, never over it.
+                startInset = controlsStartInset,
+                layoutMetrics = layoutMetrics,
                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = posterAlpha.value },
             )
         }
@@ -1036,6 +1053,10 @@ fun PlayerScreen(
                 isLive && (atLiveEdge || hasLocalCopy) && channel?.drmConfig == null
             },
             onBack = stopAndExit,
+            // Custom 버전22: the bottom bar's `홈` tool.
+            onHome = stopAndHome,
+            // Custom 버전22: the measured docks, for the loading poster and the preview card.
+            layoutMetrics = layoutMetrics,
             onGoLive = tuner::goToLive,
             onScrubLive = tuner::scrubLive,
             onSkipLive = tuner::skipLive.takeIf { archiveWindowSec > 0 },
@@ -1153,6 +1174,8 @@ fun PlayerScreen(
                 onTouch = { sidePanelTouchHeld.value = it },
                 onInteraction = { sidePanelInteraction.intValue++ },
                 onPreview = { sidePreview = it },
+                // Custom 버전22: the list's 🔍 — ends playback and opens Search.
+                onSearch = stopAndSearch,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
@@ -1178,6 +1201,37 @@ fun PlayerScreen(
                 } else {
                     (sidePanelWidth * 0.62f).coerceIn(120.dp, 190.dp)
                 }
+                // Custom 버전22: dead centre of the band between the top dock's bottom edge and the
+                // bottom dock's top edge — the real, measured docks ([PlayerLayoutMetrics]), so the
+                // card clears both the top dock (its `<` button included) and the bottom seek dock.
+                // Unmeasured (first frame) keeps the old dp paddings.
+                val previewHeight = previewWidth * 1.5f
+                val previewDensity = LocalDensity.current
+                val previewTop = run {
+                    val topPx = layoutMetrics.topDockBottomPx
+                    val bottomPx = layoutMetrics.bottomDockTopPx
+                    if (topPx <= 0 || bottomPx <= topPx) return@run null
+                    val bandTop = with(previewDensity) { topPx.toDp() }
+                    val bandBottom = with(previewDensity) { bottomPx.toDp() }
+                    val gap = 4.dp
+                    val centred = (bandTop + bandBottom) / 2 - previewHeight / 2
+                    val lowest = (bandBottom - previewHeight - gap).coerceAtLeast(bandTop + gap)
+                    centred.coerceIn(bandTop + gap, lowest)
+                }
+                val previewPlacement = if (previewTop != null) {
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 10.dp + sidePanelWidth + 8.dp)
+                        .offset(y = previewTop)
+                } else {
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(
+                            start = 10.dp + sidePanelWidth + 8.dp,
+                            top = if (phonePreview) (if (sidewaysPreview) 68.dp else 58.dp) else 72.dp,
+                            bottom = if (phonePreview) (if (sidewaysPreview) 122.dp else 150.dp) else 132.dp,
+                        )
+                }
                 SidePreviewCard(
                     preview = preview,
                     onPlay = {
@@ -1191,13 +1245,7 @@ fun PlayerScreen(
                             }
                         }
                     },
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(
-                            start = 10.dp + sidePanelWidth + 8.dp,
-                            top = if (phonePreview) (if (sidewaysPreview) 68.dp else 58.dp) else 72.dp,
-                            bottom = if (phonePreview) (if (sidewaysPreview) 122.dp else 150.dp) else 132.dp,
-                        )
+                    modifier = previewPlacement
                         .width(previewWidth)
                         .aspectRatio(2f / 3f),
                 )

@@ -4,6 +4,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import tv.own.owntv.mobile.ui.screens.library.DetailViewModel
+import tv.own.owntv.mobile.ui.screens.library.EpisodeOrderStore
 import tv.own.owntv.mobile.ui.screens.library.LibraryViewModel
 import tv.own.owntv.mobile.ui.screens.library.VodTuner
 
@@ -41,6 +42,9 @@ val libraryModule = module {
             downloadPlayback = get(),
         )
     }
+    // Custom 버전22: the global `에피소드 순서` choice (seasons/episodes order + hide watched),
+    // shared by every series page.
+    single { EpisodeOrderStore(androidContext()) }
     viewModelOf(::LibraryViewModel)
     viewModelOf(::DetailViewModel)
 }

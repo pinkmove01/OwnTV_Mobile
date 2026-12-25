@@ -32,6 +32,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -75,6 +78,21 @@ import java.text.NumberFormat
 /** The pickers the tool bar opens. Each one is a sheet; each one also has a gesture. */
 enum class PlayerSheet {
     VOLUME, BRIGHTNESS, SUBTITLES, SUBTITLE_SEARCH, SUBTITLE_FOLDER, AUDIO, ASPECT, QUALITY, SPEED, INFO, CHANNELS, CATCHUP, SLEEP_TIMER,
+}
+
+/**
+ * Custom 버전22: where the player's chrome actually sits (px, in the player's root box), written by
+ * [PlayerControls] as it lays out, so the loading poster and the left list's preview card can be
+ * placed against the real docks and the centre transport capsule instead of guessed dp constants.
+ * `0` means "not measured yet" (first frame, or the controls were never shown).
+ */
+class PlayerLayoutMetrics {
+    /** Bottom edge of the top title dock. */
+    var topDockBottomPx by mutableIntStateOf(0)
+    /** Top edge of the bottom seek/tools dock. */
+    var bottomDockTopPx by mutableIntStateOf(0)
+    /** Top edge of the centre play/pause transport capsule. */
+    var capsuleTopPx by mutableIntStateOf(0)
 }
 
 /**
@@ -143,6 +161,10 @@ fun PlayerControls(
      */
     onToggleLiveEngine: (() -> Unit)? = null,
     onBack: () -> Unit,
+    /** Custom 버전22: the `홈` tool — ends playback and goes straight to the Home screen. */
+    onHome: () -> Unit = onBack,
+    /** Custom 버전22: the measured chrome bounds, so the loading poster / preview card can clear it. */
+    layoutMetrics: PlayerLayoutMetrics = remember { PlayerLayoutMetrics() },
     onGoLive: () -> Unit,
     onScrubLive: (deltaSec: Int) -> Unit,
     /** The saved copy's holes, for the live bar. */
@@ -207,6 +229,10 @@ fun PlayerControls(
             Column(
                 Modifier
                     .align(Alignment.TopCenter)
+                    // Custom 버전22: tell the loading poster where this dock ends so it never lands here.
+                    .onGloballyPositioned { coords ->
+                        layoutMetrics.topDockBottomPx = (coords.positionInParent().y + coords.size.height).toInt()
+                    }
                     .fillMaxWidth()
                     // Custom 버전09: laid out in the room left of the left list panel.
                     .padding(start = startInset)
@@ -249,12 +275,22 @@ fun PlayerControls(
                 onChannelPrevious = onChannelPrevious,
                 onChannelNext = onChannelNext,
                 // Custom 버전09: padded on the start so its centre is the centre of what is left.
-                modifier = Modifier.align(Alignment.Center).padding(start = startInset),
+                // Custom 버전22: report the capsule's top edge for the loading poster above it.
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .onGloballyPositioned { coords ->
+                        layoutMetrics.capsuleTopPx = coords.positionInParent().y.toInt()
+                    }
+                    .padding(start = startInset),
             )
 
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
+                    // Custom 버전22: the bottom dock's top edge, for the preview card's centring.
+                    .onGloballyPositioned { coords ->
+                        layoutMetrics.bottomDockTopPx = coords.positionInParent().y.toInt()
+                    }
                     .fillMaxWidth()
                     // Custom 버전09: laid out in the room left of the left list panel.
                     .padding(start = startInset)
@@ -276,6 +312,7 @@ fun PlayerControls(
                     }
                     ToolBar(
                         onBack = onBack,
+                        onHome = onHome,
                         onOpenSheet = onOpenSheet,
                     )
                 }
@@ -752,18 +789,22 @@ private fun LiveBar(
 }
 
 /**
- * Custom 버전13: the player's bottom tools are just four large buttons, in this fixed order —
+ * Custom 버전13: the player's bottom tools are just the large buttons, in this fixed order —
  * subtitles (CC), the audio track (drawn with the volume glyph), the aspect ratio, and exit (the
  * window-back glyph alone, no word). Every other control the bar used to carry (volume, brightness,
  * speed, favourite, engine, mini player, audio-only, sleep timer, info, catch-up, recording,
  * multiview, sources, previous channel, report) is gone from the bottom bar at the owner's request
  * ("플레이어 아래창 아이콘 몇개빼자 … 자막-오디오 트랙-화면비-나가기 순이야 아이콘 크기좀 키우고
- * 나가기는 아이콘만 쓰자"); the transport row, the seek bar and the times stay untouched. The four
+ * 나가기는 아이콘만 쓰자"); the transport row, the seek bar and the times stay untouched. The buttons
  * sit evenly across the dock, which keeps the left list panel's startInset padding from the shell.
+ * Custom 버전22: a `홈` house glyph joins at the far left — `홈 | 자막 | 오디오 | 화면비 | 나가기`
+ * (five, same 48 dp box, 28 dp glyph and colour as the rest). It ends playback cleanly and wipes
+ * the back stack to land straight on Home.
  */
 @Composable
 private fun ToolBar(
     onBack: () -> Unit,
+    onHome: () -> Unit,
     onOpenSheet: (PlayerSheet) -> Unit,
 ) {
     Row(
@@ -771,6 +812,12 @@ private fun ToolBar(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Custom 버전22: 홈 — stop playback and go straight to the Home screen.
+        PlayerBarButton(
+            icon = MobileIcons.Home,
+            label = stringResource(R.string.common_nav_home),
+            onClick = onHome,
+        )
         // Custom 버전20: the leftmost tool is a Korean `자막` text button (as on TV버전05) instead
         // of the [CC] glyph — the same 48 dp box, height and colour as the three beside it.
         PlayerBarButton(

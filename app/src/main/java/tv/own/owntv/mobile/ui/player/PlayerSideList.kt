@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -56,6 +58,7 @@ import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.parser.XtEpgEntry
 import tv.own.owntv.mobile.R
 import tv.own.owntv.mobile.ui.components.ChannelLogoImage
+import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.screens.library.VodPlayback
 import tv.own.owntv.mobile.ui.screens.library.VodTuner
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
@@ -96,6 +99,8 @@ internal fun PlayerSideListPanel(
     onInteraction: () -> Unit = {},
     /** Custom 버전15: the poster preview for the highlighted (not yet playing) film/episode. */
     onPreview: (SidePreview?) -> Unit = {},
+    /** Custom 버전22: the list header's 🔍 — ends playback and opens the Search screen. */
+    onSearch: () -> Unit = {},
     tuner: LiveTuner = koinInject(),
     vodTuner: VodTuner = koinInject(),
 ) {
@@ -120,9 +125,9 @@ internal fun PlayerSideListPanel(
             },
     ) {
         when {
-            channel != null -> LiveSideBody(channel, liveChannels, tuner, scope)
-            film != null && film.mediaType == MediaType.EPISODE -> EpisodeSideBody(film, vodTuner, scope, onInteraction, onPreview)
-            film != null && film.mediaType == MediaType.MOVIE -> MovieSideBody(film, vodTuner, scope, onInteraction, onPreview)
+            channel != null -> LiveSideBody(channel, liveChannels, tuner, scope, onSearch)
+            film != null && film.mediaType == MediaType.EPISODE -> EpisodeSideBody(film, vodTuner, scope, onInteraction, onPreview, onSearch)
+            film != null && film.mediaType == MediaType.MOVIE -> MovieSideBody(film, vodTuner, scope, onInteraction, onPreview, onSearch)
         }
     }
 }
@@ -149,6 +154,36 @@ private fun SidePanel(
             .padding(vertical = 8.dp),
         content = content,
     )
+}
+
+/**
+ * Custom 버전22: the list pane's title line — the show's name, the category or `채널` on the left,
+ * and a 🔍 search button at its right end. The title takes the remaining width on one ellipsised
+ * line, so a long name never touches the icon. Tapping 🔍 ends playback cleanly and opens Search.
+ */
+@Composable
+private fun SidePanelHeader(title: String, onSearch: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = stageText(13f, 800),
+            color = OnVideo,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onSearch, modifier = Modifier.size(36.dp)) {
+            Icon(
+                MobileIcons.Search,
+                contentDescription = stringResource(R.string.search_title),
+                tint = OnVideo,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
 }
 
 /**
@@ -252,6 +287,7 @@ private fun LiveSideBody(
     channels: List<ChannelEntity>,
     tuner: LiveTuner,
     scope: kotlinx.coroutines.CoroutineScope,
+    onSearch: () -> Unit,
 ) {
     val now by produceState(emptyMap<Long, XtEpgEntry>(), channels) {
         value = runCatching { tuner.nowProgrammes(channels) }.getOrDefault(emptyMap())
@@ -263,7 +299,9 @@ private fun LiveSideBody(
         return
     }
     SidePanel {
-    LazyColumn(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+    SidePanelHeader(stringResource(R.string.player_channel_label), onSearch)
+    LazyColumn(Modifier.weight(1f)) {
         items(channels, key = { it.id }) { ch ->
             // Custom 버전15: live TV keeps single-tap switching (the owner prefers it: "실시간은
             // 한번누르면 대기 하고 한번더 누르면플레이 하지마 이건 지금이 좋아").
@@ -330,6 +368,7 @@ private fun LiveSideBody(
         }
     }
     }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -343,6 +382,7 @@ private fun EpisodeSideBody(
     scope: kotlinx.coroutines.CoroutineScope,
     onInteraction: () -> Unit,
     onPreview: (SidePreview?) -> Unit,
+    onSearch: () -> Unit,
 ) {
     val seriesId = film.seriesId
     val state by produceState<Pair<Boolean, VodTuner.SideShow?>>(false to null, seriesId) {
@@ -375,6 +415,7 @@ private fun EpisodeSideBody(
     val listed = remember(show.episodes, activeSeason) { show.episodes.filter { it.seasonNumber == activeSeason } }
     SidePanel {
     Column(Modifier.fillMaxSize()) {
+    SidePanelHeader(show.name, onSearch)
     if (seasons.size > 1) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp),
@@ -402,7 +443,7 @@ private fun EpisodeSideBody(
             }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(top = 4.dp)) {
+    LazyColumn(Modifier.weight(1f).padding(top = 4.dp)) {
         items(listed, key = { it.id }) { ep ->
             // Custom 버전15: the highlight may sit on another episode than the one playing.
             val selected = ep.id == highlightedId
@@ -464,6 +505,7 @@ private fun MovieSideBody(
     scope: kotlinx.coroutines.CoroutineScope,
     onInteraction: () -> Unit,
     onPreview: (SidePreview?) -> Unit,
+    onSearch: () -> Unit,
 ) {
     val loaded by produceState<Pair<String?, List<MovieEntity>>?>(null, film.itemId, film.categoryId) {
         value = runCatching { vodTuner.sideMovies(film.categoryId) }.getOrNull()
@@ -486,7 +528,9 @@ private fun MovieSideBody(
     // Custom 버전15: the film the highlight sits on; starts at the playing one.
     var highlightedId by remember(film.itemId) { mutableStateOf(film.itemId) }
     SidePanel {
-    LazyColumn(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+    SidePanelHeader(loaded?.first ?: stringResource(R.string.common_nav_movies), onSearch)
+    LazyColumn(Modifier.weight(1f)) {
         items(movies, key = { it.id }) { movie ->
             // Custom 버전15: the highlight may sit on another film than the one playing.
             val selected = movie.id == highlightedId
@@ -529,6 +573,7 @@ private fun MovieSideBody(
                 }
             }
         }
+    }
     }
     }
 }
