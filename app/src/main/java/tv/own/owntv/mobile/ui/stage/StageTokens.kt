@@ -130,6 +130,19 @@ val LocalFocusHighlight = staticCompositionLocalOf<Color?> { null }
  */
 val LocalStageCompact = staticCompositionLocalOf { false }
 
+/**
+ * Custom 버전19: true on a phone (smallestScreenWidthDp < 600dp), provided once at the app root.
+ * Tablet layouts keep every 버전18 size; only the phone reads this to shrink type, paddings and bars.
+ */
+val LocalPhoneUi = staticCompositionLocalOf { false }
+
+/**
+ * Custom 버전19: an even tighter compact sheet — the phone's bottom-left floating category panel.
+ * Only ever true together with [LocalStageCompact] and [LocalPhoneUi], so the tablet panel and the
+ * phone's half-size subtitle/audio sheets keep the 버전16 compact sizes.
+ */
+val LocalStageTight = staticCompositionLocalOf { false }
+
 val stageAccent: StageAccent
     @Composable
     @ReadOnlyComposable
@@ -166,14 +179,20 @@ object StageRadii {
  */
 @Composable
 @ReadOnlyComposable
-fun stageText(size: Float, weight: Int, letterSpacing: TextUnit = TextUnit.Unspecified, lineHeight: Float = 1.35f) = TextStyle(
-    fontFamily = MaterialTheme.typography.bodyMedium.fontFamily,
-    fontSize = size.sp,
-    fontWeight = FontWeight(weight),
-    letterSpacing = letterSpacing,
-    lineHeight = (size * lineHeight).sp,
-    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-)
+fun stageText(size: Float, weight: Int, letterSpacing: TextUnit = TextUnit.Unspecified, lineHeight: Float = 1.35f): TextStyle {
+    // Custom 버전19: on a phone every Stage text is 8% smaller so screens are less cramped; a
+    // tablet (LocalPhoneUi false) keeps the exact 버전18 type scale.
+    val scale = if (LocalPhoneUi.current) 0.92f else 1f
+    val scaled = size * scale
+    return TextStyle(
+        fontFamily = MaterialTheme.typography.bodyMedium.fontFamily,
+        fontSize = scaled.sp,
+        fontWeight = FontWeight(weight),
+        letterSpacing = letterSpacing,
+        lineHeight = (scaled * lineHeight).sp,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
+}
 
 /** `.label` / `.grp` / `.shd`: 10.5 / 800, +0.12em, upper case (the caller upper-cases). */
 @Composable

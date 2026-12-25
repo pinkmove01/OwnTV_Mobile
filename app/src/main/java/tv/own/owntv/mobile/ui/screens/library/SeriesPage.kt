@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -92,7 +93,10 @@ import tv.own.owntv.mobile.ui.player.rememberResumeGate
 import tv.own.owntv.mobile.ui.screens.home.durationText
 import tv.own.owntv.mobile.ui.screens.home.formatRating
 import tv.own.owntv.mobile.ui.screens.home.formatYear
+import tv.own.owntv.mobile.ui.nav.windowHeightDp
+import tv.own.owntv.mobile.ui.nav.windowWidthDp
 import tv.own.owntv.mobile.ui.shell.LocalTitleChrome
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.StageTitleArt
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageButton
@@ -149,6 +153,10 @@ internal fun SeriesPage(
     val palette = LocalStagePalette.current
     val density = LocalDensity.current
     val meta = page.meta
+    // Custom 버전19: phone-responsive layout (a tablet keeps every 버전18 size).
+    val phone = LocalPhoneUi.current
+    val landscape = windowWidthDp() > windowHeightDp()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // The backdrop is the page's, drawn by the shell behind the header and the status bar (`.bdrop` 380).
     val titleChrome = LocalTitleChrome.current
@@ -162,7 +170,13 @@ internal fun SeriesPage(
 
     val estimatedTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp
     var contentTop by remember { mutableStateOf<Dp?>(null) }
-    val topGap = (CRUMB_TOP - (contentTop ?: estimatedTop)).coerceAtLeast(0.dp)
+    // Custom 버전19: on a phone the page starts higher (126 dp upright, 80 dp sideways).
+    val artTop = when {
+        !phone -> CRUMB_TOP
+        landscape -> PHONE_CRUMB_TOP_LANDSCAPE
+        else -> PHONE_CRUMB_TOP_PORTRAIT
+    }
+    val topGap = (artTop - (contentTop ?: estimatedTop)).coerceAtLeast(0.dp)
     val listState = rememberLazyListState()
     // The picture fades as the page scrolls up, so the episodes never sit over it.
     val fadePx = with(density) { 320.dp.toPx() }
@@ -248,7 +262,7 @@ internal fun SeriesPage(
             },
     ) {
         item(key = "header", contentType = "header") {
-            Column(Modifier.padding(start = 18.dp, end = 18.dp, top = topGap)) {
+            Column(Modifier.padding(start = if (phone) 14.dp else 18.dp, end = if (phone) 14.dp else 18.dp, top = topGap)) {
                 // Custom 버전10: the header is drawn once inside the branch below (beside the poster
                 // when wide, above the buttons otherwise). The extra call that used to sit here drew
                 // every series' title twice on every detail page (Favorites, dramas, variety, all).
@@ -289,11 +303,19 @@ internal fun SeriesPage(
                         // tallest child it used to push the episode list a whole poster-height below
                         // the season tab, leaving a large empty gap. Now the episodes follow the
                         // season tab directly while the poster continues beside them on the right.
-                        val posterWidth = (maxWidth * 0.24f).coerceIn(190.dp, 300.dp)
+                        // Custom 버전19: on a phone held sideways the poster is much smaller so its
+                        // whole 2:3 card fits above the bottom bar.
+                        val posterWidth = if (phone) {
+                            val barReserve = 38.dp + maxOf(6.dp, navBottom) + 6.dp + 14.dp
+                            val room = (windowHeightDp().dp - artTop - barReserve).coerceAtLeast(120.dp)
+                            (room / 1.5f * 0.82f).coerceIn(80.dp, 124.dp)
+                        } else {
+                            (maxWidth * 0.24f).coerceIn(190.dp, 300.dp)
+                        }
                         Box(Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth().padding(end = posterWidth + 24.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(end = posterWidth + if (phone) 14.dp else 24.dp)) {
                                 SeriesHeader(series, page, seasons)
-                                actionBar(Modifier.fillMaxWidth(0.72f))
+                                actionBar(Modifier.fillMaxWidth(if (phone) 1f else 0.72f))
                                 seasonBar()
                             }
                             DetailPoster(
@@ -303,22 +325,31 @@ internal fun SeriesPage(
                             )
                         }
                     } else {
-                        SeriesHeader(series, page, seasons)
-                        // Custom 버전03: on a wide screen the Play / Favourite / Download / ⋯ row takes half
-                        // the page's width, aligned left with the title (was full width across the tablet).
-                        actionBar(Modifier.fillMaxWidth(if (wide) 0.5f else 1f))
-                        if (posterUrl != null) {
-                            val posterWidth = (maxWidth * 0.44f).coerceIn(110.dp, 190.dp)
-                            // A phone (a narrow portrait window): the poster sits centred under the buttons.
-                            Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) {
-                                DetailPoster(
-                                    posterUrl = posterUrl,
-                                    title = series.name,
-                                    modifier = Modifier.width(posterWidth),
-                                )
-                            }
+                        // Custom 버전19: a real Column — header, buttons, poster and season tabs were
+                        // direct children of the BoxWithConstraints (a Box) and overlapped on a phone.
+                        // On a phone upright the poster is smaller and sits centred under the buttons.
+                        val narrowPosterWidth = if (phone) {
+                            (maxWidth * 0.30f).coerceIn(96.dp, 132.dp)
+                        } else {
+                            (maxWidth * 0.44f).coerceIn(110.dp, 190.dp)
                         }
-                        seasonBar()
+                        Column(Modifier.fillMaxWidth()) {
+                            SeriesHeader(series, page, seasons)
+                            // Custom 버전03: on a wide screen the Play / Favourite / Download / ⋯ row takes half
+                            // the page's width, aligned left with the title (was full width across the tablet).
+                            actionBar(Modifier.fillMaxWidth(if (wide && !phone) 0.5f else 1f))
+                            if (posterUrl != null) {
+                                // A phone (a narrow portrait window): the poster sits centred under the buttons.
+                                Box(Modifier.fillMaxWidth().padding(top = if (phone) 10.dp else 14.dp), contentAlignment = Alignment.Center) {
+                                    DetailPoster(
+                                        posterUrl = posterUrl,
+                                        title = series.name,
+                                        modifier = Modifier.width(narrowPosterWidth),
+                                    )
+                                }
+                            }
+                            seasonBar()
+                        }
                     }
                 }
                 if (loading && episodes.isEmpty()) {
@@ -340,7 +371,7 @@ internal fun SeriesPage(
         if (grid) {
             items(shown.chunked(2), key = { row -> "g_" + row.first().id }, contentType = { "grid" }) { row ->
                 Row(
-                    Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 2.dp),
+                    Modifier.padding(start = if (phone) 14.dp else 18.dp, end = if (phone) 14.dp else 18.dp, top = 12.dp, bottom = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     row.forEach { ep ->
@@ -372,9 +403,11 @@ internal fun SeriesPage(
                 val highlighted = ep.id == highlightedEpisodeId
                 // Custom 버전04: on a wide (tablet) screen the episode list rows take half the
                 // page's width, left-aligned with the resume button above (was full width).
+                // Custom 버전19: a phone held sideways is wide but is still a phone — its rows stay
+                // full width so title, time line and plot are never cut off.
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val wide = maxWidth >= WIDE_EPISODES_DP
-                    Box(Modifier.padding(horizontal = if (wide) 18.dp else 12.dp)) {
+                    val wide = maxWidth >= WIDE_EPISODES_DP && !phone
+                    Box(Modifier.padding(horizontal = if (wide) 18.dp else if (phone) 8.dp else 12.dp)) {
                         EpisodeRow(
                             number = episodeNumber(ep.episodeNumber),
                             title = titleOf(ep, epMeta),
@@ -448,6 +481,7 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
     val palette = LocalStagePalette.current
     val meta = page.meta
     val tmdbWins = page.tmdbWins
+    val phone = LocalPhoneUi.current
     // "Series · Crunchyroll" (`.crumb`): where it sits, the category in the accent.
     Text(
         buildAnnotatedString {
@@ -470,7 +504,7 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
             url = logo,
             contentDescription = series.name,
             onFailed = { logoFailed = true },
-            modifier = Modifier.padding(top = 6.dp).fillMaxWidth(0.85f).height(84.dp),
+            modifier = Modifier.padding(top = 6.dp).fillMaxWidth(0.85f).height(if (phone) 64.dp else 84.dp),
         )
     } else {
         Text(
@@ -636,7 +670,10 @@ private fun SeasonBar(
     }
 }
 
-/** `.chrow` 98 high: the 120 dp still (10 corners), "3. Title" 13.5 / 700, the line, two lines of plot 11 dim. */
+/**
+ * Custom 버전19: `.chrow` on a phone — 86 high with a 100 dp still, tighter padding and spacing.
+ * A tablet keeps 98 / 120 dp.
+ */
 @Composable
 private fun EpisodeRow(
     number: String,
@@ -652,16 +689,18 @@ private fun EpisodeRow(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalStagePalette.current
+    val phone = LocalPhoneUi.current
     StageRow(
         modifier = modifier,
         onClick = onClick,
         onLongClick = onLongClick,
         current = current,
-        height = 98.dp,
+        height = if (phone) 86.dp else 98.dp,
+        gap = if (phone) 9.dp else 11.dp,
     ) {
-        Column(Modifier.fillMaxSize().padding(top = 10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                StageStill(still, Modifier.width(120.dp), progress = progress, radius = 10.dp, dimmed = watched)
+        Column(Modifier.fillMaxSize().padding(top = if (phone) 8.dp else 10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 9.dp else 11.dp)) {
+                StageStill(still, Modifier.width(if (phone) 100.dp else 120.dp), progress = progress, radius = 10.dp, dimmed = watched)
                 Column(Modifier.weight(1f)) {
                     Text(
                         stringResource(R.string.content_episode_numbered, number, title),
@@ -911,6 +950,10 @@ private fun episodeNumber(n: Int): String = NumberFormat.getIntegerInstance().ap
  * the episode list are pulled up and the first episodes show without scrolling on a tablet.
  */
 private val CRUMB_TOP = 96.dp
+
+/** Custom 버전19: where the phone series page starts — upright and sideways. */
+private val PHONE_CRUMB_TOP_PORTRAIT = 126.dp
+private val PHONE_CRUMB_TOP_LANDSCAPE = 80.dp
 
 /** Custom 버전04: from this width the episode list rows take half the page (a tablet / wide window). */
 private val WIDE_EPISODES_DP = 600.dp

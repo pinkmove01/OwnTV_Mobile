@@ -67,10 +67,12 @@ import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.nav.MobileDestination
 import tv.own.owntv.mobile.ui.profiles.ProfileAvatar
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.StageRadii
 import tv.own.owntv.mobile.ui.stage.stageAccent
 import tv.own.owntv.mobile.ui.stage.stageBottomBarRim
+import tv.own.owntv.mobile.ui.stage.stageHomeTabRim
 import tv.own.owntv.mobile.ui.stage.stageClickable
 import tv.own.owntv.mobile.ui.stage.stageShadow
 import tv.own.owntv.mobile.ui.stage.stageText
@@ -318,14 +320,16 @@ fun StageNavBar(
     val shape = RoundedCornerShape(StageRadii.BottomBar)
     val searchLabel = stringResource(R.string.common_nav_search)
     val backLabel = stringResource(R.string.nav_back_label)
+    // Custom 버전19: a phone's slim bar is a little shorter and its glyphs smaller.
+    val phone = LocalPhoneUi.current
     Row(
         modifier
             .fillMaxWidth()
-            .height(if (labels) 42.dp else 37.dp)
+            .height(if (labels) (if (phone) 38.dp else 42.dp) else (if (phone) 34.dp else 37.dp))
             .glassBar(shape)
             // Custom 버전16: the whole pill's outer rim is now a clean lime green (연두색).
             .stageBottomBarRim(StageRadii.BottomBar)
-            .padding(horizontal = 3.dp),
+            .padding(horizontal = if (phone) 2.dp else 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -341,9 +345,12 @@ fun StageNavBar(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .height(if (labels) 34.dp else 30.dp)
+                        .height(if (labels) (if (phone) 30.dp else 34.dp) else (if (phone) 26.dp else 30.dp))
                         .clip(RoundedCornerShape(12.dp))
                         .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
+                        // Custom 버전19: only the Home (🏠) tab at the far left gets a mint rim; the
+                        // other tabs and the whole pill's lime outer rim are unchanged.
+                        .then(if (destination == MobileDestination.HOME) Modifier.stageHomeTabRim(12.dp) else Modifier)
                         // Custom 버전11: the selected tab keeps only its clean grey pill fill and white
                         // ink — no coloured rim on individual tabs (the rim is on the whole pill now).
                         .stageClickable(interaction, { onClick(destination) }, { onLongClick(destination) }, Role.Tab)
@@ -355,16 +362,16 @@ fun StageNavBar(
                     verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
                 ) {
                     val tint = if (on) GlassInkActive else GlassInk
-                    StageIcon(destination.icon, 18.dp, tint)
+                    StageIcon(destination.icon, if (phone) 16.dp else 18.dp, tint)
                     if (showLabel) {
                         // Any language, any text size: a two-word label may take a second line, and a label
                         // still too wide shrinks (to 7 sp) before it would cut a word (German at 130%).
                         BasicText(
                             label,
-                            style = stageText(9f, 700, lineHeight = 1f).copy(color = tint, textAlign = TextAlign.Center),
+                            style = stageText(if (phone) 8.5f else 9f, 700, lineHeight = 1f).copy(color = tint, textAlign = TextAlign.Center),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 9.sp, stepSize = 0.25.sp),
+                            autoSize = TextAutoSize.StepBased(minFontSize = if (phone) 6.5.sp else 7.sp, maxFontSize = if (phone) 8.5.sp else 9.sp, stepSize = 0.25.sp),
                             modifier = Modifier.padding(horizontal = 1.dp),
                         )
                     }
@@ -393,14 +400,14 @@ fun StageNavBar(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .height(if (labels) 34.dp else 30.dp)
+                    .height(if (labels) (if (phone) 30.dp else 34.dp) else (if (phone) 26.dp else 30.dp))
                     .clip(RoundedCornerShape(12.dp))
                     .stageClickable(interaction, onSearch, null, Role.Button)
                     .semantics { contentDescription = searchLabel },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                StageIcon(MobileIcons.Search, 18.dp, GlassInk)
+                StageIcon(MobileIcons.Search, if (phone) 16.dp else 18.dp, GlassInk)
             }
         }
     }
@@ -432,10 +439,12 @@ fun StageWideNavBar(
     val shape = RoundedCornerShape(StageRadii.BottomBar)
     val searchLabel = stringResource(R.string.common_nav_search)
     val backLabel = stringResource(R.string.nav_back_label)
+    // Custom 버전19: on a phone the wide bar is a little shorter and its glyphs slightly smaller.
+    val phone = LocalPhoneUi.current
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(if (compact) 42.dp else 48.dp)
+            .height(if (compact) (if (phone) 38.dp else 42.dp) else (if (phone) 44.dp else 48.dp))
             .glassBar(shape)
             // Custom 버전16: the whole pill's outer rim is now a clean lime green (연두색).
             .stageBottomBarRim(StageRadii.BottomBar),
@@ -444,19 +453,19 @@ fun StageWideNavBar(
         val labelled = !compact && maxWidth >= 720.dp
         val roomy = labelled && maxWidth >= 1000.dp
         val iconSize = when {
-            compact -> 18.dp
+            compact -> if (phone) 16.dp else 18.dp
             roomy -> 20.dp
             labelled -> 18.dp
             else -> 19.dp
         }
         val itemHeight = when {
-            compact -> 32.dp
+            compact -> if (phone) 28.dp else 32.dp
             roomy -> 38.dp
             labelled -> 34.dp
             else -> 32.dp
         }
         val iconOnlyWidth = when {
-            compact -> 36.dp
+            compact -> if (phone) 34.dp else 36.dp
             labelled -> 40.dp
             else -> 38.dp
         }
@@ -474,8 +483,8 @@ fun StageWideNavBar(
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (roomy) 8.dp else 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (roomy) 3.dp else 2.dp),
+                .padding(horizontal = if (roomy) 8.dp else if (phone) 3.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (roomy) 3.dp else if (phone) 1.5.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             destinations.forEach { destination ->
@@ -492,6 +501,8 @@ fun StageWideNavBar(
                     itemHeight = itemHeight,
                     gap = gap,
                     horizontalPadding = itemPad,
+                    // Custom 버전19: only the Home tab at the far left gets the mint rim.
+                    mintRim = destination == MobileDestination.HOME,
                     modifier = when {
                         withLabel -> Modifier.weight((label.length + 4).toFloat())
                         labelled -> Modifier.width(iconOnlyWidth)
@@ -550,6 +561,8 @@ private fun WideNavItem(
     itemHeight: Dp,
     gap: Dp,
     horizontalPadding: Dp,
+    /** Custom 버전19: the mint rim on the Home (🏠) tab only. */
+    mintRim: Boolean = false,
     modifier: Modifier = Modifier,
     onTap: () -> Unit,
     onLongClick: (() -> Unit)? = null,
@@ -562,6 +575,7 @@ private fun WideNavItem(
             .height(itemHeight)
             .clip(RoundedCornerShape(12.dp))
             .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
+            .then(if (mintRim) Modifier.stageHomeTabRim(12.dp) else Modifier)
             // Custom 버전11: the selected tab keeps only its clean grey pill fill and white ink —
             // no coloured rim on individual tabs (the rim is on the whole pill now).
             .stageClickable(interaction, onTap, onLongClick, role)
@@ -614,17 +628,19 @@ fun StagePageHeader(
     cluster: @Composable () -> Unit,
 ) {
     val palette = LocalStagePalette.current
+    // Custom 버전19: a phone's page header sits closer to the edges.
+    val phone = LocalPhoneUi.current
     if (backPill) {
         // Custom 버전10: the round `<` back pill at the top-left of a film's or show's detail page is
         // removed (the bottom bar's [창+화살표 뒤로] button already goes back). Only the top-right
         // cluster stays — the page's content still sits at its own offset below (ART_TOP / CRUMB_TOP),
         // so nothing moves up under the status bar.
-        Box(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp)) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 12.dp)) { cluster() }
+        Box(modifier.fillMaxWidth().padding(start = if (phone) 12.dp else 16.dp, end = if (phone) 12.dp else 16.dp)) {
+            Box(Modifier.align(Alignment.TopEnd).padding(top = if (phone) 8.dp else 12.dp)) { cluster() }
         }
         return
     }
-    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+    Column(modifier.fillMaxWidth().padding(start = if (phone) 12.dp else 16.dp, end = if (phone) 12.dp else 16.dp, top = if (phone) 8.dp else 12.dp)) {
         Row(
             verticalAlignment = if (heading != null || backLabel != null) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -728,25 +744,26 @@ private fun RowScope.NavBackItem(
     onBack: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val phone = LocalPhoneUi.current
     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .height(if (labels) 34.dp else 30.dp)
+                .height(if (labels) (if (phone) 30.dp else 34.dp) else (if (phone) 26.dp else 30.dp))
                 .clip(RoundedCornerShape(12.dp))
                 .stageClickable(interaction, onBack, null, Role.Button)
                 .semantics { if (!labels) contentDescription = label },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
         ) {
-            StageIcon(MobileIcons.WindowBack, 18.dp, GlassInk)
+            StageIcon(MobileIcons.WindowBack, if (phone) 16.dp else 18.dp, GlassInk)
             if (labels) {
                 BasicText(
                     label,
-                    style = stageText(9f, 700, lineHeight = 1f).copy(color = GlassInk, textAlign = TextAlign.Center),
+                    style = stageText(if (phone) 8.5f else 9f, 700, lineHeight = 1f).copy(color = GlassInk, textAlign = TextAlign.Center),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 9.sp, stepSize = 0.25.sp),
+                    autoSize = TextAutoSize.StepBased(minFontSize = if (phone) 6.5.sp else 7.sp, maxFontSize = if (phone) 8.5.sp else 9.sp, stepSize = 0.25.sp),
                     modifier = Modifier.padding(horizontal = 1.dp),
                 )
             }

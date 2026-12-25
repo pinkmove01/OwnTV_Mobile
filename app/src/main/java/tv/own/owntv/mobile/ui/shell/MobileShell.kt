@@ -9,6 +9,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -543,11 +544,11 @@ fun MobileShell(
                     Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = if (wideBar) 16.dp else 8.dp,
-                            end = if (wideBar) 16.dp else 8.dp,
-                            bottom = maxOf(8.dp, navBottom),
+                            start = if (wideBar) (if (LocalPhoneUi.current) 12.dp else 16.dp) else (if (LocalPhoneUi.current) 6.dp else 8.dp),
+                            end = if (wideBar) (if (LocalPhoneUi.current) 12.dp else 16.dp) else (if (LocalPhoneUi.current) 6.dp else 8.dp),
+                            bottom = maxOf(if (LocalPhoneUi.current) 6.dp else 8.dp, navBottom),
                         ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (LocalPhoneUi.current) 4.dp else 6.dp),
                 ) {
                     if (dockedMini) {
                         // A channel wins when there is one, because the two tuners cannot both be

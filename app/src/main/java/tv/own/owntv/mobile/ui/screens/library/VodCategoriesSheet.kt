@@ -19,6 +19,7 @@ import tv.own.owntv.core.live.ProviderTags
 import tv.own.owntv.core.ui.stage.PlaylistMark
 import tv.own.owntv.mobile.R
 import tv.own.owntv.mobile.ui.components.MobileBottomSheet
+import tv.own.owntv.mobile.ui.components.floatingPanelListHeight
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.screens.home.formatCount
 import tv.own.owntv.mobile.ui.stage.StageGroupLabel
@@ -75,7 +76,8 @@ internal fun VodCategoriesSheet(
         )
         // Custom 버전16: the compact panel is capped at 62% of the screen height and its header, search
         // and handle take ~100 dp, so the list scrolls within what is left.
-        val listMax = (windowHeightDp() * 0.62f).dp - 100.dp
+        // Custom 버전19: phone-aware (the panel runs from below the status bar to above the bottom bar).
+        val listMax = floatingPanelListHeight()
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = listMax)) {
             items(shownFixed, key = { it.key.toString() }) { c ->
                 StageMenuItem(

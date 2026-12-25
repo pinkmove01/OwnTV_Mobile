@@ -304,6 +304,18 @@ fun Modifier.stageBottomBarRim(radius: Dp): Modifier {
     return drawBehind { drawInnerRing(rim, stroke.toPx(), radius.toPx()) }
 }
 
+/**
+ * Custom 버전19: the bottom bar's Home (🏠) tab alone carries this mint rim — the user's accent
+ * (teal/mint by default) — on top of the whole pill's lime outer rim. The other tabs keep their
+ * plain look.
+ */
+@Composable
+fun Modifier.stageHomeTabRim(radius: Dp): Modifier {
+    val mint = stageAccent.accent.copy(alpha = 0.92f)
+    val stroke = 1.6.dp
+    return drawBehind { drawInnerRing(mint, stroke.toPx(), radius.toPx()) }
+}
+
 /** The same quiet rim just outside a shape (posters sit in a grid; their ring lives in the gap). */
 @Composable
 fun Modifier.stageFocusRing(radius: Dp): Modifier {

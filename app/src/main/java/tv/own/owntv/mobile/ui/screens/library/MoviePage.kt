@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -62,7 +63,10 @@ import tv.own.owntv.mobile.ui.player.rememberResumeGate
 import tv.own.owntv.mobile.ui.screens.home.durationText
 import tv.own.owntv.mobile.ui.screens.home.formatRating
 import tv.own.owntv.mobile.ui.screens.home.formatYear
+import tv.own.owntv.mobile.ui.nav.windowHeightDp
+import tv.own.owntv.mobile.ui.nav.windowWidthDp
 import tv.own.owntv.mobile.ui.shell.LocalTitleChrome
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageButton
 import tv.own.owntv.mobile.ui.stage.StageButtonStyle
@@ -100,6 +104,10 @@ internal fun MoviePage(
     val density = LocalDensity.current
     val film = movie
     val meta = page.meta
+    // Custom 버전19: phone-responsive layout (a tablet keeps every 버전18 size).
+    val phone = LocalPhoneUi.current
+    val landscape = windowWidthDp() > windowHeightDp()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // The backdrop is the page's, drawn by the shell behind the header and the status bar (`.bdrop` 420).
     val titleChrome = LocalTitleChrome.current
@@ -114,7 +122,14 @@ internal fun MoviePage(
     // The title art is placed from the top of the screen, as drawn, whatever the status bar and header take.
     val estimatedTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp
     var contentTop by remember { mutableStateOf<Dp?>(null) }
-    val topGap = (ART_TOP - (contentTop ?: estimatedTop)).coerceAtLeast(0.dp)
+    // Custom 버전19: on a phone the content starts higher (150 dp upright, 92 dp sideways) so the
+    // poster and the episode list fit above the bottom bar instead of being cut off.
+    val artTop = when {
+        !phone -> ART_TOP
+        landscape -> PHONE_ART_TOP_LANDSCAPE
+        else -> PHONE_ART_TOP_PORTRAIT
+    }
+    val topGap = (artTop - (contentTop ?: estimatedTop)).coerceAtLeast(0.dp)
     val scroll = rememberScrollState()
     // The picture fades as the page scrolls up, so the cast never sits over it — straight to the draw phase.
     val fadePx = with(density) { 360.dp.toPx() }
@@ -149,7 +164,12 @@ internal fun MoviePage(
                 if (scroll.value == 0) contentTop = with(density) { coords.positionInWindow().y.toDp() }
             }
             .verticalScroll(scroll)
-            .padding(start = 18.dp, end = 18.dp, top = topGap, bottom = 22.dp),
+            .padding(
+                start = if (phone) 14.dp else 18.dp,
+                end = if (phone) 14.dp else 18.dp,
+                top = topGap,
+                bottom = if (phone) 16.dp else 22.dp,
+            ),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth >= WIDE_ACTIONS_DP
@@ -177,29 +197,47 @@ internal fun MoviePage(
             if (wide && posterUrl != null) {
                 // On a tablet the poster fills the right side that the half-width buttons and the
                 // left-aligned text leave free, beside the title, plot and buttons.
-                val posterWidth = (maxWidth * 0.27f).coerceIn(200.dp, 300.dp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                // Custom 버전19: on a phone held sideways the same row is used, but the poster is
+                // sized so its whole 2:3 card fits above the bottom bar.
+                val posterWidth = if (phone) {
+                    val barReserve = 38.dp + maxOf(6.dp, navBottom) + 6.dp + 14.dp
+                    val room = (windowHeightDp().dp - artTop - barReserve).coerceAtLeast(120.dp)
+                    (room / 1.5f * 0.92f).coerceIn(84.dp, 130.dp)
+                } else {
+                    (maxWidth * 0.27f).coerceIn(200.dp, 300.dp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (phone) 14.dp else 24.dp)) {
                     Column(Modifier.weight(1f)) {
                         MovieHeading(film = film, page = page, title = title, rating = rating?.let(::formatRating), plot = plot)
-                        actions(Modifier.fillMaxWidth(0.72f))
+                        actions(Modifier.fillMaxWidth(if (phone) 1f else 0.72f))
                     }
                     DetailPoster(posterUrl = posterUrl, title = title, modifier = Modifier.width(posterWidth))
                 }
             } else {
-                MovieHeading(film = film, page = page, title = title, rating = rating?.let(::formatRating), plot = plot)
-                // Custom 버전03: on a wide (tablet) screen Play / Trailer / ⋯ and Favourite / Download /
-                // versions take only half the page's width, aligned with the title on the left (was the
-                // full width across the tablet).
-                actions(Modifier.fillMaxWidth(if (wide) 0.5f else 1f))
-                if (posterUrl != null) {
-                    val posterWidth = (maxWidth * 0.44f).coerceIn(110.dp, 190.dp)
-                    // A phone (a narrow portrait window): the poster sits centred under the buttons.
-                    Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
-                        DetailPoster(
-                            posterUrl = posterUrl,
-                            title = title,
-                            modifier = Modifier.width(posterWidth),
-                        )
+                // Custom 버전19: the narrow layout is a real Column now. Header, buttons and poster
+                // were direct children of the BoxWithConstraints (a Box), so on a phone they stacked
+                // on top of each other — the poster covered the title and the Play button.
+                // On a phone upright the poster is much smaller (about 30% of the width) and sits
+                // centred below the buttons.
+                val narrowPosterWidth = if (phone) {
+                    (maxWidth * 0.30f).coerceIn(96.dp, 132.dp)
+                } else {
+                    (maxWidth * 0.44f).coerceIn(110.dp, 190.dp)
+                }
+                Column(Modifier.fillMaxWidth()) {
+                    MovieHeading(film = film, page = page, title = title, rating = rating?.let(::formatRating), plot = plot)
+                    // Custom 버전03: on a wide (tablet) screen Play / Trailer / ⋯ and Favourite /
+                    // versions take only half the page's width, aligned with the title on the left.
+                    actions(Modifier.fillMaxWidth(if (wide && !phone) 0.5f else 1f))
+                    if (posterUrl != null) {
+                        // A phone (a narrow portrait window): the poster sits centred under the buttons.
+                        Box(Modifier.fillMaxWidth().padding(top = if (phone) 12.dp else 16.dp), contentAlignment = Alignment.Center) {
+                            DetailPoster(
+                                posterUrl = posterUrl,
+                                title = title,
+                                modifier = Modifier.width(narrowPosterWidth),
+                            )
+                        }
                     }
                 }
             }
@@ -263,6 +301,7 @@ private fun MovieHeading(
 ) {
     val palette = LocalStagePalette.current
     val meta = page.meta
+    val phone = LocalPhoneUi.current
     var logoFailed by remember(meta?.logoPath) { mutableStateOf(false) }
     val logo = MetadataImages.logo(meta?.logoPath)?.takeIf { !logoFailed }
     if (logo != null) {
@@ -270,7 +309,7 @@ private fun MovieHeading(
             url = logo,
             contentDescription = title,
             onFailed = { logoFailed = true },
-            modifier = Modifier.fillMaxWidth(0.85f).height(84.dp),
+            modifier = Modifier.fillMaxWidth(0.85f).height(if (phone) 64.dp else 84.dp),
         )
     } else {
         Text(title, style = stageText(36f, 800, (-1f / 36f).em, lineHeight = 1.02f), color = palette.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -393,6 +432,10 @@ internal fun MovieMeta(parts: List<String>, rating: String?, tags: List<String>,
  * Custom 버전03: raised slightly (230 → 204) to sit just under the larger back pill.
  */
 private val ART_TOP = 204.dp
+
+/** Custom 버전19: where the phone page content starts — upright and sideways. */
+private val PHONE_ART_TOP_PORTRAIT = 150.dp
+private val PHONE_ART_TOP_LANDSCAPE = 92.dp
 
 /** Custom 버전03: from this width the action buttons take half the page (a tablet / wide window). */
 private val WIDE_ACTIONS_DP = 600.dp

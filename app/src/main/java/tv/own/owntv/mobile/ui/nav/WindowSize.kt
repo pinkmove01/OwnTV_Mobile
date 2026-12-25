@@ -32,3 +32,20 @@ fun windowWidthDp(): Int = LocalWindowInfo.current.containerSize.width * 160 / L
 fun windowHeightDp(): Int = LocalWindowInfo.current.containerSize.height * 160 / LocalConfiguration.current.densityDpi
 
 private const val EXPANDED_DP = 840
+
+/** Custom 버전19: the tablet boundary — below this smallest width the device is a phone. */
+private const val TABLET_MIN_WIDTH_DP = 600
+
+/**
+ * Custom 버전19: whether the device is a phone (not a tablet). The device's own shape, not the
+ * window's: a phone held sideways is still a phone. [LocalConfiguration.smallestScreenWidthDp] is
+ * the same test the player orientation already uses.
+ */
+@Composable
+@ReadOnlyComposable
+fun isPhoneDevice(): Boolean = LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP
+
+/** Custom 버전19: whether the window is wider than it is tall (a phone held sideways). */
+@Composable
+@ReadOnlyComposable
+fun isLandscapeWindow(): Boolean = windowWidthDp() > windowHeightDp()

@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -82,6 +83,8 @@ import tv.own.owntv.mobile.ui.nav.windowHeightDp
 import tv.own.owntv.mobile.ui.nav.windowWidthDp
 import tv.own.owntv.mobile.ui.theme.LocalAnimations
 import tv.own.owntv.mobile.ui.stage.LocalStageCompact
+import tv.own.owntv.mobile.ui.stage.LocalStageTight
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageRadii
 import tv.own.owntv.mobile.ui.stage.stageGlass
@@ -118,6 +121,7 @@ internal class SheetEntry(
     content: @Composable ColumnScope.() -> Unit,
     centered: Boolean = false,
     floatingLeft: Boolean = false,
+    phoneHalf: Boolean = false,
 ) {
     var onDismissRequest by mutableStateOf(onDismissRequest)
     var modifier by mutableStateOf(modifier)
@@ -125,6 +129,7 @@ internal class SheetEntry(
     var content by mutableStateOf(content)
     var centered by mutableStateOf(centered)
     var floatingLeft by mutableStateOf(floatingLeft)
+    var phoneHalf by mutableStateOf(phoneHalf)
 }
 
 /**
@@ -200,6 +205,10 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
     val state = remember { AnchoredDraggableState(SheetAnchor.HIDDEN) }
     val centered = entry.centered
     val floatingLeft = entry.floatingLeft
+    // Custom 버전19: on a phone the subtitle/audio pickers are a half-size sheet, and the bottom-left
+    // floating category panel fills the space between the status bar and the bottom nav bar.
+    val phone = LocalPhoneUi.current
+    val halfSheet = entry.phoneHalf && phone
 
     var containerHeight by remember { mutableIntStateOf(0) }
     var sheetHeight by remember { mutableIntStateOf(0) }
@@ -346,11 +355,23 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
     // keeps 30 dp under its last row — never less than the gesture bar. A centred sheet keeps a
     // rounded outline on every corner instead.
     val stageShape = when {
+        halfSheet -> RoundedCornerShape(22.dp)
         centered -> RoundedCornerShape(StageRadii.Sheet)
         floatingLeft -> RoundedCornerShape(22.dp)
         else -> RoundedCornerShape(topStart = StageRadii.Sheet, topEnd = StageRadii.Sheet)
     }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Custom 버전19: on a phone the floating category panel ends just above the compact bottom bar
+    // (38 dp + the shell's bottom margin) and starts just below the status bar clock.
+    val floatingBottomPad = if (phone) 38.dp + maxOf(6.dp, navBottom) + 4.dp + 4.dp else FloatingPanelBottomClearance
+    val floatingMaxHeight = if (phone) {
+        (windowHeightDp().dp - statusTop - floatingBottomPad - 4.dp).coerceAtLeast(140.dp)
+    } else {
+        (windowHeightDp() * 0.62f).dp
+    }
+    val landscape = windowWidthDp() > windowHeightDp()
+    val halfWidth = if (landscape) (windowWidthDp() * 0.50f).dp else (windowWidthDp() * 0.78f).dp
     val shown = {
         if (sheetHeight > 0) (1f - offset() / hiddenDistance.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f
     }
@@ -409,21 +430,32 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
                 },
             )
             .then(
-                if (floatingLeft) {
-                    // Custom 버전15: a compact bottom-left panel — about a fifth of the screen — with
-                    // the bottom navigation bar's room kept free beneath it.
-                    Modifier
-                        .padding(start = 12.dp, bottom = FloatingPanelBottomClearance)
-                        .width((windowWidthDp() * 0.22f).coerceIn(210f, 270f).dp)
-                } else {
-                    Modifier.widthIn(max = SheetMaxWidth).fillMaxWidth()
+                when {
+                    floatingLeft -> {
+                        // Custom 버전15: a compact bottom-left panel — about a fifth of the screen — with
+                        // the bottom navigation bar's room kept free beneath it.
+                        Modifier
+                            .padding(start = 12.dp, bottom = floatingBottomPad)
+                            .width((windowWidthDp() * 0.22f).coerceIn(210f, 270f).dp)
+                    }
+                    halfSheet -> {
+                        // Custom 버전19: half the screen (width ~50% sideways / 78% upright, height at
+                        // most 50%), floating clear of the nav bar so the video shows around it.
+                        Modifier
+                            .padding(start = 10.dp, end = 10.dp, bottom = maxOf(10.dp, navBottom + 6.dp))
+                            .width(halfWidth)
+                    }
+                    else -> Modifier.widthIn(max = SheetMaxWidth).fillMaxWidth()
                 },
             )
             .then(
-                if (centered) Modifier.heightIn(max = (windowHeightDp() * 0.86f).dp)
-                // Custom 버전16: the compact category panel is shorter still so it never crowds the top.
-                else if (floatingLeft) Modifier.heightIn(max = (windowHeightDp() * 0.62f).dp)
-                else Modifier,
+                when {
+                    halfSheet -> Modifier.heightIn(max = (windowHeightDp() * 0.5f).dp)
+                    centered -> Modifier.heightIn(max = (windowHeightDp() * 0.86f).dp)
+                    // Custom 버전16: the compact category panel is shorter still so it never crowds the top.
+                    // Custom 버전19: on a phone it uses the full gap between status bar and bottom bar.
+                    else -> if (floatingLeft) Modifier.heightIn(max = floatingMaxHeight) else Modifier
+                },
             )
             // Measured with its bottom margin included, so "pushed off by its own height" still
             // clears the screen now that the sheet rests above the edge rather than on it.
@@ -432,7 +464,7 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
             // A tall bottom sheet with the keyboard up is the one case that reaches the top of the
             // screen, and its title must not end up printed across the clock. A centred sheet keeps a
             // margin on every side, so its glass is not pushed down by the status bar inset.
-            .then(if (centered || floatingLeft) Modifier else Modifier.statusBarsPadding())
+            .then(if (centered || floatingLeft || halfSheet) Modifier else Modifier.statusBarsPadding())
             .offset { IntOffset(0, offset().roundToInt()) }
             .graphicsLayer {
                 val shrink = lerp(1f, BACK_SCALE, backProgress.value)
@@ -471,8 +503,11 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
         Box(
             Modifier
                 .align(Alignment.CenterHorizontally)
-                .padding(top = if (floatingLeft) 7.dp else 10.dp, bottom = if (floatingLeft) 7.dp else 12.dp)
-                .size(if (floatingLeft) 30.dp else 38.dp, if (floatingLeft) 3.5.dp else 4.dp)
+                .padding(
+                    top = if (floatingLeft && phone) 4.dp else if (floatingLeft || halfSheet) 7.dp else 10.dp,
+                    bottom = if (floatingLeft && phone) 4.dp else if (floatingLeft || halfSheet) 7.dp else 12.dp,
+                )
+                .size(if (floatingLeft && phone) 26.dp else if (floatingLeft || halfSheet) 30.dp else 38.dp, if (floatingLeft && phone) 3.dp else if (floatingLeft || halfSheet) 3.5.dp else 4.dp)
                 .clip(CircleShape)
                 .background(stagePalette.ink.copy(alpha = 0.25f)),
         )
@@ -484,7 +519,11 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
                 .padding(
                     start = if (floatingLeft) 6.dp else 12.dp,
                     end = if (floatingLeft) 6.dp else 12.dp,
-                    bottom = if (floatingLeft) 10.dp else maxOf(30.dp, navBottom),
+                    bottom = when {
+                        halfSheet -> 8.dp
+                        floatingLeft -> if (phone) 6.dp else 10.dp
+                        else -> maxOf(30.dp, navBottom)
+                    },
                 )
                 .graphicsLayer { translationY = settle.value * density },
             // The rows stack flush (`.mi`, `.grp`); the header and labels carry their own space.
@@ -492,7 +531,14 @@ private fun BoxScope.SheetLayer(entry: SheetEntry) {
         ) {
             // Custom 버전16: the floating category panel draws its shared menu / header / search /
             // chip parts in their compact size.
-            CompositionLocalProvider(LocalStageCompact provides floatingLeft) {
+            // Custom 버전19: the phone's floating panel goes tighter still (LocalStageTight); the
+            // phone's half-size subtitle/audio sheet gets compact rows and a capped list height.
+            val listCap = if (halfSheet) ((windowHeightDp() * 0.5f).dp - 84.dp).coerceAtLeast(84.dp) else null
+            CompositionLocalProvider(
+                LocalStageCompact provides (floatingLeft || halfSheet),
+                LocalStageTight provides (floatingLeft && phone),
+                LocalSheetListMax provides listCap,
+            ) {
                 body()
             }
         }

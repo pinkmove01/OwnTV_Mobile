@@ -1,6 +1,9 @@
 package tv.own.owntv.mobile
 
 import tv.own.owntv.mobile.ui.nav.windowWidthDp
+import tv.own.owntv.mobile.ui.nav.isPhoneDevice
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
+import androidx.compose.runtime.CompositionLocalProvider
 import android.Manifest
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
@@ -215,15 +218,20 @@ open class MainActivity : FragmentActivity() {
                 GlassBackdropRoot {
                     // Inside the backdrop, because a sheet's whole reason for living in this window
                     // is that it can frost the same wallpaper everything else frosts.
-                    MobileSheetHost {
-                        // Width, not device type: a phone in landscape and a tablet in split-screen
-                        // are the same problem, and the configuration re-reads itself on every
-                        // rotation and resize.
-                        MobileShell(windowWidthDp = windowWidthDp())
-                        // The Settings PIN before a long-press change, when the Settings lock asks for it.
-                        tv.own.owntv.mobile.ui.categorylock.MenuChangeGateHost()
-                        // "Check TheIntroDB" from any long-press menu.
-                        tv.own.owntv.mobile.ui.components.TheIntroDbCheckHost()
+                    // Custom 버전19: one phone/tablet flag for the whole app (sheets and player
+                    // included) — true when smallestScreenWidthDp < 600dp, so a phone in landscape
+                    // is still a phone and a tablet keeps every 버전18 size.
+                    CompositionLocalProvider(LocalPhoneUi provides isPhoneDevice()) {
+                        MobileSheetHost {
+                            // Width, not device type: a phone in landscape and a tablet in split-screen
+                            // are the same problem, and the configuration re-reads itself on every
+                            // rotation and resize.
+                            MobileShell(windowWidthDp = windowWidthDp())
+                            // The Settings PIN before a long-press change, when the Settings lock asks for it.
+                            tv.own.owntv.mobile.ui.categorylock.MenuChangeGateHost()
+                            // "Check TheIntroDB" from any long-press menu.
+                            tv.own.owntv.mobile.ui.components.TheIntroDbCheckHost()
+                        }
                     }
                 }
             }

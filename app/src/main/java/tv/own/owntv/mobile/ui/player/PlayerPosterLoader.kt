@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 
 /** How long a film's or episode's poster stays over the picture as playback begins
  *  (Custom 버전03; Custom 버전04 raised it from 2 s to 3 s). */
@@ -56,8 +58,18 @@ internal fun PlayerPosterLoader(
         // Read from the BoxWithConstraintsScope here: inside the Column it is out of reach.
         // Custom 버전05: about 70 % of the screen tall (up to ~72 %), and never wider than half the
         // screen, keeping the poster's 2:3 shape so it grows much larger on wide screens.
-        val posterHeight = minOf(maxHeight * 0.70f, maxWidth * 0.50f * 3f / 2f)
+        // Custom 버전19: on a phone the poster is much smaller and sits just above the centre so it
+        // never reaches the transport buttons, the bottom bar or the top dock.
+        val phone = LocalPhoneUi.current
+        val portrait = maxHeight >= maxWidth
+        val posterHeight = if (phone) {
+            if (portrait) minOf(maxHeight * 0.28f, maxWidth * 0.40f * 3f / 2f)
+            else minOf(maxHeight * 0.34f, maxWidth * 0.40f * 3f / 2f)
+        } else {
+            minOf(maxHeight * 0.70f, maxWidth * 0.50f * 3f / 2f)
+        }
         val posterWidth = posterHeight * 2f / 3f
+        val shiftUp = if (phone) -(maxHeight * (if (portrait) 0.19f else 0.04f)) else 0.dp
         // Soft dark backdrop from the poster itself.
         AsyncImage(
             model = posterUrl,
@@ -75,6 +87,7 @@ internal fun PlayerPosterLoader(
                 ),
         )
         Column(
+            modifier = Modifier.offset(y = shiftUp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {

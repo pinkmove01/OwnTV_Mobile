@@ -91,6 +91,7 @@ import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.screens.settings.SheetText
 import tv.own.owntv.mobile.ui.screens.settings.StageConfirmSheet
 import tv.own.owntv.mobile.ui.stage.StageButton
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.StageButtonStyle
 import tv.own.owntv.mobile.ui.stage.StageMenuItem
 import tv.own.owntv.mobile.ui.stage.StageSheetHeader
@@ -956,7 +957,11 @@ fun PlayerScreen(
             )
         }
 
-        if (posterShowing && posterUrl != null) {
+        // Custom 버전19: while a preview poster from the left list is floating, the currently
+        // playing film's loading poster (and the top bar thumbnail) step aside so there is only ever
+        // one poster over the picture — never two overlapping ones.
+        val hideLoaderPoster = sidePreview != null && sidePanelVisible
+        if (posterShowing && posterUrl != null && !hideLoaderPoster) {
             PlayerPosterLoader(
                 posterUrl = posterUrl,
                 title = posterTitle,
@@ -1009,6 +1014,8 @@ fun PlayerScreen(
             logoUrl = channel?.displayLogoUrl ?: film?.posterUrl,
             // Custom 버전05: the film's or show's title logo for the top-centre title art.
             titleLogoUrl = if (isLive) null else film?.titleLogoUrl,
+            // Custom 버전19: no second copy of the poster in the top dock while the loading poster is up.
+            hidePosterThumb = posterShowing && posterUrl != null && !hideLoaderPoster,
             // Nothing is drawn over the picture in the little window: it is a thumbnail, and the
             // system draws its own buttons on top of it.
             // Held sideways the channel list is a panel over the picture alone: the controls step aside.
@@ -1156,6 +1163,14 @@ fun PlayerScreen(
             // top and bottom control bars; tapping it starts that item.
             val preview = sidePreview
             if (preview != null) {
+                // Custom 버전19: on a phone the preview card is smaller and sits higher, so it never
+                // covers the play/pause capsule, the seek bar or the bottom buttons.
+                val phonePreview = LocalPhoneUi.current
+                val previewWidth = if (phonePreview) {
+                    (sidePanelWidth * 0.46f).coerceIn(90.dp, 132.dp)
+                } else {
+                    (sidePanelWidth * 0.62f).coerceIn(120.dp, 190.dp)
+                }
                 SidePreviewCard(
                     preview = preview,
                     onPlay = {
@@ -1171,8 +1186,12 @@ fun PlayerScreen(
                     },
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .padding(start = 10.dp + sidePanelWidth + 8.dp, top = 72.dp, bottom = 132.dp)
-                        .width((sidePanelWidth * 0.62f).coerceIn(120.dp, 190.dp))
+                        .padding(
+                            start = 10.dp + sidePanelWidth + 8.dp,
+                            top = if (phonePreview) 58.dp else 72.dp,
+                            bottom = if (phonePreview) 150.dp else 132.dp,
+                        )
+                        .width(previewWidth)
                         .aspectRatio(2f / 3f),
                 )
             }

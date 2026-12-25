@@ -101,6 +101,11 @@ fun PlayerControls(
     logoUrl: String?,
     /** Custom 버전05: the film's or show's title logo from [tv.own.owntv.mobile.ui.screens.library.VodPlayback]. */
     titleLogoUrl: String? = null,
+    /**
+     * Custom 버전19: true while the loading poster fills the screen, so the top bar's small poster
+     * beside `<` is not drawn as a second copy of the same picture.
+     */
+    hidePosterThumb: Boolean = false,
     visible: Boolean,
     isLive: Boolean,
     // Held as States, not values: both tick about once a second while an archive plays, and only
@@ -223,6 +228,7 @@ fun PlayerControls(
                         onBack = onBack,
                         onLock = onLock,
                         matchLine = matchLine,
+                        hidePosterThumb = hidePosterThumb,
                     )
                     // Under the identity rather than beside it: the guide line is the longest text on
                     // the dock, and a phone has no width to spare on the row the title is already in.
@@ -292,6 +298,7 @@ private fun TopRow(
     onBack: () -> Unit,
     onLock: () -> Unit,
     matchLine: (@Composable () -> Unit)? = null,
+    hidePosterThumb: Boolean = false,
 ) {
     val meta by player.currentMeta.collectAsStateWithLifecycle()
     // Films and series: the title art at the top centre, once it has arrived and loaded. Drawn as it
@@ -322,7 +329,7 @@ private fun TopRow(
                 // Custom 버전06: live TV keeps only the back icon on the left — the channel logo
                 // moved to the centre beside the channel name (see TopTitle). VOD keeps its poster
                 // thumbnail here, grown to the bar's height.
-                if (!isLive) {
+                if (!isLive && !hidePosterThumb) {
                     if (!logoUrl.isNullOrBlank()) {
                         PosterThumb(
                             url = logoUrl,
@@ -358,22 +365,25 @@ private fun TopRow(
                 TopRightControls(showClock = showClock, watchingWallMs = watchingWallMs, onLock = onLock)
             }
         } else {
-            // Custom 버전06: the row's height stays what the title makes it (IntrinsicSize.Min); the
-            // poster beside `<` fills that height, so a film's poster grows with the bar, not for it.
+            // Custom 버전19: the poster beside `<` no longer feeds the row's height through
+            // IntrinsicSize.Min. AsyncImage's intrinsic height is the loaded poster's own (hundreds of
+            // dp): on a portrait phone — or a phone sideways at a large UI zoom, where the bar is
+            // narrower than 640 dp — the row grew to a huge poster card over the whole player (the
+            // second poster over the loading card, covering the right-hand icons). The poster now has
+            // a fixed height like a thumbnail, so the bar is always the title's own height.
             Row(
-                Modifier.height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                     Icon(MobileIcons.ArrowBack, stringResource(R.string.common_back), tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 // Custom 버전06: live TV — back icon only on the left; the logo sits with the name.
-                if (!isLive) {
+                if (!isLive && !hidePosterThumb) {
                     if (!logoUrl.isNullOrBlank()) {
                         PosterThumb(
                             url = logoUrl,
                             title = title,
-                            modifier = Modifier.fillMaxHeight().padding(vertical = 1.dp)
+                            modifier = Modifier.height(36.dp).padding(vertical = 1.dp)
                                 .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true),
                         )
                     } else {

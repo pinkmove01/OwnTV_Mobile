@@ -28,6 +28,7 @@ import tv.own.owntv.mobile.ui.screens.home.formatYear
 import tv.own.owntv.mobile.ui.screens.live.LiveChannelRow
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
 import tv.own.owntv.mobile.ui.stage.StageSheetHeader
+import tv.own.owntv.mobile.ui.stage.LocalStageCompact
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageButton
@@ -215,7 +216,8 @@ private fun SubtitleSheet(
     val tracks = remember { player.textTracks() }
     val timing = remember { player.subtitleTimingAvailable() }
     val title = stringResource(R.string.player_subtitles)
-    MobileBottomSheet(onDismissRequest = onDismiss, title = title) {
+    // Custom 버전19: on a phone this picker is a half-size sheet so the video stays visible around it.
+    MobileBottomSheet(onDismissRequest = onDismiss, title = title, phoneHalf = true) {
         // Custom 버전15/16: no "자막" heading; the OpenSubtitles search pill sits centred at the very
         // top with a matching folder button right beside it, above the track list.
         if (canAddSubtitles) {
@@ -271,9 +273,16 @@ private fun OpenSubtitlesSearchRow(onSearch: () -> Unit, onFindInFolder: () -> U
     val folderInteraction = remember { MutableInteractionSource() }
     val folderPressed by folderInteraction.collectIsPressedAsState()
     val folderLabel = stringResource(R.string.player_subtitle_find_in_folder)
+    // Custom 버전19: in the compact half-size phone sheet the pill and folder button are shorter.
+    val compact = LocalStageCompact.current
     Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        Modifier.fillMaxWidth().padding(
+            start = 12.dp,
+            end = 12.dp,
+            top = if (compact) 2.dp else 4.dp,
+            bottom = if (compact) 6.dp else 10.dp,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -282,14 +291,17 @@ private fun OpenSubtitlesSearchRow(onSearch: () -> Unit, onFindInFolder: () -> U
                 .background(if (pressed) palette.text.copy(alpha = 0.20f) else palette.text.copy(alpha = 0.08f))
                 .border(1.dp, palette.text.copy(alpha = 0.26f), shape)
                 .clickable(interaction, indication = null, role = Role.Button, onClick = onSearch)
-                .padding(horizontal = 20.dp, vertical = 11.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(
+                    horizontal = if (compact) 14.dp else 20.dp,
+                    vertical = if (compact) 7.dp else 11.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StageIcon(MobileIcons.Search, 17.dp, palette.text)
+            StageIcon(MobileIcons.Search, if (compact) 15.dp else 17.dp, palette.text)
             Text(
                 stringResource(R.string.player_search_subtitles),
-                style = stageText(14.5f, 700),
+                style = stageText(if (compact) 12.5f else 14.5f, 700),
                 color = palette.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -298,8 +310,8 @@ private fun OpenSubtitlesSearchRow(onSearch: () -> Unit, onFindInFolder: () -> U
         // The folder button matches the pill's height, glass, rim and text colour.
         Box(
             Modifier
-                .height(42.dp)
-                .width(50.dp)
+                .height(if (compact) 32.dp else 42.dp)
+                .width(if (compact) 40.dp else 50.dp)
                 .clip(shape)
                 .background(if (folderPressed) palette.text.copy(alpha = 0.20f) else palette.text.copy(alpha = 0.08f))
                 .border(1.dp, palette.text.copy(alpha = 0.26f), shape)
@@ -307,7 +319,7 @@ private fun OpenSubtitlesSearchRow(onSearch: () -> Unit, onFindInFolder: () -> U
                 .semantics { contentDescription = folderLabel },
             contentAlignment = Alignment.Center,
         ) {
-            StageIcon(MobileIcons.Folder, 19.dp, palette.text)
+            StageIcon(MobileIcons.Folder, if (compact) 17.dp else 19.dp, palette.text)
         }
     }
 }
@@ -365,7 +377,8 @@ private fun AudioSheet(player: PlaybackEngine, onDismiss: () -> Unit) {
     val delay by player.audioDelayMs.collectAsStateWithLifecycle()
     val remembered by player.audioDelayRemembered.collectAsStateWithLifecycle()
     val title = stringResource(R.string.player_audio_track)
-    MobileBottomSheet(onDismissRequest = onDismiss, title = title) {
+    // Custom 버전19: same half-size phone sheet as the subtitle picker.
+    MobileBottomSheet(onDismissRequest = onDismiss, title = title, phoneHalf = true) {
         StageSheetHeader(title)
         SheetScroll {
             if (tracks.isEmpty()) EmptyNote(stringResource(R.string.player_no_tracks))

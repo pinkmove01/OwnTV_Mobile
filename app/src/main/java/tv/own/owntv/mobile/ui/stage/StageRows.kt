@@ -271,14 +271,16 @@ fun StageSectionHead(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun StageGroupLabel(text: String, modifier: Modifier = Modifier) {
     // Custom 버전16: tighter in the compact category panel.
+    // Custom 버전19: tighter still in the phone's floating category panel (LocalStageTight).
     val compact = LocalStageCompact.current
+    val tight = LocalStageTight.current
     StageLabel(
         text,
         modifier.padding(
-            start = if (compact) 8.dp else 12.dp,
-            end = if (compact) 8.dp else 12.dp,
-            top = if (compact) 6.dp else 12.dp,
-            bottom = if (compact) 2.dp else 4.dp,
+            start = if (tight) 6.dp else if (compact) 8.dp else 12.dp,
+            end = if (tight) 6.dp else if (compact) 8.dp else 12.dp,
+            top = if (tight) 3.dp else if (compact) 6.dp else 12.dp,
+            bottom = if (tight) 1.dp else if (compact) 2.dp else 4.dp,
         ),
     )
 }
@@ -299,20 +301,27 @@ fun StageSheetHeader(
 ) {
     val palette = LocalStagePalette.current
     val compact = LocalStageCompact.current
+    val tight = LocalStageTight.current
+    val phone = LocalPhoneUi.current
     Row(
-        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = if (compact) 0.dp else 2.dp, bottom = if (compact) 5.dp else 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+        modifier.fillMaxWidth().padding(
+            start = if (compact) 8.dp else if (phone) 6.dp else 8.dp,
+            end = if (compact) 8.dp else if (phone) 6.dp else 8.dp,
+            top = if (compact) 0.dp else if (phone) 0.dp else 2.dp,
+            bottom = if (tight) 3.dp else if (compact) 5.dp else if (phone) 7.dp else 10.dp,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else if (phone) 8.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
             eyebrow?.let { StageLabel(it, Modifier.padding(bottom = 3.dp)) }
-            Text(title, style = stageText(if (compact) 14.5f else 18f, 800), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = stageText(if (compact) 14.5f else if (phone) 16.5f else 18f, 800), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
-                Text(it, style = stageText(if (compact) 11f else 12f, 500), color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
+                Text(it, style = stageText(if (compact) 11f else if (phone) 11.5f else 12f, 500), color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
             }
         }
-        extra?.let { Text(it, style = stageText(if (compact) 10.5f else 12f, 700), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        extra?.let { Text(it, style = stageText(if (compact) 10.5f else if (phone) 11f else 12f, 700), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -357,7 +366,11 @@ fun StageMenuItem(
     val accent = stageAccent
     // Custom 버전16: the floating category panel (LocalStageCompact) and [small] rows draw tighter,
     // smaller type so more categories fit in the compact panel.
+    // Custom 버전19: the phone's floating panel (LocalStageTight) is tighter again, and on a phone
+    // an ordinary sheet row is 42 dp instead of 46.
     val dense = LocalStageCompact.current || small
+    val tight = LocalStageTight.current
+    val phone = LocalPhoneUi.current
     val interaction = remember { MutableInteractionSource() }
     val pressed = interaction.collectIsPressedAsState().value || filled
     val shape = if (checkedPill) RoundedCornerShape(50) else RoundedCornerShape(StageRadii.MenuItem)
@@ -375,7 +388,14 @@ fun StageMenuItem(
     Row(
         modifier
             .fillMaxWidth()
-            .height(if (dense) minOf(height, 36.dp) else height)
+            .height(
+                when {
+                    tight -> 30.dp
+                    dense -> minOf(height, 36.dp)
+                    phone -> minOf(height, 42.dp)
+                    else -> height
+                },
+            )
             // Not available here (no trailer, not in history): the whole row at 45%.
             .then(if (enabled) Modifier else Modifier.alpha(0.45f))
             .clip(shape)
@@ -388,17 +408,17 @@ fun StageMenuItem(
             )
             .then(if (highlighted) Modifier.stagePinkPillRim() else Modifier)
             .stageClickable(interaction, onClick.takeIf { enabled }, onLongClick?.takeIf { enabled }, role)
-            .padding(horizontal = if (dense) 8.dp else 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (leading != null) 10.dp else if (dense) 8.dp else 12.dp),
+            .padding(horizontal = if (tight) 6.dp else if (dense) 8.dp else if (phone) 10.dp else 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (leading != null) (if (tight) 6.dp else 10.dp) else if (tight) 6.dp else if (dense) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
             leading != null -> leading()
-            icon != null -> StageIcon(icon, if (dense) 15.dp else 18.dp, iconTint)
+            icon != null -> StageIcon(icon, if (tight) 13.dp else if (dense) 15.dp else if (phone) 17.dp else 18.dp, iconTint)
         }
         Text(
             label,
-            style = stageText(if (dense) 12.5f else 14.5f, 600),
+            style = stageText(if (tight) 11.5f else if (dense) 12.5f else if (phone) 13.5f else 14.5f, 600),
             color = fg,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -408,18 +428,18 @@ fun StageMenuItem(
         )
         if (value != null) Spacer(Modifier.weight(1f))
         // 6 dp between the trailing parts (`.mi .tag + .n`).
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            tags?.let { Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically, content = it) }
-            value?.let { Text(it, style = stageText(if (dense) 10.5f else 12f, 700), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            count?.let { Text(it, style = stageText(if (dense) 10.5f else 12f, 600), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Row(horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            tags?.let { Row(horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 4.dp), verticalAlignment = Alignment.CenterVertically, content = it) }
+            value?.let { Text(it, style = stageText(if (tight) 9.5f else if (dense) 10.5f else if (phone) 11.5f else 12f, 700), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            count?.let { Text(it, style = stageText(if (tight) 9.5f else if (dense) 10.5f else if (phone) 11.5f else 12f, 600), color = sideTint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (checkedPill) {
                 // Custom 버전16: only the bare mint ✓ on the selected row — no small pill checkbox on
                 // unselected rows and no ringed pill around the ✓ on the selected one.
                 if (checked) {
-                    StageIcon(MobileIcons.Check, 18.dp, if (pressed) accent.onAccent else accent.accent)
+                    StageIcon(MobileIcons.Check, if (tight) 15.dp else if (dense) 17.dp else 18.dp, if (pressed) accent.onAccent else accent.accent)
                 }
             } else if (checked) {
-                StageIcon(MobileIcons.Check, if (dense) 16.dp else 18.dp, if (pressed) accent.onAccent else accent.accent)
+                StageIcon(MobileIcons.Check, if (tight) 14.dp else if (dense) 16.dp else if (phone) 17.dp else 18.dp, if (pressed) accent.onAccent else accent.accent)
             }
             // On a filled row the playlist's own colour would vanish into the accent: it takes the row's text colour.
             mark?.let { StagePlaylistMark(it, Modifier.padding(start = 2.dp), tint = if (pressed) accent.onAccent else null) }

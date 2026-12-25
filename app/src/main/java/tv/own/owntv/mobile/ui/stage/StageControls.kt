@@ -101,6 +101,8 @@ fun StageButton(
 ) {
     val palette = LocalStagePalette.current
     val accent = stageAccent
+    // Custom 버전19: on a phone the buttons are a little shorter; a tablet keeps 44 / 34 dp.
+    val phone = LocalPhoneUi.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val filled = style == StageButtonStyle.PRIMARY || pressed
@@ -125,8 +127,8 @@ fun StageButton(
                     )
                 } else Modifier,
             )
-            .height(if (small) 34.dp else 44.dp)
-            .then(if (text == null && trailing == null) Modifier.width(if (small) 34.dp else 44.dp) else Modifier)
+            .height(if (small) (if (phone) 32.dp else 34.dp) else (if (phone) 40.dp else 44.dp))
+            .then(if (text == null && trailing == null) Modifier.width(if (small) (if (phone) 32.dp else 34.dp) else (if (phone) 40.dp else 44.dp)) else Modifier)
             .clip(shape)
             .background(
                 when {
@@ -138,7 +140,7 @@ fun StageButton(
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(
                 horizontal = when {
-                    text != null -> if (small) 12.dp else 18.dp
+                    text != null -> if (small) 12.dp else if (phone) 14.dp else 18.dp
                     trailing != null -> 14.dp
                     else -> 0.dp
                 },
@@ -367,18 +369,19 @@ fun StageTag(text: String, modifier: Modifier = Modifier, tone: StageTagTone = S
     val accent = stageAccent.accent
     // Custom 버전16: smaller inside the compact category panel.
     val compact = LocalStageCompact.current
+    val tight = LocalStageTight.current
     val (fill, fg) = when (tone) {
         StageTagTone.PLAIN -> palette.ink.copy(alpha = 0.08f) to palette.tagText
         StageTagTone.ACCENT -> accent.copy(alpha = 0.2f) to accent
         StageTagTone.WARN -> (if (palette.isLight) Color(184, 100, 10).copy(alpha = 0.12f) else Color(255, 179, 92).copy(alpha = 0.16f)) to palette.warn
     }
     Row(
-        modifier.clip(RoundedCornerShape(StageRadii.Tag)).background(fill).padding(horizontal = if (compact) 4.dp else 5.dp, vertical = if (compact) 1.dp else 2.dp),
+        modifier.clip(RoundedCornerShape(StageRadii.Tag)).background(fill).padding(horizontal = if (tight) 3.dp else if (compact) 4.dp else 5.dp, vertical = if (tight || compact) 1.dp else 2.dp),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon?.let { StageIcon(it, if (compact) 11.dp else 13.dp, fg) }
-        Text(text, style = stageText(if (compact) 8.5f else 9.5f, 800, 0.05.em), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        icon?.let { StageIcon(it, if (tight) 10.dp else if (compact) 11.dp else 13.dp, fg) }
+        Text(text, style = stageText(if (tight) 8f else if (compact) 8.5f else 9.5f, 800, 0.05.em), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -402,15 +405,16 @@ fun StagePlaylistMark(mark: PlaylistMark, modifier: Modifier = Modifier, tint: C
     val color = tint ?: if (LocalStagePalette.current.isLight) Color(base.red * 0.72f, base.green * 0.72f, base.blue * 0.72f) else base
     // Custom 버전16: smaller inside the compact category panel.
     val compact = LocalStageCompact.current
+    val tight = LocalStageTight.current
     Box(
         modifier
-            .height(if (compact) 15.dp else 17.dp)
-            .defaultMinSize(minWidth = if (compact) 20.dp else 24.dp)
+            .height(if (tight) 13.dp else if (compact) 15.dp else 17.dp)
+            .defaultMinSize(minWidth = if (tight) 17.dp else if (compact) 20.dp else 24.dp)
             .drawBehind { drawInnerRing(color, 1.2.dp.toPx(), StageRadii.Tag.toPx()) }
-            .padding(horizontal = if (compact) 4.dp else 5.dp),
+            .padding(horizontal = if (tight) 3.dp else if (compact) 4.dp else 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(mark.text, style = stageText(if (compact) 8.5f else 9.5f, 800, 0.04.em, lineHeight = 1f), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(mark.text, style = stageText(if (tight) 7.5f else if (compact) 8.5f else 9.5f, 800, 0.04.em, lineHeight = 1f), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -523,7 +527,10 @@ fun StageSearchField(
     val palette = LocalStagePalette.current
     val accent = stageAccent
     // Custom 버전16: the compact category panel gets a 32 dp field with 11.5 type.
+    // Custom 버전19: the phone's floating category panel (LocalStageTight) goes tighter still — 28 dp.
     val compact = LocalStageCompact.current
+    val tight = LocalStageTight.current
+    val phone = LocalPhoneUi.current
     var focused by remember { mutableStateOf(false) }
     // Inside a scrolling sheet the keyboard can cover the field it opened for; focus brings it back into view.
     val bringIntoView = remember { BringIntoViewRequester() }
@@ -531,6 +538,7 @@ fun StageSearchField(
     // The inline field (a tool row's) is 36 dp with 12.5 type, the page's 42 dp with 13.5.
     val style = stageText(
         when {
+            tight -> 11f
             compact -> 11.5f
             inline -> 12.5f
             else -> 13.5f
@@ -571,7 +579,7 @@ fun StageSearchField(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(if (compact) 32.dp else if (inline) 36.dp else 42.dp)
+                    .height(if (tight) 28.dp else if (compact) 32.dp else if (inline) 36.dp else if (phone) 38.dp else 42.dp)
                     .clip(RoundedCornerShape(StageRadii.Search))
                     .background(palette.controlFill)
                     .then(
@@ -579,11 +587,11 @@ fun StageSearchField(
                             Modifier.drawBehind { drawInnerRing(ring, 1.5.dp.toPx(), StageRadii.Search.toPx()) }
                         } else Modifier,
                     )
-                    .padding(horizontal = if (compact) 10.dp else 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+                    .padding(horizontal = if (tight) 8.dp else if (compact) 10.dp else if (phone) 12.dp else 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (tight) 5.dp else if (compact) 6.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                icon?.let { StageIcon(it, if (compact) 13.dp else 16.dp, if (focused) palette.text else palette.dim) }
+                icon?.let { StageIcon(it, if (tight) 12.dp else if (compact) 13.dp else 16.dp, if (focused) palette.text else palette.dim) }
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) Text(placeholder, style = style, color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     field()
@@ -721,7 +729,11 @@ fun StageSpecChips(specs: List<String>, modifier: Modifier = Modifier) {
 @Composable
 fun StageLabel(text: String, modifier: Modifier = Modifier, color: Color = LocalStagePalette.current.dim) {
     // Custom 버전16: smaller inside the compact category panel.
-    val style = if (LocalStageCompact.current) stageText(8.5f, 800, 0.12.em) else stageLabel()
+    val style = when {
+        LocalStageTight.current -> stageText(8f, 800, 0.12.em)
+        LocalStageCompact.current -> stageText(8.5f, 800, 0.12.em)
+        else -> stageLabel()
+    }
     Text(text.uppercase(), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
 }
 
