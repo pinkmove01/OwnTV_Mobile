@@ -110,7 +110,9 @@ internal fun LiveCategoriesSheet(
                     label = labels.getValue(c),
                     onClick = { pick(c.key) },
                     icon = c.icon(),
-                    filled = c.key == selected,
+                    // Custom 버전24: while the 실시간TV tab is open the base is 모든 채널, but the fill
+                    // belongs to the 실시간TV row — only one entry is lit.
+                    filled = c.key == selected && !(liveTabActive && c.key == LiveKey.All),
                     count = countOf(c.key),
                 )
             }
