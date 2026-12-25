@@ -33,6 +33,7 @@ import tv.own.owntv.mobile.ui.player.rememberResumeGate
 import tv.own.owntv.mobile.ui.screens.home.durationText
 import tv.own.owntv.mobile.ui.screens.home.formatRating
 import tv.own.owntv.mobile.ui.screens.home.formatYear
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageButton
 import tv.own.owntv.mobile.ui.stage.StageButtonStyle
@@ -75,6 +76,77 @@ internal fun LibraryTitleCard(
     val ownRating = film?.rating ?: series?.rating
     val plot = listOf(meta?.overview, ownPlot).let { if (page.tmdbWins) it else it.reversed() }.firstOrNull { !it.isNullOrBlank() }
     val rating = listOf(meta?.rating, ownRating).let { if (page.tmdbWins) it else it.reversed() }.firstOrNull { it != null && it > 0 }
+    val phone = LocalPhoneUi.current
+    val logoUrl = MetadataImages.logo(meta?.logoPath)
+    var logoFailed by remember(meta?.logoPath) { mutableStateOf(false) }
+    val logo = logoUrl?.takeIf { !logoFailed }
+    if (phone) {
+        // Custom 버전20: a phone's preview card (sideways, beside the grid) is short — about 185 dp.
+        // Compact layout: a small logo, tighter title / meta / plot (2 lines), and the Play button
+        // PINNED below the scroll area so it is always fully visible and can never be pushed off the
+        // card by a long title or a long plot (the 버전19 button was clipped at the card's bottom).
+        Column(
+            modifier
+                .fillMaxSize()
+                .padding(end = 16.dp, bottom = 12.dp)
+                .stageGlass(RoundedCornerShape(20.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                logo?.let { url ->
+                    StageTitleArt(url = url, contentDescription = title, onFailed = { logoFailed = true }, modifier = Modifier.fillMaxWidth(0.7f).height(26.dp))
+                }
+                Text(
+                    title,
+                    style = stageText(14.5f, 800),
+                    color = palette.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = if (logo != null) 3.dp else 0.dp),
+                )
+                MovieMeta(
+                    parts = listOfNotNull(
+                        ((film?.year ?: series?.year) ?: meta?.year)?.takeIf { it > 0 }?.let(::formatYear),
+                        jsonList(meta?.genresJson).take(3).takeIf { it.isNotEmpty() }?.joinToString(stringResource(R.string.content_epg_bits_separator)),
+                        film?.durationSecs?.takeIf { it >= 60 }?.let { durationText(it / 60L) },
+                    ),
+                    rating = rating?.let(::formatRating),
+                    tags = ProviderVariantParser.displaySignals(name).let { listOfNotNull(it.quality.label) + it.capabilities },
+                    size = 10f,
+                )
+                plot?.let {
+                    Text(
+                        it,
+                        style = stageText(10.5f, 500, lineHeight = 1.4f),
+                        color = palette.body,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            if (film != null) {
+                StageButton(
+                    onClick = { resumeGate(progress?.takeIf { it.durationMs > 1L }?.positionMs ?: 0L) { vm.play(it, onPlay) } },
+                    text = stringResource(R.string.content_play),
+                    icon = MobileIcons.PlayArrow,
+                    style = StageButtonStyle.PRIMARY,
+                    small = true,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            } else {
+                StageButton(
+                    onClick = onOpen,
+                    text = stringResource(R.string.home_trending_open_episodes),
+                    icon = MobileIcons.PlayArrow,
+                    style = StageButtonStyle.PRIMARY,
+                    small = true,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+        return
+    }
     Column(
         modifier
             .fillMaxSize()
@@ -83,8 +155,7 @@ internal fun LibraryTitleCard(
             .verticalScroll(rememberScrollState())
             .padding(12.dp),
     ) {
-        var logoFailed by remember(meta?.logoPath) { mutableStateOf(false) }
-        MetadataImages.logo(meta?.logoPath)?.takeIf { !logoFailed }?.let { logo ->
+        logo?.let { logo ->
             StageTitleArt(url = logo, contentDescription = title, onFailed = { logoFailed = true }, modifier = Modifier.fillMaxWidth(0.7f).height(48.dp))
         }
         Text(title, style = stageText(16f, 800), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))

@@ -290,30 +290,18 @@ fun Modifier.stageFocusRim(radius: Dp): Modifier {
 }
 
 /**
- * Custom 버전16: the bottom navigation bar's outer rim — a clean bright lime green (연두색) instead
- * of the pink–purple focus rim, drawn just inside the whole pill's edge.
+ * Custom 버전20: the bottom navigation bar's outer rim — a soft white glass rim instead of the
+ * 버전16 lime green (연두색). Subtle and clean, drawn just inside the whole pill's edge on both the
+ * phone's narrow bar and the wide bar (a phone held sideways / a tablet).
  */
-private val BottomBarLime = Color(0xFF9BFF6A)
-private const val BOTTOM_BAR_RIM_ALPHA = 0.80f
-private val BottomBarRimStroke = 1.75.dp
+private const val BOTTOM_BAR_RIM_ALPHA = 0.26f
+private val BottomBarRimStroke = 1.25.dp
 
 @Composable
 fun Modifier.stageBottomBarRim(radius: Dp): Modifier {
-    val rim = BottomBarLime.copy(alpha = BOTTOM_BAR_RIM_ALPHA)
+    val rim = Color.White.copy(alpha = BOTTOM_BAR_RIM_ALPHA)
     val stroke = BottomBarRimStroke
     return drawBehind { drawInnerRing(rim, stroke.toPx(), radius.toPx()) }
-}
-
-/**
- * Custom 버전19: the bottom bar's Home (🏠) tab alone carries this mint rim — the user's accent
- * (teal/mint by default) — on top of the whole pill's lime outer rim. The other tabs keep their
- * plain look.
- */
-@Composable
-fun Modifier.stageHomeTabRim(radius: Dp): Modifier {
-    val mint = stageAccent.accent.copy(alpha = 0.92f)
-    val stroke = 1.6.dp
-    return drawBehind { drawInnerRing(mint, stroke.toPx(), radius.toPx()) }
 }
 
 /** The same quiet rim just outside a shape (posters sit in a grid; their ring lives in the gap). */

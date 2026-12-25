@@ -1165,9 +1165,16 @@ fun PlayerScreen(
             if (preview != null) {
                 // Custom 버전19: on a phone the preview card is smaller and sits higher, so it never
                 // covers the play/pause capsule, the seek bar or the bottom buttons.
+                // Custom 버전20: on a phone held sideways the top dock is short (~63 dp) and the
+                // bottom seek dock starts ~225 dp down, so the card keeps a 68 dp top margin and
+                // is a little smaller (92 dp wide -> 138 dp tall): it fits in the space between the
+                // two docks and no longer covers the top dock's < button or the bottom dock.
                 val phonePreview = LocalPhoneUi.current
+                val sidewaysPreview = phonePreview &&
+                    LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
                 val previewWidth = if (phonePreview) {
-                    (sidePanelWidth * 0.46f).coerceIn(90.dp, 132.dp)
+                    if (sidewaysPreview) (sidePanelWidth * 0.36f).coerceIn(84.dp, 96.dp)
+                    else (sidePanelWidth * 0.46f).coerceIn(90.dp, 132.dp)
                 } else {
                     (sidePanelWidth * 0.62f).coerceIn(120.dp, 190.dp)
                 }
@@ -1188,8 +1195,8 @@ fun PlayerScreen(
                         .align(Alignment.CenterStart)
                         .padding(
                             start = 10.dp + sidePanelWidth + 8.dp,
-                            top = if (phonePreview) 58.dp else 72.dp,
-                            bottom = if (phonePreview) 150.dp else 132.dp,
+                            top = if (phonePreview) (if (sidewaysPreview) 68.dp else 58.dp) else 72.dp,
+                            bottom = if (phonePreview) (if (sidewaysPreview) 122.dp else 150.dp) else 132.dp,
                         )
                         .width(previewWidth)
                         .aspectRatio(2f / 3f),

@@ -79,6 +79,7 @@ import tv.own.owntv.mobile.ui.shell.LibraryCategoriesRequest
 import tv.own.owntv.mobile.ui.shell.ProvidePageCrumb
 import tv.own.owntv.mobile.ui.shell.PageCrumb
 import tv.own.owntv.mobile.ui.shell.ProvideBackUp
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageChoiceRow
 import tv.own.owntv.mobile.ui.stage.StageGroupLabel
@@ -179,6 +180,14 @@ fun LibraryScreen(
     )
 
     val twoPane = isExpandedWidth()
+    // Custom 버전20: on a phone the list pane's tools row starts at the very top of the content,
+    // level with the preview card's top edge (was 26 dp lower), and the poster grid keeps a small
+    // gap above the bottom bar so a row's titles are not glued to it. A tablet keeps every 버전19
+    // offset unchanged.
+    val phone = LocalPhoneUi.current
+    val toolsTop = if (phone) 0.dp else TOOLS_TOP
+    val toolsBottom = if (phone) 12.dp else 16.dp
+    val listBottomPad = if (phone) 14.dp else 0.dp
     // Beside the grid, something is always open: the pane is a preview of the grid, so it falls back
     // to the first tile until the user taps another. Derived rather than stored, so a category whose
     // first title happens to be the one already showing still fills the pane instead of emptying it.
@@ -244,13 +253,13 @@ fun LibraryScreen(
                 selected = switchTabs.indexOf(tab).coerceAtLeast(0),
                 onSelect = { vm.select(switchTabs[it]) },
                 fill = true,
-                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = TOOLS_TOP),
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = toolsTop),
             )
         }
         // `.tools`: the search field takes the room, then the order and Grid | List at the right. No categories
         // tool: the crumb under the title opens the same sheet.
         Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = TOOLS_TOP, bottom = 16.dp),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = toolsTop, bottom = toolsBottom),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -292,7 +301,7 @@ fun LibraryScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 8.dp),
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = listBottomPad),
             ) {
                 items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
                     items[index]?.let { item ->
@@ -313,7 +322,7 @@ fun LibraryScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 state = gridState,
-                contentPadding = PaddingValues(horizontal = 14.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = listBottomPad),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier

@@ -76,9 +76,12 @@ import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.components.rememberClockTick
 import tv.own.owntv.mobile.ui.player.rememberResumeGate
 import tv.own.owntv.mobile.ui.screens.ObeyScrollToTop
+import tv.own.owntv.mobile.ui.nav.windowHeightDp
+import tv.own.owntv.mobile.ui.nav.windowWidthDp
 import tv.own.owntv.mobile.ui.shell.HomeHeading
 import tv.own.owntv.mobile.ui.shell.HomeResume
 import tv.own.owntv.mobile.ui.shell.LocalHomeChrome
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.StageOutlinedTitle
@@ -122,6 +125,11 @@ fun HomeScreen(
     val context = LocalContext.current
     val density = LocalDensity.current
     val homeChrome = LocalHomeChrome.current
+    // Custom 버전20: on a phone the screen is only ~330 dp tall with the UI zoom, so Home shrinks
+    // its gaps, captions and posters enough that the first two rows (즐겨찾기 시리즈 + 최근 채널) are
+    // both fully on screen without scrolling. A tablet keeps every 버전19 size.
+    val phone = LocalPhoneUi.current
+    val homeCompact = phone && windowWidthDp() > windowHeightDp()
 
     var menuFor by remember { mutableStateOf<ContentTarget?>(null) }
     var trendingMenu by remember { mutableStateOf<TrendingHomeItem?>(null) }
@@ -269,8 +277,8 @@ fun HomeScreen(
                     contentTop = with(density) { coords.positionInWindow().y.toDp() }
                 }
             },
-        contentPadding = PaddingValues(top = if (trendingFirst) 0.dp else 8.dp, bottom = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        contentPadding = PaddingValues(top = if (trendingFirst) 0.dp else if (homeCompact) 0.dp else 8.dp, bottom = if (homeCompact) 8.dp else 22.dp),
+        verticalArrangement = Arrangement.spacedBy(if (homeCompact) 6.dp else 22.dp),
     ) {
         loadingNote?.let { note -> item("library-loading") { note() } }
         rows.forEach { row ->
@@ -470,14 +478,16 @@ private fun HeroItem.menuTarget(): ContentTarget = when (this) {
 private fun RowHeading(title: String, mode: String? = null, onMode: (() -> Unit)? = null) {
     val palette = LocalStagePalette.current
     val interaction = remember { MutableInteractionSource() }
+    // Custom 버전20: phone sideways — a smaller heading with less room under it.
+    val compact = LocalPhoneUi.current && windowWidthDp() > windowHeightDp()
     Row(
-        Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp),
+        Modifier.padding(start = if (compact) 14.dp else 18.dp, end = if (compact) 14.dp else 18.dp, bottom = if (compact) 3.dp else 10.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StageOutlinedTitle(
             text = title,
-            style = stageText(17f, 800),
+            style = stageText(if (compact) 13.5f else 17f, 800),
             modifier = Modifier.weight(1f, fill = false),
         )
         mode?.let {
@@ -566,9 +576,14 @@ private fun PosterRow(
     onOpen: (ContentTarget) -> Unit,
     onMenu: (ContentTarget) -> Unit,
 ) {
+    // Custom 버전20: phone sideways — smaller posters (56 dp -> 84 dp tall) and tighter gaps.
+    val compact = LocalPhoneUi.current && windowWidthDp() > windowHeightDp()
     Column {
         RowHeading(title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+            contentPadding = PaddingValues(horizontal = if (compact) 14.dp else 18.dp),
+        ) {
             items(posters, key = { it.target.id }) { poster ->
                 val watched = (poster.progress ?: 0f) >= WATCHED_FRACTION
                 StagePoster(
@@ -579,7 +594,8 @@ private fun PosterRow(
                     progress = poster.progress?.takeIf { it > 0f && !watched },
                     onClick = { onOpen(poster.target) },
                     onLongClick = { onMenu(poster.target) },
-                    modifier = Modifier.width(PosterWidth),
+                    compact = compact,
+                    modifier = Modifier.width(if (compact) 56.dp else PosterWidth),
                 )
             }
         }
@@ -595,9 +611,14 @@ private fun ContinueRow(
     onPlay: (LauncherContinuationItem) -> Unit,
     onMenu: (ContentTarget) -> Unit,
 ) {
+    // Custom 버전20: phone sideways — smaller posters and tighter gaps.
+    val compact = LocalPhoneUi.current && windowWidthDp() > windowHeightDp()
     Column {
         RowHeading(title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+            contentPadding = PaddingValues(horizontal = if (compact) 14.dp else 18.dp),
+        ) {
             items(items, key = { it.stableKey }) { item ->
                 StagePoster(
                     imageUrl = item.posterUrl,
@@ -607,7 +628,8 @@ private fun ContinueRow(
                     onClick = { onPlay(item) },
                     // The menu is about the film or the show, so a half-watched episode names its series.
                     onLongClick = { onMenu(ContentTarget(type, item.sourceItemId, item.containerTitle ?: item.title, item.posterUrl)) },
-                    modifier = Modifier.width(PosterWidth),
+                    compact = compact,
+                    modifier = Modifier.width(if (compact) 56.dp else PosterWidth),
                 )
             }
         }
@@ -630,19 +652,25 @@ private fun LiveRow(
     // Custom 버전14: false hides the dim mode word after the title (최근 채널 row).
     showMode: Boolean = true,
 ) {
+    // Custom 버전20: phone sideways — a 64 dp channel card (36 dp tall) and tighter gaps, so the
+    // row fits under the poster row on one screen.
+    val compact = LocalPhoneUi.current && windowWidthDp() > windowHeightDp()
     Column {
         RowHeading(
             title,
             mode = if (showMode) stringResource(if (mode == HomeLiveRowMode.ON_NOW) R.string.home_row_on_now else R.string.home_row_cards) else null,
             onMode = if (showMode) onToggleMode else null,
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+            contentPadding = PaddingValues(horizontal = if (compact) 14.dp else 18.dp),
+        ) {
             items(channels, key = { it.id }, contentType = { mode }) { channel ->
                 val menu = { onMenu(ContentTarget(MediaType.LIVE, channel.id, channel.name, channel.displayLogoUrl)) }
                 if (mode == HomeLiveRowMode.ON_NOW) {
-                    OnNowCard(channel, guide, onClick = { onOpenChannel(channel.id) }, onLongClick = menu)
+                    OnNowCard(channel, guide, onClick = { onOpenChannel(channel.id) }, onLongClick = menu, compact = compact)
                 } else {
-                    ChannelCard(channel, onClick = { onOpenChannel(channel.id) }, onLongClick = menu)
+                    ChannelCard(channel, onClick = { onOpenChannel(channel.id) }, onLongClick = menu, compact = compact)
                 }
             }
         }
@@ -651,7 +679,7 @@ private fun LiveRow(
 
 /** On now: 206 dp, the logo (46 × 34, no tile), the name, the programme and its progress. */
 @Composable
-private fun OnNowCard(channel: ChannelEntity, guide: GuideSliceState, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun OnNowCard(channel: ChannelEntity, guide: GuideSliceState, onClick: () -> Unit, onLongClick: () -> Unit, compact: Boolean = false) {
     val palette = LocalStagePalette.current
     // The scan runs once per guide tick, not once per card per recomposition.
     val programmes = guide.programmes[channel.id]
@@ -660,7 +688,7 @@ private fun OnNowCard(channel: ChannelEntity, guide: GuideSliceState, onClick: (
     val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier
-            .width(206.dp)
+            .width(if (compact) 160.dp else 206.dp)
             .clip(RoundedCornerShape(StageRadii.Row))
             .background(palette.ink.copy(alpha = 0.045f))
             .stageClickable(interaction, onClick, onLongClick)
@@ -695,10 +723,10 @@ private fun OnNowCard(channel: ChannelEntity, guide: GuideSliceState, onClick: (
 
 /** Cards: the logo on a 96 dp dark card, the name under it. */
 @Composable
-private fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit, onLongClick: () -> Unit, compact: Boolean = false) {
     val palette = LocalStagePalette.current
     val interaction = remember { MutableInteractionSource() }
-    Column(Modifier.width(96.dp).stageClickable(interaction, onClick, onLongClick)) {
+    Column(Modifier.width(if (compact) 64.dp else 96.dp).stageClickable(interaction, onClick, onLongClick)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(StageRadii.Still)).background(palette.cardSolid),
             contentAlignment = Alignment.Center,
@@ -711,12 +739,12 @@ private fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit, onLongClick
         }
         Text(
             channel.name,
-            style = stageText(11.5f, 600),
+            style = stageText(if (compact) 9.5f else 11.5f, 600),
             color = palette.muted,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = if (compact) 3.dp else 6.dp),
         )
     }
 }

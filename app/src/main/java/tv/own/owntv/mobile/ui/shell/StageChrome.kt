@@ -72,7 +72,6 @@ import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.StageRadii
 import tv.own.owntv.mobile.ui.stage.stageAccent
 import tv.own.owntv.mobile.ui.stage.stageBottomBarRim
-import tv.own.owntv.mobile.ui.stage.stageHomeTabRim
 import tv.own.owntv.mobile.ui.stage.stageClickable
 import tv.own.owntv.mobile.ui.stage.stageShadow
 import tv.own.owntv.mobile.ui.stage.stageText
@@ -327,7 +326,7 @@ fun StageNavBar(
             .fillMaxWidth()
             .height(if (labels) (if (phone) 38.dp else 42.dp) else (if (phone) 34.dp else 37.dp))
             .glassBar(shape)
-            // Custom 버전16: the whole pill's outer rim is now a clean lime green (연두색).
+            // Custom 버전20: the whole pill's outer rim is a soft white glass rim (was lime green).
             .stageBottomBarRim(StageRadii.BottomBar)
             .padding(horizontal = if (phone) 2.dp else 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -336,8 +335,9 @@ fun StageNavBar(
         destinations.forEach { destination ->
             val on = destination == current
             val label = stringResource(destination.barLabelRes)
-            // Custom 버전04: Home (🏠) is icon-only; the middle tabs keep their labels.
-            val showLabel = labels && destination != MobileDestination.HOME
+            // Custom 버전20: every place carries its label when labels are on — Home (🏠) included
+            // (홈), so the left end matches 실시간 TV / 영화 / 시리즈 / 파일 / 뒤로.
+            val showLabel = labels
             val interaction = remember { MutableInteractionSource() }
             // Each place takes an equal share of the bar (64 dp in English) so a longer word —
             // "Startseite", "Programmführer" — has the room there is before it has to shrink.
@@ -348,9 +348,8 @@ fun StageNavBar(
                         .height(if (labels) (if (phone) 30.dp else 34.dp) else (if (phone) 26.dp else 30.dp))
                         .clip(RoundedCornerShape(12.dp))
                         .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
-                        // Custom 버전19: only the Home (🏠) tab at the far left gets a mint rim; the
-                        // other tabs and the whole pill's lime outer rim are unchanged.
-                        .then(if (destination == MobileDestination.HOME) Modifier.stageHomeTabRim(12.dp) else Modifier)
+                        // Custom 버전20: the 버전19 Home-only mint rim is reverted — no per-tab rim;
+                        // only the whole pill's soft white glass rim remains.
                         // Custom 버전11: the selected tab keeps only its clean grey pill fill and white
                         // ink — no coloured rim on individual tabs (the rim is on the whole pill now).
                         .stageClickable(interaction, { onClick(destination) }, { onLongClick(destination) }, Role.Tab)
@@ -403,11 +402,22 @@ fun StageNavBar(
                     .height(if (labels) (if (phone) 30.dp else 34.dp) else (if (phone) 26.dp else 30.dp))
                     .clip(RoundedCornerShape(12.dp))
                     .stageClickable(interaction, onSearch, null, Role.Button)
-                    .semantics { contentDescription = searchLabel },
+                    .semantics { if (!labels) contentDescription = searchLabel },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
             ) {
                 StageIcon(MobileIcons.Search, if (phone) 16.dp else 18.dp, GlassInk)
+                // Custom 버전20: 검색 label under the 🔍 so the right end matches the labelled tabs.
+                if (labels) {
+                    BasicText(
+                        searchLabel,
+                        style = stageText(if (phone) 8.5f else 9f, 700, lineHeight = 1f).copy(color = GlassInk, textAlign = TextAlign.Center),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = if (phone) 6.5.sp else 7.sp, maxFontSize = if (phone) 8.5.sp else 9.sp, stepSize = 0.25.sp),
+                        modifier = Modifier.padding(horizontal = 1.dp),
+                    )
+                }
             }
         }
     }
@@ -420,9 +430,10 @@ fun StageNavBar(
  * their short label beside the icon so passengers can find them. The current place sits on a soft-white
  * tile with white glyphs, the same highlight as the phone's bar.
  *
- * [compact] (a phone held sideways) and a narrow split-screen fall back to the icon-only bar so
- * nothing is cramped. Each labelled item takes room in proportion to its word's length, so
- * "실시간 TV" is not squeezed into the same cell as "영화".
+ * [compact] (a phone held sideways): Custom 버전20 — on a phone each place carries its short Korean
+ * label under the icon (홈 · 실시간 TV · 영화 · 시리즈 · 파일 · 뒤로 · 검색); a non-phone narrow
+ * split-screen falls back to the icon-only bar so nothing is cramped. Each labelled item takes room
+ * in proportion to its word's length, so "실시간 TV" is not squeezed into the same cell as "영화".
  */
 @Composable
 fun StageWideNavBar(
@@ -441,24 +452,31 @@ fun StageWideNavBar(
     val backLabel = stringResource(R.string.nav_back_label)
     // Custom 버전19: on a phone the wide bar is a little shorter and its glyphs slightly smaller.
     val phone = LocalPhoneUi.current
+    // Custom 버전20: on a phone held sideways (the compact wide bar) every item carries its short
+    // Korean label under the icon — 홈 · 실시간 TV · 영화 · 시리즈 · 파일 · 뒤로 · 검색. A tablet
+    // keeps its labelled (beside the icon) or icon-only layout unchanged.
+    val stacked = compact && phone
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(if (compact) (if (phone) 38.dp else 42.dp) else (if (phone) 44.dp else 48.dp))
+            .height(if (compact) (if (phone) 40.dp else 42.dp) else (if (phone) 44.dp else 48.dp))
             .glassBar(shape)
-            // Custom 버전16: the whole pill's outer rim is now a clean lime green (연두색).
+            // Custom 버전20: the whole pill's outer rim is a soft white glass rim (was lime green).
             .stageBottomBarRim(StageRadii.BottomBar),
     ) {
-        // A label beside every icon needs a tablet's width; compact and narrow windows keep icons only.
+        // A label beside every icon needs a tablet's width; compact and narrow windows keep icons only
+        // (except a phone held sideways, whose stacked label fits under every glyph).
         val labelled = !compact && maxWidth >= 720.dp
         val roomy = labelled && maxWidth >= 1000.dp
         val iconSize = when {
+            stacked -> 15.dp
             compact -> if (phone) 16.dp else 18.dp
             roomy -> 20.dp
             labelled -> 18.dp
             else -> 19.dp
         }
         val itemHeight = when {
+            stacked -> 32.dp
             compact -> if (phone) 28.dp else 32.dp
             roomy -> 38.dp
             labelled -> 34.dp
@@ -469,7 +487,7 @@ fun StageWideNavBar(
             labelled -> 40.dp
             else -> 38.dp
         }
-        val labelSize = if (roomy) 11.5f else 10f
+        val labelSize = if (roomy) 11.5f else if (stacked) 8.5f else 10f
         val gap = when {
             roomy -> 4.dp
             labelled -> 3.dp
@@ -489,21 +507,22 @@ fun StageWideNavBar(
         ) {
             destinations.forEach { destination ->
                 val label = stringResource(destination.labelRes)
-                // 🏠 is icon-only; every other place keeps its short label beside the icon.
-                val withLabel = labelled && destination != MobileDestination.HOME
+                // Custom 버전20: on the phone's sideways bar (stacked) even 🏠 keeps its 홈 label;
+                // on a tablet 🏠 stays icon-only and every other place keeps its label beside the icon.
+                val withLabel = if (stacked) true else labelled && destination != MobileDestination.HOME
                 WideNavItem(
                     icon = destination.navIcon,
                     label = label,
                     on = destination == current,
                     labelled = withLabel,
+                    stacked = stacked,
                     iconSize = iconSize,
                     labelSize = labelSize,
                     itemHeight = itemHeight,
                     gap = gap,
                     horizontalPadding = itemPad,
-                    // Custom 버전19: only the Home tab at the far left gets the mint rim.
-                    mintRim = destination == MobileDestination.HOME,
                     modifier = when {
+                        stacked -> Modifier.weight(1f)
                         withLabel -> Modifier.weight((label.length + 4).toFloat())
                         labelled -> Modifier.width(iconOnlyWidth)
                         else -> Modifier.weight(1f)
@@ -520,13 +539,14 @@ fun StageWideNavBar(
                     icon = MobileIcons.WindowBack,
                     label = backLabel,
                     on = false,
-                    labelled = labelled,
+                    labelled = if (stacked) true else labelled,
+                    stacked = stacked,
                     iconSize = iconSize,
                     labelSize = labelSize,
                     itemHeight = itemHeight,
                     gap = gap,
                     horizontalPadding = itemPad,
-                    modifier = if (labelled) Modifier.weight((backLabel.length + 4).toFloat()) else Modifier.weight(1f),
+                    modifier = if (stacked) Modifier.weight(1f) else if (labelled) Modifier.weight((backLabel.length + 4).toFloat()) else Modifier.weight(1f),
                     onTap = onBack,
                     role = Role.Button,
                 )
@@ -536,13 +556,14 @@ fun StageWideNavBar(
                 icon = MobileIcons.Search,
                 label = searchLabel,
                 on = false,
-                labelled = false,
+                labelled = stacked,
+                stacked = stacked,
                 iconSize = iconSize,
                 labelSize = labelSize,
                 itemHeight = itemHeight,
                 gap = gap,
                 horizontalPadding = itemPad,
-                modifier = if (labelled) Modifier.width(iconOnlyWidth) else Modifier.weight(1f),
+                modifier = if (stacked) Modifier.weight(1f) else if (labelled) Modifier.width(iconOnlyWidth) else Modifier.weight(1f),
                 onTap = onSearch,
                 role = Role.Button,
             )
@@ -561,8 +582,8 @@ private fun WideNavItem(
     itemHeight: Dp,
     gap: Dp,
     horizontalPadding: Dp,
-    /** Custom 버전19: the mint rim on the Home (🏠) tab only. */
-    mintRim: Boolean = false,
+    /** Custom 버전20: a phone held sideways — the label sits under the icon in every cell. */
+    stacked: Boolean = false,
     modifier: Modifier = Modifier,
     onTap: () -> Unit,
     onLongClick: (() -> Unit)? = null,
@@ -570,34 +591,50 @@ private fun WideNavItem(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val tint = if (on) GlassInkActive else GlassInk
-    Row(
-        modifier
-            .height(itemHeight)
-            .clip(RoundedCornerShape(12.dp))
-            .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
-            .then(if (mintRim) Modifier.stageHomeTabRim(12.dp) else Modifier)
-            // Custom 버전11: the selected tab keeps only its clean grey pill fill and white ink —
-            // no coloured rim on individual tabs (the rim is on the whole pill now).
-            .stageClickable(interaction, onTap, onLongClick, role)
-            .semantics {
-                selected = on
-                if (!labelled) contentDescription = label
-            }
-            .padding(horizontal = horizontalPadding),
-        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val cell = modifier
+        .height(itemHeight)
+        .clip(RoundedCornerShape(12.dp))
+        .then(if (on) Modifier.background(GlassActiveTile) else Modifier)
+        // Custom 버전20: no per-tab rim (the 버전19 Home-only mint rim is reverted); only the whole
+        // pill's soft white glass rim remains.
+        // Custom 버전11: the selected tab keeps only its clean grey pill fill and white ink.
+        .stageClickable(interaction, onTap, onLongClick, role)
+        .semantics {
+            selected = on
+            if (!labelled) contentDescription = label
+        }
+        .padding(horizontal = horizontalPadding)
+    val glyph: @Composable () -> Unit = {
         StageIcon(icon, iconSize, tint)
         if (labelled) {
             BasicText(
                 label,
-                style = stageText(labelSize, 700, lineHeight = 1.05f).copy(color = tint),
+                style = stageText(labelSize, 700, lineHeight = if (stacked) 1f else 1.05f)
+                    .copy(color = tint, textAlign = if (stacked) TextAlign.Center else TextAlign.Start),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = labelSize.sp, stepSize = 0.25.sp),
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = if (stacked) 6.5.sp else 8.sp,
+                    maxFontSize = labelSize.sp,
+                    stepSize = 0.25.sp,
+                ),
+                modifier = if (stacked) Modifier.padding(horizontal = 1.dp) else Modifier,
             )
         }
+    }
+    if (stacked) {
+        Column(
+            cell,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
+        ) { glyph() }
+    } else {
+        Row(
+            cell,
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { glyph() }
     }
 }
 

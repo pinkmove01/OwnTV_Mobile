@@ -26,6 +26,7 @@ import tv.own.owntv.mobile.ui.shell.ProvideBackUp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.semantics.Role
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.StagePlaylistMark
@@ -162,6 +163,12 @@ fun LiveScreen(
     // Wide: the list on the left, the preview and its programme on the right — the same preview
     // the phone draws on top, so a tap plays and a second tap is full screen there too.
     val twoPane = isExpandedWidth()
+    // Custom 버전20: on a phone the list's tools row and the preview pane start at the same very
+    // top of the content (was 26 dp lower), matching the Movies / Series browser; the last channel
+    // row also keeps a small gap above the bottom bar. A tablet keeps every 버전19 offset.
+    val phone = LocalPhoneUi.current
+    val toolsTop = if (phone) 0.dp else TOOLS_TOP
+    val listBottomPad = if (phone) 10.dp else 0.dp
 
     // While the pane is showing the channel, the picture is already on screen, so the shell must not
     // also put a floating window over it. Cleared on the way out, or leaving Live TV with a channel
@@ -273,12 +280,12 @@ fun LiveScreen(
             LiveGuideTools(
                 guide = guideVm,
                 onGuideView = vm::toggleLiveView,
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = TOOLS_TOP, bottom = 12.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = toolsTop, bottom = 12.dp),
             )
         } else {
             // `.tools`: the search field takes the room, then the order tool (Provider / A–Z), then Guide view.
             Row(
-                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = TOOLS_TOP, bottom = 12.dp),
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = toolsTop, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -345,7 +352,7 @@ fun LiveScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    contentPadding = PaddingValues(start = 6.dp, end = 6.dp, bottom = listBottomPad),
                 ) {
                     items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
                         val channel = channels[index]
@@ -407,7 +414,7 @@ fun LiveScreen(
                         onFullscreen = openFullscreen,
                         wide = true,
                         tablet = windowHeightDp() >= 600,
-                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = TOOLS_TOP),
+                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = toolsTop),
                     )
                 }
             },

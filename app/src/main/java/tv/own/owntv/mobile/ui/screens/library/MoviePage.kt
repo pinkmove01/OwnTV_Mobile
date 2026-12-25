@@ -107,6 +107,9 @@ internal fun MoviePage(
     // Custom 버전19: phone-responsive layout (a tablet keeps every 버전18 size).
     val phone = LocalPhoneUi.current
     val landscape = windowWidthDp() > windowHeightDp()
+    // Custom 버전20: a phone held sideways is only ~330 dp tall with the UI zoom — compress the page
+    // so title art, plot, the Play button and the poster all sit above the bottom bar at rest.
+    val phoneLandscape = phone && landscape
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // The backdrop is the page's, drawn by the shell behind the header and the status bar (`.bdrop` 420).
@@ -124,6 +127,8 @@ internal fun MoviePage(
     var contentTop by remember { mutableStateOf<Dp?>(null) }
     // Custom 버전19: on a phone the content starts higher (150 dp upright, 92 dp sideways) so the
     // poster and the episode list fit above the bottom bar instead of being cut off.
+    // Custom 버전20: sideways it starts right at the content top (68 dp), level with the header's
+    // bottom, giving the Play button the room it was clipped out of.
     val artTop = when {
         !phone -> ART_TOP
         landscape -> PHONE_ART_TOP_LANDSCAPE
@@ -157,8 +162,12 @@ internal fun MoviePage(
     val trailer = TrailerKeys.split(meta?.trailerKey).firstOrNull()
     val cast = remember(meta?.castJson) { MetadataCast.parse(meta?.castJson) }
 
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    // Custom 버전20: the real viewport height in the composition's dp (UI zoom included) — the
+    // poster's 2:3 height is fitted to it so the whole poster stays above the bottom bar.
+    val viewportHeight = maxHeight
     Column(
-        modifier
+        Modifier
             .fillMaxSize()
             .onGloballyPositioned { coords ->
                 if (scroll.value == 0) contentTop = with(density) { coords.positionInWindow().y.toDp() }
@@ -191,6 +200,7 @@ internal fun MoviePage(
                     onPlay = onPlay,
                     onOpenSearch = onOpenSearch,
                     onMenu = { menuOpen = true },
+                    compact = phoneLandscape,
                     modifier = modifier,
                 )
             }
@@ -199,16 +209,22 @@ internal fun MoviePage(
                 // left-aligned text leave free, beside the title, plot and buttons.
                 // Custom 버전19: on a phone held sideways the same row is used, but the poster is
                 // sized so its whole 2:3 card fits above the bottom bar.
+                // Custom 버전20: sideways the fit is measured against the actual viewport height.
                 val posterWidth = if (phone) {
-                    val barReserve = 38.dp + maxOf(6.dp, navBottom) + 6.dp + 14.dp
-                    val room = (windowHeightDp().dp - artTop - barReserve).coerceAtLeast(120.dp)
-                    (room / 1.5f * 0.92f).coerceIn(84.dp, 130.dp)
+                    if (landscape) {
+                        val room = (viewportHeight - topGap - 8.dp).coerceAtLeast(90.dp)
+                        (room / 1.5f * 0.92f).coerceIn(70.dp, 132.dp)
+                    } else {
+                        val barReserve = 38.dp + maxOf(6.dp, navBottom) + 6.dp + 14.dp
+                        val room = (windowHeightDp().dp - artTop - barReserve).coerceAtLeast(120.dp)
+                        (room / 1.5f * 0.92f).coerceIn(84.dp, 130.dp)
+                    }
                 } else {
                     (maxWidth * 0.27f).coerceIn(200.dp, 300.dp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (phone) 14.dp else 24.dp)) {
                     Column(Modifier.weight(1f)) {
-                        MovieHeading(film = film, page = page, title = title, rating = rating?.let(::formatRating), plot = plot)
+                        MovieHeading(film = film, page = page, title = title, rating = rating?.let(::formatRating), plot = plot, compact = phoneLandscape)
                         actions(Modifier.fillMaxWidth(if (phone) 1f else 0.72f))
                     }
                     DetailPoster(posterUrl = posterUrl, title = title, modifier = Modifier.width(posterWidth))
@@ -225,7 +241,7 @@ internal fun MoviePage(
                     (maxWidth * 0.44f).coerceIn(110.dp, 190.dp)
                 }
                 Column(Modifier.fillMaxWidth()) {
-                    MovieHeading(film = film, page = page, title = title, rating = rating?.let(::formatRating), plot = plot)
+                    MovieHeading(film = film, page = page, title = title, rating = rating?.let(::formatRating), plot = plot, compact = phoneLandscape)
                     // Custom 버전03: on a wide (tablet) screen Play / Trailer / ⋯ and Favourite /
                     // versions take only half the page's width, aligned with the title on the left.
                     actions(Modifier.fillMaxWidth(if (wide && !phone) 0.5f else 1f))
@@ -263,6 +279,7 @@ internal fun MoviePage(
             }
         }
     }
+    }
 
     if (menuOpen) {
         VodMenu(
@@ -298,6 +315,8 @@ private fun MovieHeading(
     title: String,
     rating: String?,
     plot: String?,
+    /** Custom 버전20: phone sideways — smaller title art, tighter spacing, 2-line plot. */
+    compact: Boolean = false,
 ) {
     val palette = LocalStagePalette.current
     val meta = page.meta
@@ -309,12 +328,18 @@ private fun MovieHeading(
             url = logo,
             contentDescription = title,
             onFailed = { logoFailed = true },
-            modifier = Modifier.fillMaxWidth(0.85f).height(if (phone) 64.dp else 84.dp),
+            modifier = Modifier.fillMaxWidth(0.85f).height(if (compact) 36.dp else if (phone) 64.dp else 84.dp),
         )
     } else {
-        Text(title, style = stageText(36f, 800, (-1f / 36f).em, lineHeight = 1.02f), color = palette.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(
+            title,
+            style = stageText(if (compact) 26f else 36f, 800, (-1f / 36f).em, lineHeight = 1.02f),
+            color = palette.text,
+            maxLines = if (compact) 1 else 3,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
     // "Movies · Disney+ Kids Movies" (`.crumb`): where it sits, the category in the accent.
     Text(
         buildAnnotatedString {
@@ -329,7 +354,7 @@ private fun MovieHeading(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
     MovieMeta(
         parts = listOfNotNull(
             (film.year ?: meta?.year)?.takeIf { it > 0 }?.let(::formatYear),
@@ -338,9 +363,17 @@ private fun MovieHeading(
         ),
         rating = rating,
         tags = ProviderVariantParser.displaySignals(film.name).let { listOfNotNull(it.quality.label) + it.capabilities },
+        size = if (compact) 12f else 13f,
     )
     plot?.let {
-        Text(it, style = stageText(13f, 500, lineHeight = 1.5f), color = palette.body, modifier = Modifier.padding(top = 10.dp))
+        Text(
+            it,
+            style = stageText(13f, 500, lineHeight = 1.5f),
+            color = palette.body,
+            maxLines = if (compact) 2 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = if (compact) 4.dp else 10.dp),
+        )
     }
 }
 
@@ -360,11 +393,13 @@ private fun MovieActions(
     onPlay: () -> Unit,
     onOpenSearch: (String) -> Unit,
     onMenu: () -> Unit,
+    /** Custom 버전20: phone sideways — tighter top padding so both button rows fit above the bar. */
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     Column(modifier) {
-        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = if (compact) 6.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StageButton(
                 onClick = { resumeGate(positionMs) { vm.play(it, onPlay) } },
                 text = stringResource(R.string.content_play),
@@ -378,7 +413,7 @@ private fun MovieActions(
             val more = stringResource(R.string.content_key_options)
             StageButton(onClick = onMenu, icon = MobileIcons.MoreHoriz, modifier = Modifier.semantics { contentDescription = more })
         }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = if (compact) 4.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StageButton(
                 onClick = vm::toggleFavorite,
                 text = stringResource(R.string.content_favorite),
@@ -435,7 +470,9 @@ private val ART_TOP = 204.dp
 
 /** Custom 버전19: where the phone page content starts — upright and sideways. */
 private val PHONE_ART_TOP_PORTRAIT = 150.dp
-private val PHONE_ART_TOP_LANDSCAPE = 92.dp
+
+/** Custom 버전20: sideways it starts at the content top (was 92 dp, which pushed Play under the bar). */
+private val PHONE_ART_TOP_LANDSCAPE = 68.dp
 
 /** Custom 버전03: from this width the action buttons take half the page (a tablet / wide window). */
 private val WIDE_ACTIONS_DP = 600.dp

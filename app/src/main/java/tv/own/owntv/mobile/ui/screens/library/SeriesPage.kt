@@ -156,6 +156,9 @@ internal fun SeriesPage(
     // Custom 버전19: phone-responsive layout (a tablet keeps every 버전18 size).
     val phone = LocalPhoneUi.current
     val landscape = windowWidthDp() > windowHeightDp()
+    // Custom 버전20: a phone held sideways is only ~330 dp tall with the UI zoom — compress the
+    // header so logo, plot, the Play button and the poster all sit above the bottom bar at rest.
+    val phoneLandscape = phone && landscape
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // The backdrop is the page's, drawn by the shell behind the header and the status bar (`.bdrop` 380).
@@ -171,6 +174,7 @@ internal fun SeriesPage(
     val estimatedTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp
     var contentTop by remember { mutableStateOf<Dp?>(null) }
     // Custom 버전19: on a phone the page starts higher (126 dp upright, 80 dp sideways).
+    // Custom 버전20: sideways it starts at the content top (68 dp, was 80).
     val artTop = when {
         !phone -> CRUMB_TOP
         landscape -> PHONE_CRUMB_TOP_LANDSCAPE
@@ -251,9 +255,13 @@ internal fun SeriesPage(
     }
     val grid = viewMode == SettingsRepository.VodViewMode.GRID
 
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    // Custom 버전20: the real viewport height in the composition's dp (UI zoom included) — the
+    // poster's 2:3 height is fitted to it so the whole poster stays above the bottom bar.
+    val viewportHeight = maxHeight
     LazyColumn(
         state = listState,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .onGloballyPositioned { coords ->
                 if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) {
@@ -281,6 +289,7 @@ internal fun SeriesPage(
                             favorite = favorite,
                             onMenu = { menuOpen = true },
                             onPlay = onPlay,
+                            compact = phoneLandscape,
                             modifier = actionModifier,
                         )
                     }
@@ -294,6 +303,7 @@ internal fun SeriesPage(
                             onView = vm::setEpisodeViewMode,
                             orderOpen = orderOpen,
                             onOrder = { orderOpen = true },
+                            compact = phoneLandscape,
                         )
                     }
                     if (wide && posterUrl != null) {
@@ -306,15 +316,20 @@ internal fun SeriesPage(
                         // Custom 버전19: on a phone held sideways the poster is much smaller so its
                         // whole 2:3 card fits above the bottom bar.
                         val posterWidth = if (phone) {
-                            val barReserve = 38.dp + maxOf(6.dp, navBottom) + 6.dp + 14.dp
-                            val room = (windowHeightDp().dp - artTop - barReserve).coerceAtLeast(120.dp)
-                            (room / 1.5f * 0.82f).coerceIn(80.dp, 124.dp)
+                            if (landscape) {
+                                val room = (viewportHeight - topGap - 8.dp).coerceAtLeast(90.dp)
+                                (room / 1.5f * 0.90f).coerceIn(70.dp, 130.dp)
+                            } else {
+                                val barReserve = 38.dp + maxOf(6.dp, navBottom) + 6.dp + 14.dp
+                                val room = (windowHeightDp().dp - artTop - barReserve).coerceAtLeast(120.dp)
+                                (room / 1.5f * 0.82f).coerceIn(80.dp, 124.dp)
+                            }
                         } else {
                             (maxWidth * 0.24f).coerceIn(190.dp, 300.dp)
                         }
                         Box(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().padding(end = posterWidth + if (phone) 14.dp else 24.dp)) {
-                                SeriesHeader(series, page, seasons)
+                                SeriesHeader(series, page, seasons, compact = phoneLandscape)
                                 actionBar(Modifier.fillMaxWidth(if (phone) 1f else 0.72f))
                                 seasonBar()
                             }
@@ -334,7 +349,7 @@ internal fun SeriesPage(
                             (maxWidth * 0.44f).coerceIn(110.dp, 190.dp)
                         }
                         Column(Modifier.fillMaxWidth()) {
-                            SeriesHeader(series, page, seasons)
+                            SeriesHeader(series, page, seasons, compact = phoneLandscape)
                             // Custom 버전03: on a wide screen the Play / Favourite / Download / ⋯ row takes half
                             // the page's width, aligned left with the title (was full width across the tablet).
                             actionBar(Modifier.fillMaxWidth(if (wide && !phone) 0.5f else 1f))
@@ -429,6 +444,7 @@ internal fun SeriesPage(
         }
         item(key = "bottom") { Spacer(Modifier.height(22.dp)) }
     }
+    }
 
     if (menuOpen) {
         VodMenu(
@@ -477,7 +493,7 @@ internal fun SeriesPage(
 
 /** Crumb, title, meta line and plot — the part of the header above the buttons. */
 @Composable
-private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, seasons: List<Int>) {
+private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, seasons: List<Int>, compact: Boolean = false) {
     val palette = LocalStagePalette.current
     val meta = page.meta
     val tmdbWins = page.tmdbWins
@@ -504,21 +520,21 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
             url = logo,
             contentDescription = series.name,
             onFailed = { logoFailed = true },
-            modifier = Modifier.padding(top = 6.dp).fillMaxWidth(0.85f).height(if (phone) 64.dp else 84.dp),
+            modifier = Modifier.padding(top = if (compact) 4.dp else 6.dp).fillMaxWidth(0.85f).height(if (compact) 40.dp else if (phone) 64.dp else 84.dp),
         )
     } else {
         Text(
             HeadlineTitle.of(series.name),
-            style = stageText(36f, 800, (-1f / 36f).em, lineHeight = 1.02f),
+            style = stageText(if (compact) 26f else 36f, 800, (-1f / 36f).em, lineHeight = 1.02f),
             color = palette.text,
-            maxLines = 3,
+            maxLines = if (compact) 1 else 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = if (compact) 4.dp else 6.dp),
         )
     }
     // Specials are not counted as a season, as on Home and the TV.
     val numbered = seasons.count { it > 0 }
-    Box(Modifier.padding(top = 8.dp)) {
+    Box(Modifier.padding(top = if (compact) 5.dp else 8.dp)) {
         MovieMeta(
             parts = listOfNotNull(
                 (series.year ?: meta?.year)?.takeIf { it > 0 }?.let(::formatYear),
@@ -536,9 +552,9 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
             it,
             style = stageText(12.5f, 500, lineHeight = 1.5f),
             color = palette.body,
-            maxLines = 2,
+            maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = if (compact) 4.dp else 8.dp),
         )
     }
 }
@@ -557,10 +573,12 @@ private fun SeriesActionBar(
     favorite: Boolean,
     onMenu: () -> Unit,
     onPlay: () -> Unit,
+    /** Custom 버전20: phone sideways — tighter top padding so the bar fits above the bottom bar. */
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.padding(top = 12.dp),
+        modifier.padding(top = if (compact) 8.dp else 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (target != null) {
@@ -603,12 +621,14 @@ private fun SeasonBar(
     onView: (SettingsRepository.VodViewMode) -> Unit,
     orderOpen: Boolean,
     onOrder: () -> Unit,
+    /** Custom 버전20: phone sideways — less space above the season tabs. */
+    compact: Boolean = false,
 ) {
     val palette = LocalStagePalette.current
     val accent = stageAccent.accent
     Box(
         Modifier
-            .padding(top = 20.dp)
+            .padding(top = if (compact) 10.dp else 20.dp)
             .fillMaxWidth()
             .drawWithContent {
                 drawContent()
@@ -953,7 +973,9 @@ private val CRUMB_TOP = 96.dp
 
 /** Custom 버전19: where the phone series page starts — upright and sideways. */
 private val PHONE_CRUMB_TOP_PORTRAIT = 126.dp
-private val PHONE_CRUMB_TOP_LANDSCAPE = 80.dp
+
+/** Custom 버전20: sideways it starts at the content top (was 80 dp). */
+private val PHONE_CRUMB_TOP_LANDSCAPE = 68.dp
 
 /** Custom 버전04: from this width the episode list rows take half the page (a tablet / wide window). */
 private val WIDE_EPISODES_DP = 600.dp

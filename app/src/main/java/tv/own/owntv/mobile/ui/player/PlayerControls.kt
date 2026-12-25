@@ -771,8 +771,10 @@ private fun ToolBar(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Custom 버전20: the leftmost tool is a Korean `자막` text button (as on TV버전05) instead
+        // of the [CC] glyph — the same 48 dp box, height and colour as the three beside it.
         PlayerBarButton(
-            icon = MobileIcons.ClosedCaption,
+            text = stringResource(R.string.player_tool_subtitles),
             label = stringResource(R.string.player_tool_subtitles),
             onClick = { onOpenSheet(PlayerSheet.SUBTITLES) },
         )

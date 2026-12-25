@@ -61,6 +61,7 @@ import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.theme.LocalAccentOnVideo
 import tv.own.owntv.mobile.ui.theme.LocalGlass
 import tv.own.owntv.mobile.ui.theme.SquircleShape
+import tv.own.owntv.mobile.ui.stage.stageText
 
 /**
  * The player's own material.
@@ -265,14 +266,17 @@ internal fun CtrlButton(
  * Custom 버전13: one of the player bottom bar's four large tools — 자막 / 오디오 트랙 / 화면비 /
  * 나가기. A 28 dp glyph centred on a 48 dp square touch target so it is easy to hit from the back
  * seat; the name is never drawn (the exit button carries its `나가기` name for accessibility only).
+ * Custom 버전20: [text] draws a word instead of a glyph — the bar's leftmost `자막` button is now
+ * a Korean text button (as on TV버전05) in the same 48 dp box, height and colour as its neighbours.
  */
 @Composable
 internal fun PlayerBarButton(
-    icon: ImageVector,
+    icon: ImageVector? = null,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
+    text: String? = null,
 ) {
     var held by remember { mutableStateOf(false) }
     val tint = if (active) LocalAccentOnVideo.current else if (held) Color.White else OnVideo
@@ -283,7 +287,19 @@ internal fun PlayerBarButton(
             .holdToReveal(label, onExpanded = { held = it }, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+        if (text != null) {
+            // Custom 버전20: same type size as the side list's rows (PlayerSideList: `3회 들쥐` is
+            // stageText(13f, …)) so the `자막` word matches the list beside it.
+            Text(
+                text = text,
+                style = stageText(13f, 700),
+                color = tint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else if (icon != null) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+        }
     }
 }
 

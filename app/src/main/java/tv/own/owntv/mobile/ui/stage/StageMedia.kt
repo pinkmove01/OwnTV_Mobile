@@ -76,6 +76,8 @@ fun StagePoster(
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    /** Custom 버전20: a tighter caption (9.5 type, 3 dp gap) — the phone's sideways Home rows. */
+    compact: Boolean = false,
 ) {
     val palette = LocalStagePalette.current
     val accent = stageAccent
@@ -128,14 +130,14 @@ fun StagePoster(
         }
         Text(
             title,
-            style = stageText(11.5f, if (selected) 700 else 600),
+            style = stageText(if (compact) 9.5f else 11.5f, if (selected) 700 else 600),
             color = if (selected) palette.text else palette.muted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = if (compact) 3.dp else 6.dp),
         )
         subtitle?.let {
-            Text(it, style = stageText(10.5f, 600), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
+            Text(it, style = stageText(if (compact) 9f else 10.5f, 600), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
         }
     }
 }
