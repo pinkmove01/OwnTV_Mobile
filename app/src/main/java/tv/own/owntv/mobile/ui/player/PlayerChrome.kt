@@ -28,9 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -290,13 +292,35 @@ internal fun PlayerBarButton(
         if (text != null) {
             // Custom 버전20: same type size as the side list's rows (PlayerSideList: `3회 들쥐` is
             // stageText(13f, …)) so the `자막` word matches the list beside it.
-            Text(
-                text = text,
-                style = stageText(13f, 700),
-                color = tint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // Custom 버전21: the word now sits inside a clean rounded frame (`[ 자막 ]`), like the
+            // [CC] glyph it replaced — 1.6 dp line, 5.5 dp corners, in the button's own tint (OnVideo
+            // at rest, the accent when active, white while held).
+            val stroke = 1.6.dp
+            val radius = 5.5.dp
+            Box(
+                Modifier
+                    .height(26.dp)
+                    .drawBehind {
+                        val w = stroke.toPx()
+                        drawRoundRect(
+                            color = tint,
+                            topLeft = Offset(w / 2f, w / 2f),
+                            size = Size(size.width - w, size.height - w),
+                            cornerRadius = CornerRadius((radius.toPx() - w / 2f).coerceAtLeast(0f)),
+                            style = Stroke(w),
+                        )
+                    }
+                    .padding(horizontal = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = text,
+                    style = stageText(13f, 700),
+                    color = tint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         } else if (icon != null) {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
         }

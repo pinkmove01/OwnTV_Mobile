@@ -123,7 +123,11 @@ internal fun MoviePage(
     film ?: return
 
     // The title art is placed from the top of the screen, as drawn, whatever the status bar and header take.
-    val estimatedTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp
+    // Custom 버전21: on a phone held sideways the shell overlays the title page's floating cluster on
+    // the content instead of reserving its height above it, so the estimate before the first layout
+    // must not add that 48 dp back (the page would otherwise jump down a frame after opening).
+    val overlayHeader = phoneLandscape && windowHeightDp() < 600
+    val estimatedTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + if (overlayHeader) 0.dp else 48.dp
     var contentTop by remember { mutableStateOf<Dp?>(null) }
     // Custom 버전19: on a phone the content starts higher (150 dp upright, 92 dp sideways) so the
     // poster and the episode list fit above the bottom bar instead of being cut off.

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -545,6 +546,16 @@ fun StageSearchField(
         },
         500,
     )
+    // Custom 버전21: the page-level field's height is fixed with requiredHeight, so no tight parent
+    // (the keyboard squeezing a phone held sideways was the worst case) can ever crush it into a line.
+    val fieldHeight = when {
+        tight -> 28.dp
+        compact -> 32.dp
+        inline -> 36.dp
+        phone -> 38.dp
+        else -> 42.dp
+    }
+    val lockHeight = !tight && !compact && !inline
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -569,7 +580,8 @@ fun StageSearchField(
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) scope.launch { runCatching { bringIntoView.bringIntoView() } }
-            },
+            }
+            .then(if (lockHeight) Modifier.requiredHeight(fieldHeight) else Modifier),
         decorationBox = { field ->
             val ring = when {
                 isError -> palette.danger
@@ -579,7 +591,7 @@ fun StageSearchField(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(if (tight) 28.dp else if (compact) 32.dp else if (inline) 36.dp else if (phone) 38.dp else 42.dp)
+                    .height(fieldHeight)
                     .clip(RoundedCornerShape(StageRadii.Search))
                     .background(palette.controlFill)
                     .then(

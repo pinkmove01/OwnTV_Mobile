@@ -484,10 +484,16 @@ fun MobileShell(
             }
             navController.onNavClick(destination, current, shellViewModel, sportsPlayback)
         }
+        // Custom 버전21: on a phone held sideways the title page's header is only the floating
+        // top-right cluster (no title, no back pill). Let the page start right under the status bar
+        // and let that cluster overlay the page instead of pushing it 44 dp down — the series page
+        // then opens with its title, Play button, season tab and first episode all in view.
+        val overlayTitleHeader = LocalPhoneUi.current && compactBar && onTitlePage && !fullscreen
         ShellLayout(
             chrome = chrome,
             fullscreen = fullscreen,
             startInset = 0.dp,
+            overlayHeader = overlayTitleHeader,
             header = {
                 StagePageHeader(
                     title = titleRes?.let { stringResource(it) },
@@ -733,6 +739,8 @@ private fun ShellLayout(
     chrome: ShellChromeState,
     fullscreen: Boolean,
     startInset: Dp,
+    /** Custom 버전21: draw the header over the content instead of reserving its height above it. */
+    overlayHeader: Boolean = false,
     header: @Composable () -> Unit,
     bottom: @Composable () -> Unit,
     content: @Composable () -> Unit,
@@ -779,7 +787,7 @@ private fun ShellLayout(
         val headerP = headerM.first().measure(loose)
         val bottomP = bottomM.first().measure(loose)
         val shown = (bottomP.height - chrome.bottomOffset.roundToInt()).coerceIn(0, bottomP.height)
-        val contentTop = top + headerP.height
+        val contentTop = if (overlayHeader) top else top + headerP.height
         val contentH = (constraints.maxHeight - contentTop - shown).coerceAtLeast(0)
         val contentP = contentM.first().measure(Constraints.fixed(width, contentH))
         layout(constraints.maxWidth, constraints.maxHeight) {

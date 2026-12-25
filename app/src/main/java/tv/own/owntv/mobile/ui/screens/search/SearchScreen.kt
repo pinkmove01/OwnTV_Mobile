@@ -9,9 +9,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,6 +33,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -139,7 +141,18 @@ fun SearchScreen(
     val singleKind = searching && kinds.size == 1
     val goChannel: (Long) -> Unit = { vm.rememberQuery(); onOpenChannel(it) }
 
-    Column(modifier.fillMaxSize().imePadding()) {
+    // Custom 버전21: the search field is NEVER squeezed by the keyboard. ShellLayout already
+    // measures this page inside the area left under the header and above the bottom bar, and on a
+    // phone held sideways the keyboard covers most of that; adding `imePadding()` here subtracted
+    // the whole IME height from that already-small area (leaving ~2 dp) and crushed the field into
+    // a purple hairline while the keyboard was up (and let it flash back to full size as the IME
+    // animated away). Instead the field keeps its own height at the top of the page — still above
+    // the keyboard — and only the scrolling lists pad their bottom by the IME height so their last
+    // rows can be scrolled clear of the keys.
+    val density = LocalDensity.current
+    val imeBottom = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+    val listBottom = 24.dp + imeBottom
+    Column(modifier.fillMaxSize()) {
         StageSearchField(
             value = query,
             onValueChange = vm::setQuery,
@@ -163,11 +176,11 @@ fun SearchScreen(
 
         when {
             searching && shown.isEmpty -> NothingFound(stringResource(R.string.search_nothing_found, trimmed), stringResource(R.string.search_nothing_found_body))
-            !searching && intent == null -> Launcher(recents = recents, onIntent = vm::setIntent, onPick = vm::setQuery, onClear = vm::clearRecentSearches)
+            !searching && intent == null -> Launcher(recents = recents, onIntent = vm::setIntent, onPick = vm::setQuery, onClear = vm::clearRecentSearches, bottomPadding = listBottom)
             else -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 8.dp, bottom = listBottom),
             ) {
                 if (!searching) item(key = "jump") { JumpTo(selected = intent, onIntent = vm::setIntent) }
                 if (!searching && shown.isEmpty) {
@@ -365,9 +378,9 @@ private fun JumpTo(selected: SearchIntent?, onIntent: (SearchIntent?) -> Unit) {
 
 /** Before typing: JUMP TO, RECENT SEARCHES with Clear, and the glass card that says what is searched. */
 @Composable
-private fun Launcher(recents: List<String>, onIntent: (SearchIntent?) -> Unit, onPick: (String) -> Unit, onClear: () -> Unit) {
+private fun Launcher(recents: List<String>, onIntent: (SearchIntent?) -> Unit, onPick: (String) -> Unit, onClear: () -> Unit, bottomPadding: androidx.compose.ui.unit.Dp = 24.dp) {
     val palette = LocalStagePalette.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 8.dp, bottom = bottomPadding)) {
         item(key = "jump") { JumpTo(selected = null, onIntent = onIntent) }
         if (recents.isNotEmpty()) {
             item(key = "recent-h") { StageLabel(stringResource(R.string.search_recent), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp)) }

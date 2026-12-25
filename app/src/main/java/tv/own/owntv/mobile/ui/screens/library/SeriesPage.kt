@@ -317,8 +317,11 @@ internal fun SeriesPage(
                         // whole 2:3 card fits above the bottom bar.
                         val posterWidth = if (phone) {
                             if (landscape) {
+                                // Custom 버전21: the page starts at the status bar (the shell's cluster
+                                // header overlays it), so cap the sideways poster a little so it ends
+                                // above the season tab's first episode like the target screen.
                                 val room = (viewportHeight - topGap - 8.dp).coerceAtLeast(90.dp)
-                                (room / 1.5f * 0.90f).coerceIn(70.dp, 130.dp)
+                                (room / 1.5f * 0.90f).coerceIn(70.dp, 120.dp)
                             } else {
                                 val barReserve = 38.dp + maxOf(6.dp, navBottom) + 6.dp + 14.dp
                                 val room = (windowHeightDp().dp - artTop - barReserve).coerceAtLeast(120.dp)
@@ -411,7 +414,7 @@ internal fun SeriesPage(
                 }
             }
         } else {
-            item(key = "list_top") { Spacer(Modifier.height(8.dp)) }
+            item(key = "list_top") { Spacer(Modifier.height(if (phoneLandscape) 4.dp else 8.dp)) }
             items(shown, key = { it.id }, contentType = { "row" }) { ep ->
                 val epMeta = seasonMeta[ep.id]
                 val watched = ep.id in completedIds
@@ -499,19 +502,23 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
     val tmdbWins = page.tmdbWins
     val phone = LocalPhoneUi.current
     // "Series · Crunchyroll" (`.crumb`): where it sits, the category in the accent.
-    Text(
-        buildAnnotatedString {
-            append(stringResource(R.string.common_nav_series))
-            page.categoryName?.let {
-                append(stringResource(R.string.content_epg_bits_separator))
-                withStyle(SpanStyle(color = stageAccent.accent, fontWeight = FontWeight.Bold)) { append(it) }
-            }
-        },
-        style = stageText(13f, 500),
-        color = palette.muted,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    // Custom 버전21: on a phone held sideways the crumb is left out — the screen is only ~330 dp
+    // tall and every dp above the title pushes the first episode card under the bottom bar.
+    if (!compact) {
+        Text(
+            buildAnnotatedString {
+                append(stringResource(R.string.common_nav_series))
+                page.categoryName?.let {
+                    append(stringResource(R.string.content_epg_bits_separator))
+                    withStyle(SpanStyle(color = stageAccent.accent, fontWeight = FontWeight.Bold)) { append(it) }
+                }
+            },
+            style = stageText(13f, 500),
+            color = palette.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
     // The show's title art where it has one, as on the movie page; the name when it has none or it fails.
     var logoFailed by remember(meta?.logoPath) { mutableStateOf(false) }
     val logo = MetadataImages.logo(meta?.logoPath)?.takeIf { !logoFailed }
@@ -534,7 +541,8 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
     }
     // Specials are not counted as a season, as on Home and the TV.
     val numbered = seasons.count { it > 0 }
-    Box(Modifier.padding(top = if (compact) 5.dp else 8.dp)) {
+    // Custom 버전21: sideways phone — a little tighter under the logo, plot and meta.
+    Box(Modifier.padding(top = if (compact) 3.dp else 8.dp)) {
         MovieMeta(
             parts = listOfNotNull(
                 (series.year ?: meta?.year)?.takeIf { it > 0 }?.let(::formatYear),
@@ -554,7 +562,7 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
             color = palette.body,
             maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = if (compact) 4.dp else 8.dp),
+            modifier = Modifier.padding(top = if (compact) 3.dp else 8.dp),
         )
     }
 }
@@ -578,7 +586,7 @@ private fun SeriesActionBar(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.padding(top = if (compact) 8.dp else 12.dp),
+        modifier.padding(top = if (compact) 6.dp else 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (target != null) {
@@ -628,7 +636,7 @@ private fun SeasonBar(
     val accent = stageAccent.accent
     Box(
         Modifier
-            .padding(top = if (compact) 10.dp else 20.dp)
+            .padding(top = if (compact) 6.dp else 20.dp)
             .fillMaxWidth()
             .drawWithContent {
                 drawContent()
@@ -974,8 +982,12 @@ private val CRUMB_TOP = 96.dp
 /** Custom 버전19: where the phone series page starts — upright and sideways. */
 private val PHONE_CRUMB_TOP_PORTRAIT = 126.dp
 
-/** Custom 버전20: sideways it starts at the content top (was 80 dp). */
-private val PHONE_CRUMB_TOP_LANDSCAPE = 68.dp
+/**
+ * Custom 버전20: sideways it starts at the content top (was 80 dp).
+ * Custom 버전21: sideways the shell lets a title page start at the status bar itself (its floating
+ * top-right cluster overlays the page), so no extra top offset is needed here.
+ */
+private val PHONE_CRUMB_TOP_LANDSCAPE = 0.dp
 
 /** Custom 버전04: from this width the episode list rows take half the page (a tablet / wide window). */
 private val WIDE_EPISODES_DP = 600.dp
