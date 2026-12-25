@@ -39,3 +39,14 @@ internal fun isRadioChannel(channel: ChannelEntity, radioCategoryIds: Set<Long>)
         isRadioName(channel.name) ||
         isRadioName(channel.providerName.orEmpty())
 }
+
+/**
+ * Custom 버전24: the 실시간TV tab's classifier ("실시간" in the category sheet, right under 모든 채널).
+ *
+ * The terrestrial line-up has no category setting of its own, so it is recognised by the playlist it
+ * comes from: the user's real-time TV playlist is named 실시간TV — its playlist mark reads `실시간T`
+ * (PlaylistMark keeps the first four letters) and the badges in the channel rows say so. Every
+ * channel of such a playlist (KBS1 · KBS2 · MBC · SBS · EBS …) belongs to the tab; the 삼성티비
+ * folder named 실시간 is a different playlist and stays out.
+ */
+internal fun isLiveTvSourceName(name: String): Boolean = name.contains("실시간")

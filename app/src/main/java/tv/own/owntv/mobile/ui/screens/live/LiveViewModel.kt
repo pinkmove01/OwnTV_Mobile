@@ -416,6 +416,7 @@ class LiveViewModel(
         val next = !_radioOnly.value
         _radioOnly.value = next
         if (next) {
+            _liveOnly.value = false
             _selected.value = LiveKey.All
             _query.value = ""
         }
@@ -447,6 +448,77 @@ class LiveViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    // --- Custom 버전24: 실시간TV 탭 (카테고리 창의 모든 채널 바로 밑) ---------------------------
+
+    private val _liveOnly = MutableStateFlow(false)
+
+    /**
+     * True while the 실시간TV tab is open: only the channels of the 실시간TV playlist(s) are listed
+     * — the terrestrial line-up whose rows carry the `실시간T` playlist mark (KBS1 · KBS2 · MBC ·
+     * SBS · EBS …). The 삼성티비 folder named 실시간 belongs to another playlist and is not in it.
+     */
+    val liveOnly: StateFlow<Boolean> = _liveOnly
+
+    /** The active playlists whose name says a real-time TV line-up (실시간TV / 실시간 TV). */
+    private val liveTvSourceIds: StateFlow<Set<Long>> = ctx
+        .map { c -> c.sources.filter { isLiveTvSourceName(it.name) }.map { it.id }.toSet() }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** Whether there is a 실시간TV playlist at all — the sheet shows the tab only then. */
+    val liveTabAvailable: StateFlow<Boolean> = liveTvSourceIds.map { it.isNotEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** The 실시간TV tab's count: the visible channels of those playlists, from 모든 채널. */
+    val liveTabCount: StateFlow<Int> =
+        combine(ctx, custom, hiddenCategoryIds, liveTvSourceIds) { c, cust, hidden, ids ->
+            if (c.profileId < 0 || ids.isEmpty()) null
+            else LiveTabScope(c.liveSourceIds.ifEmpty { listOf(-1L) }, cust, hidden, ids)
+        }.flatMapLatest { scope ->
+            if (scope == null) {
+                flowOf(0)
+            } else {
+                flow {
+                    val count = withContext(Dispatchers.IO) {
+                        channelDao.snapshotAll(scope.sourceIds, LIVE_TAB_SCAN_LIMIT).count { ch ->
+                            ch.sourceId in scope.ids &&
+                                tv.own.owntv.core.live.isChannelVisible(ch, scope.cust, scope.hidden, LiveKey.All)
+                        }
+                    }
+                    emit(count)
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    private data class LiveTabScope(
+        val sourceIds: List<Long>,
+        val cust: SectionCustomizations,
+        val hidden: Set<Long>,
+        val ids: Set<Long>,
+    )
+
+    /**
+     * The 실시간TV tab: on, the list becomes every channel of the 실시간TV playlist; off, back to
+     * 모든 채널. Picking a category ends it (see [select]); so does the Radio tab.
+     */
+    fun toggleLiveTab() {
+        restoreJob?.cancel()
+        if (_liveOnly.value) {
+            _liveOnly.value = false
+        } else {
+            selectLiveTab()
+        }
+    }
+
+    /** The sheet's 실시간TV row: always selects the tab (never toggles it off). */
+    fun selectLiveTab() {
+        restoreJob?.cancel()
+        _liveOnly.value = true
+        _radioOnly.value = false
+        _selected.value = LiveKey.All
+        _query.value = ""
+    }
+
     /** The open category's channel count, for the crumb ("· 9 channels"). */
     val count: StateFlow<Int> = combine(_selected, ctx, hiddenCategoryIds, sealedCategoryIds) { key, c, hidden, sealed ->
             if (c.profileId < 0) flowOf(0)
@@ -465,7 +537,14 @@ class LiveViewModel(
 
     private data class Args(val key: LiveKey, val ctx: ActiveProfileSources, val cust: SectionCustomizations, val hidden: Set<Long>)
 
-    private data class RadioArgs(val args: Args, val query: String, val radio: Boolean, val radioCats: Set<Long>)
+    private data class RadioArgs(
+        val args: Args,
+        val query: String,
+        val radio: Boolean,
+        val radioCats: Set<Long>,
+        val live: Boolean = false,
+        val liveIds: Set<Long> = emptySet(),
+    )
 
     val channels: Flow<PagingData<ChannelEntity>> =
         combine(_selected, ctx, customOnceRead.filterNotNull(), hiddenCategoryIds, ::Args)
@@ -478,7 +557,10 @@ class LiveViewModel(
             // Custom 버전06: the 라디오 tab rebuilds the pager with the radio filter on (or off).
             .combine(_radioOnly) { (args, q), radio -> Triple(args, q, radio) }
             .combine(radioCategoryIds) { (args, q, radio), radioCats -> RadioArgs(args, q, radio, radioCats) }
-            .flatMapLatest { (args, q, radio, radioCats) ->
+            // Custom 버전24: the 실시간TV tab does the same with the 실시간TV playlist filter.
+            .combine(_liveOnly) { r, live -> r.copy(live = live) }
+            .combine(liveTvSourceIds) { r, ids -> r.copy(liveIds = ids) }
+            .flatMapLatest { (args, q, radio, radioCats, live, liveIds) ->
                 val (key, c, cust, hidden) = args
                 if (c.profileId < 0) {
                     flowOf(PagingData.empty())
@@ -510,7 +592,12 @@ class LiveViewModel(
                     }.flow.map { paging ->
                         val customized = paging.applyCustomizations(key, cust, hidden)
                         // Custom 버전06: only the playlist's radio stations (by folder or channel name).
-                        if (radio) customized.filter { ch -> isRadioChannel(ch, radioCats) } else customized
+                        // Custom 버전24: the 실시간TV tab keeps only the 실시간TV playlist's channels.
+                        when {
+                            radio -> customized.filter { ch -> isRadioChannel(ch, radioCats) }
+                            live -> customized.filter { ch -> ch.sourceId in liveIds }
+                            else -> customized
+                        }
                     }
                 }
             }
@@ -621,6 +708,7 @@ class LiveViewModel(
             startupApplied = true
             restoreJob?.cancel()
             _radioOnly.value = false
+            _liveOnly.value = false
             _query.value = ""
             val channel = channelDao.getById(id) ?: return null
             _selected.value = categoryKeyOf(channel)
@@ -630,6 +718,7 @@ class LiveViewModel(
             startupApplied = true
             restoreJob?.cancel()
             _radioOnly.value = false
+            _liveOnly.value = false
             _selected.value = LiveKey.Favorites
             return null
         }
@@ -637,6 +726,7 @@ class LiveViewModel(
         startupApplied = true
         restoreJob?.cancel()
         _radioOnly.value = false
+        _liveOnly.value = false
         _selected.value = categoryKeyOf(channel)
         return Opening(channel, preview = true)
     }
@@ -669,6 +759,7 @@ class LiveViewModel(
     fun select(key: LiveKey) {
         restoreJob?.cancel()
         _radioOnly.value = false
+        _liveOnly.value = false
         if (_selected.value == key) return
         _selected.value = key
         _query.value = ""
@@ -888,6 +979,8 @@ class LiveViewModel(
         const val MAX_NOW_PLAYING = 500
         // How many channels the Radio tab's count scans in one snapshot.
         const val RADIO_SCAN_LIMIT = 50_000
+        // How many channels the 실시간TV tab's count scans in one snapshot.
+        const val LIVE_TAB_SCAN_LIMIT = 50_000
         // How long a start-up selection waits for the category list on a cold start.
         const val CATEGORIES_WAIT_MS = 2_000L
     }

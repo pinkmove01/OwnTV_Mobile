@@ -69,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -224,6 +225,10 @@ private fun SubtitleSheet(
             OpenSubtitlesSearchRow(onSearch = onSearch, onFindInFolder = onFindInFolder)
         }
         SheetScroll {
+            // Custom 버전24: the vertical-position slider — same horizontal drag bar as
+            // Settings → 자막 크기/자막 위아래 위치 — right in the subtitle sheet so the cue can be
+            // nudged up or down while the film keeps playing behind the sheet.
+            SubtitlePositionSlider()
             if (tracks.isEmpty()) {
                 EmptyNote(stringResource(R.string.player_no_tracks))
             }
@@ -321,6 +326,48 @@ private fun OpenSubtitlesSearchRow(onSearch: () -> Unit, onFindInFolder: () -> U
         ) {
             StageIcon(MobileIcons.Folder, if (compact) 17.dp else 19.dp, palette.text)
         }
+    }
+}
+
+/**
+ * Custom 버전24: 자막 위아래 위치 — a horizontal slider dragged left/right to move the subtitle down
+ * or up (0 % at the bottom edge, 50 % just above the middle). It writes SubtitleTuningStore, the
+ * same store the Settings page's slider uses, and every subtitle layer collects it — so the cue on
+ * the picture behind the sheet moves as the finger moves.
+ */
+@Composable
+private fun SubtitlePositionSlider() {
+    val context = LocalContext.current
+    val tuning = remember(context) { SubtitleTuningStore.get(context) }
+    val bottomPercent by tuning.bottomPercent.collectAsStateWithLifecycle()
+    val palette = LocalStagePalette.current
+    val max = SubtitleTuningStore.MAX_BOTTOM_PERCENT
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.settings_subtitle_vertical_position),
+                style = stageText(14.5f, 700),
+                color = palette.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.player_percent, bottomPercent),
+                style = stageText(12.5f, 700),
+                color = palette.muted,
+            )
+        }
+        Text(
+            text = stringResource(R.string.settings_subtitle_vertical_position_desc),
+            style = stageText(11f, 500, lineHeight = 1.25f),
+            color = palette.muted,
+        )
+        StageSizeBar(
+            fraction = bottomPercent / max.toFloat(),
+            onChange = { f -> tuning.setBottomPercent(kotlin.math.round(f * max).toInt()) },
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 

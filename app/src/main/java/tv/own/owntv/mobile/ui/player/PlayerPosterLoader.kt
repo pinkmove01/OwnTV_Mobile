@@ -38,19 +38,19 @@ internal const val POSTER_FADE_MS = 420
  * The loading poster: the film's or show's poster centred in a framed card over a darkened, blurred
  * copy of itself, with a spinner underneath, shown while a film or episode starts playing.
  *
- * Custom 버전03. Custom 버전04: the poster card is about half the screen (52 % of the viewport's
- * height, keeping the poster's 2:3 shape) instead of the small card it used to be. Custom 버전05:
- * the poster is noticeably larger (70 % of the viewport's height, up to ~72 %, and never wider
- * than half the viewport) with a compact spinner tucked right below it, so on a wide landscape
- * tablet it visually fills about half the screen.
+ * Custom 버전03/04/05/19 built this up from a small card to 70 % of the viewport; Custom 버전22 put
+ * it in the band right above the centre transport capsule, which on a short phone held sideways left
+ * only a sliver of room (about 50 dp up, the poster was the tiny pill-shaped card).
  *
- * Custom 버전22: the centre of the screen belongs to the play/pause (`||`) transport capsule — it
- * stays at the screen's horizontal and vertical centre. The poster no longer sits on that centre
- * (where it drifted left of the capsule, over its `|<` button, when the left list was open): it is
- * centred horizontally in the same area as the capsule ([startInset] clear of the side panel) and
- * placed **right above** the capsule, inside the band between the top dock's bottom and the
- * capsule's top, sized to fit that band. The spinner never overlaps the poster or the capsule: it
- * sits under the poster where the band has room, and beside it on a short phone held sideways.
+ * **Custom 버전24** — the owner's direction: the loading poster is the **same big 2:3 card as the
+ * left list's preview poster** (the BAD DAY card, sharing its width rule), with a clean 12 dp
+ * rounded corner instead of a pill, and it sits **dead centre on the `||` capsule** — covering the
+ * capsule is fine while loading. [PlayerScreen] draws it after [PlayerControls] so it is on top of
+ * the capsule; when the hold ends it fades out (posterShowing = false) and the pause button is right
+ * there again. The spinner never sits behind the poster: it goes just **below** the poster when the
+ * band between the top dock and the bottom seek dock has room (lifting the poster off dead centre
+ * a little if that is what makes the room), and beside the poster's right edge when the phone is
+ * too short for that (e.g. a tall title logo pushing the top dock down).
  *
  * Drawn only while [posterUrl] is a real address — a title without one goes straight to the picture.
  */
@@ -58,11 +58,11 @@ internal const val POSTER_FADE_MS = 420
 internal fun PlayerPosterLoader(
     posterUrl: String,
     title: String,
-    /** Custom 버전22: the room the left list panel takes (its width plus its margin); the poster
-     *  centres in what is left — the same area the transport capsule is centred in. */
+    /** The room the left list panel takes (its width plus its margin); the poster centres in what
+     *  is left — the same area the transport capsule is centred in. */
     startInset: Dp = 0.dp,
-    /** Custom 버전22: the measured chrome (top dock bottom, transport capsule top), px in the
-     *  player's root box. Null / 0 = not measured yet, which falls back to the screen centre. */
+    /** The measured chrome (top dock bottom, bottom dock top), px in the player's root box.
+     *  Null / 0 = not measured yet, which falls back to the screen's own edges. */
     layoutMetrics: PlayerLayoutMetrics? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -71,36 +71,56 @@ internal fun PlayerPosterLoader(
         val phone = LocalPhoneUi.current
         val portrait = maxHeight >= maxWidth
         val heightPx = constraints.maxHeight
-        // The top dock's bottom edge and the centre capsule's top edge, from the real laid-out
-        // chrome. Unmeasured (first frame): no dock to clear, and the capsule sits at the centre
-        // of the viewport, 64 dp tall (54 dp play button + 5 dp capsule padding each side).
+        // The top dock's bottom edge and the bottom dock's top edge, from the real laid-out chrome.
         val topDockBottom = layoutMetrics?.topDockBottomPx?.takeIf { it in 1..heightPx }
             ?.let { with(density) { it.toDp() } } ?: 0.dp
-        val capsuleTop = layoutMetrics?.capsuleTopPx?.takeIf { it in 1..heightPx }
-            ?.let { with(density) { it.toDp() } } ?: (maxHeight / 2 - 32.dp)
-        val gap = if (phone) 6.dp else 8.dp
-        val spinnerSize = if (phone) 20.dp else 24.dp
-        val spinnerGap = if (phone) 6.dp else 8.dp
-        // The band between the top dock and the centre capsule: the poster and spinner live in it,
-        // never over either one.
-        val band = (capsuleTop - topDockBottom - gap * 2).coerceAtLeast(0.dp)
-        // Custom 버전05/19: phone poster is smaller (28 % upright, 34 % sideways; never wider than
-        // 40 % of the screen); tablet keeps the 70 % / half-width ceiling.
-        val preferredHeight = if (phone) {
-            if (portrait) minOf(maxHeight * 0.28f, maxWidth * 0.40f * 3f / 2f)
-            else minOf(maxHeight * 0.34f, maxWidth * 0.40f * 3f / 2f)
+        val bottomDockTop = layoutMetrics?.bottomDockTopPx?.takeIf { it in 1..heightPx }
+            ?.let { with(density) { it.toDp() } } ?: maxHeight
+        val margin = 4.dp
+        val bandTop = topDockBottom + margin
+        val bandBottom = bottomDockTop - margin
+        val band = (bandBottom - bandTop).coerceAtLeast(0.dp)
+
+        // Custom 버전24: the same width rule as PlayerScreen's SidePreviewCard — the loading poster
+        // and the left list's preview poster are one size (92–96 dp wide on a phone held sideways,
+        // 2:3 tall; 120–190 dp wide on a tablet).
+        val sidePanelWidth = minOf((maxWidth.value * 0.28f).coerceIn(240f, 280f), maxWidth.value * 0.55f).dp
+        val preferredWidth = if (phone) {
+            if (!portrait) (sidePanelWidth * 0.36f).coerceIn(84.dp, 96.dp)
+            else (sidePanelWidth * 0.46f).coerceIn(90.dp, 132.dp)
         } else {
-            minOf(maxHeight * 0.70f, maxWidth * 0.50f * 3f / 2f)
+            (sidePanelWidth * 0.62f).coerceIn(120.dp, 190.dp)
         }
-        // Stacked when the spinner fits under the preferred poster; on a phone held sideways the
-        // band is only ~50 dp, so the spinner sits beside the poster and the poster takes the band.
-        val stacked = preferredHeight + spinnerGap + spinnerSize <= band
-        val posterHeight = if (stacked) minOf(preferredHeight, band - spinnerGap - spinnerSize) else minOf(preferredHeight, band)
+        val preferredHeight = preferredWidth * 1.5f
+        // Never taller than the band between the two docks (a tall title logo shrinks the band).
+        val posterHeight = if (band > 0.dp) minOf(preferredHeight, band) else preferredHeight
         val posterWidth = posterHeight * 2f / 3f
-        val blockHeight = if (stacked) posterHeight + spinnerGap + spinnerSize else posterHeight
-        // Right above the capsule: the block's bottom is `gap` above the capsule's top edge.
-        val blockTop = (capsuleTop - gap - blockHeight).coerceAtLeast(topDockBottom + gap)
-        val shape = RoundedCornerShape(20.dp)
+
+        val spinnerSize = if (phone) 20.dp else 24.dp
+        val spinnerGap = if (phone) 8.dp else 10.dp
+        val needBelow = spinnerGap + spinnerSize
+
+        // Dead centre — where the `||` capsule is — when that fits the band; otherwise the nearest
+        // position inside it. If the spinner would not fit under that position but lifting the
+        // poster a little makes room, lift it (still covering the capsule, which is shorter than
+        // the poster).
+        val centredTop = maxHeight / 2 - posterHeight / 2
+        val relaxedTop = if (band > 0.dp) {
+            centredTop.coerceIn(bandTop, (bandBottom - posterHeight).coerceAtLeast(bandTop))
+        } else {
+            centredTop
+        }
+        val liftedTop = bandBottom - posterHeight - needBelow
+        val posterTop = when {
+            band <= 0.dp -> relaxedTop
+            bandBottom - (relaxedTop + posterHeight) >= needBelow -> relaxedTop
+            liftedTop >= bandTop -> liftedTop
+            else -> relaxedTop
+        }
+        val spinnerBelow = band <= 0.dp || bandBottom - (posterTop + posterHeight) >= needBelow
+        // Custom 버전24: a clean rounded rectangle, 12 dp — not a pill (20 dp on the old small card
+        // rounded the short sides into a capsule).
+        val shape = RoundedCornerShape(12.dp)
 
         // Soft dark backdrop from the poster itself.
         AsyncImage(
@@ -120,9 +140,9 @@ internal fun PlayerPosterLoader(
         )
         // The same area the transport capsule centres in: the screen minus the side panel's room.
         Box(Modifier.fillMaxSize().padding(start = startInset)) {
-            if (stacked) {
+            if (spinnerBelow) {
                 Column(
-                    modifier = Modifier.align(Alignment.TopCenter).offset(y = blockTop),
+                    modifier = Modifier.align(Alignment.TopCenter).offset(y = posterTop),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     PosterCard(posterUrl, title, posterWidth, posterHeight, shape)
@@ -133,11 +153,12 @@ internal fun PlayerPosterLoader(
                     )
                 }
             } else {
-                // Poster dead centre horizontally; the spinner beside it, clear of the poster's edge.
+                // Poster centred on the capsule; the spinner beside its right edge, clear of the
+                // poster itself (never tucked behind it).
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .offset(y = blockTop)
+                        .offset(y = posterTop)
                         .width(posterWidth)
                         .height(posterHeight),
                 ) {
@@ -175,8 +196,8 @@ private fun PosterCard(
         AsyncImage(
             model = posterUrl,
             contentDescription = title,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().clip(shape),
         )
     }
 }

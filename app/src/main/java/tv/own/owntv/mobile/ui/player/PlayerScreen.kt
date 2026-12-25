@@ -106,7 +106,6 @@ import tv.own.owntv.player.ErrorInfo
 import tv.own.owntv.player.PlaybackEngine
 import tv.own.owntv.player.PlaybackErrorLog
 import tv.own.owntv.player.PlaybackFailure
-import tv.own.owntv.player.ZoomMode
 import tv.own.owntv.player.describe
 import tv.own.owntv.player.displayText
 import tv.own.owntv.player.titleRes
@@ -344,6 +343,11 @@ fun PlayerScreen(
     val swipeSidewaysLive by settings.swipeSidewaysLive.collectAsStateWithLifecycle(SettingsRepository.SwipeSidewaysLive.SEEK)
     val swipeDownAction by settings.swipeDownAction.collectAsStateWithLifecycle(SettingsRepository.SwipeDownAction.MINI_PLAYER)
     val swipeLevels by settings.swipeLevels.collectAsStateWithLifecycle(true)
+    // Custom 버전24: the two-finger pinch resizes the subtitles. It writes the same stored scale
+    // the Settings → 자막 크기 slider writes (both engines), and turns 자막 모양 on if it was off so
+    // the new size actually reaches the renderer.
+    val subtitleScaleMpv by settings.subtitleScaleMpv.collectAsStateWithLifecycle(initialValue = 1f)
+    val subtitleStyleEnabled by settings.subtitleStyleEnabled.collectAsStateWithLifecycle(initialValue = false)
 
     // A replay has an end and therefore a seek bar; the live edge and a rewind into the archive have
     // neither, and get the live bar instead.
@@ -883,11 +887,34 @@ fun PlayerScreen(
                     }
                     rememberVolume(activeEngine.volume.value)
                 },
-                onPinch = { zoomIn ->
-                    val mode = if (zoomIn) ZoomMode.FILL else ZoomMode.FIT
-                    activeEngine.setZoomModeByUser(mode)
-                    showHud(GestureFeedback.Zoom(mode))
+                // Custom 버전24: the two-finger pinch now sizes the subtitles live (was the zoom
+                // toggle; the zoom modes stay on the 화면비 `]` button's sheet).
+                onPinchStart = {
+                    if (!subtitleStyleEnabled) scope.launch { settings.setSubtitleStyleEnabled(true) }
+                    carry.subtitlePercent = (subtitleScaleMpv * 100f).coerceIn(
+                        SubtitleTuningStore.MIN_SIZE_PERCENT.toFloat(),
+                        SubtitleTuningStore.MAX_SIZE_PERCENT.toFloat(),
+                    )
+                    carry.subtitleShownPercent = 0
                 },
+                onPinch = { ratio ->
+                    val min = SubtitleTuningStore.MIN_SIZE_PERCENT
+                    val max = SubtitleTuningStore.MAX_SIZE_PERCENT
+                    // 5 % stops, the same steps the Settings size slider snaps to.
+                    val percent = (kotlin.math.round(carry.subtitlePercent * ratio / 5f) * 5f)
+                        .toInt().coerceIn(min, max)
+                    if (percent != carry.subtitleShownPercent) {
+                        carry.subtitleShownPercent = percent
+                        val scale = percent / 100f
+                        scope.launch {
+                            settings.setSubtitleScaleExo(scale)
+                            settings.setSubtitleScaleMpv(scale)
+                        }
+                        tick()
+                        showHud(GestureFeedback.SubtitleSize(percent))
+                    }
+                },
+                onPinchEnd = { carry.subtitleShownPercent = 0 },
                 onSwipeDown = {
                     // Films and series have no channel list, so for them the swipe always docks.
                     if (isLive && swipeDownAction == SettingsRepository.SwipeDownAction.CHANNELS) {
@@ -973,18 +1000,9 @@ fun PlayerScreen(
         // Custom 버전19: while a preview poster from the left list is floating, the currently
         // playing film's loading poster (and the top bar thumbnail) step aside so there is only ever
         // one poster over the picture — never two overlapping ones.
+        // Custom 버전24: the loading poster itself is drawn after [PlayerControls] (see below), so
+        // it covers the centre `||` capsule while loading.
         val hideLoaderPoster = sidePreview != null && sidePanelVisible
-        if (posterShowing && posterUrl != null && !hideLoaderPoster) {
-            PlayerPosterLoader(
-                posterUrl = posterUrl,
-                title = posterTitle,
-                // Custom 버전22: centred over the transport capsule (together with the side panel's
-                // room) and placed right above it, never over it.
-                startInset = controlsStartInset,
-                layoutMetrics = layoutMetrics,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = posterAlpha.value },
-            )
-        }
 
         val failure = error
         if (failure != null) {
@@ -1164,6 +1182,19 @@ fun PlayerScreen(
                 showUnlock()
             },
         )
+        // Custom 버전24: the loading poster — the same big 2:3 card as the left list's preview
+        // poster — centred where the `||` capsule is, so while loading it covers the capsule. Drawn
+        // after [PlayerControls] (that is what lets it cover the capsule) and it fades out with
+        // `posterShowing = false` the moment the hold ends, handing the pause button straight back.
+        if (posterShowing && posterUrl != null && !hideLoaderPoster) {
+            PlayerPosterLoader(
+                posterUrl = posterUrl,
+                title = posterTitle,
+                startInset = controlsStartInset,
+                layoutMetrics = layoutMetrics,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = posterAlpha.value },
+            )
+        }
         // Custom 버전06: the left list panel — live channels, a show's episodes, a film's category
         // list — drawn over the picture with the controls on a tap.
         if (sidePanelVisible) {
@@ -1702,6 +1733,9 @@ private class Carry {
     var scrub = 0f
     var volume = 0f
     var speedBefore = 1.0
+    // Custom 버전24: the subtitle size the pinch started from (percent) and the last one shown.
+    var subtitlePercent = 100f
+    var subtitleShownPercent = 0
 }
 
 /** How long a live stall lasts before the player says it is reconnecting (the TV's value). */

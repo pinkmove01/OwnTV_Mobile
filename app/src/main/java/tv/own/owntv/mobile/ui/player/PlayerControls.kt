@@ -68,6 +68,7 @@ import tv.own.owntv.mobile.ui.theme.LocalAccentOnVideo
 import tv.own.owntv.mobile.ui.theme.LocalMobileMotion
 import tv.own.owntv.mobile.ui.theme.MobileDimens
 import tv.own.owntv.mobile.ui.theme.SquircleShape
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.player.LiveProgramme
 import tv.own.owntv.player.PlaybackEngine
 import tv.own.owntv.player.OwnTVPlayer
@@ -691,14 +692,19 @@ private fun RoundControl(
     labelRes: Int,
     // Custom 버전05: 40 dp (was 48), so the centre transport pill is compact and sleek while still
     // comfortable to tap; the play button is 54 dp (was 68).
+    // Custom 버전24: on a phone (LocalPhoneUi) these are 0.8× — 32 dp and 43 dp with a thinner glyph
+    // — so the centre capsule is slimmer; the tablet keeps the 40 / 54 dp it had.
     size: Dp = 40.dp,
     onClick: () -> Unit,
 ) {
+    val phone = LocalPhoneUi.current
+    val side = if (phone) size * 0.8f else size
+    val glyph = if (phone) side * 0.54f else side / 2
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(size).clip(SquircleShape(size / 2)),
+        modifier = Modifier.size(side).clip(SquircleShape(side / 2)),
     ) {
-        Icon(icon, stringResource(labelRes), tint = Color.White, modifier = Modifier.size(size / 2))
+        Icon(icon, stringResource(labelRes), tint = Color.White, modifier = Modifier.size(glyph))
     }
 }
 

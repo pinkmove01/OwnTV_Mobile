@@ -59,6 +59,14 @@ internal fun LiveCategoriesSheet(
     onSelect: (LiveKey) -> Unit,
     onHold: (LiveCategory) -> Unit,
     onDismiss: () -> Unit,
+    /**
+     * Custom 버전24: the 실시간TV tab pinned right below 모든 채널. [liveTabAvailable] is false when
+     * no 실시간TV playlist is active (the tab is hidden then); [liveTabCount] is its channel count.
+     */
+    liveTabActive: Boolean = false,
+    liveTabAvailable: Boolean = false,
+    liveTabCount: Int = 0,
+    onPickLiveTab: () -> Unit = {},
     /** The TV Guide's "Guide category · Same list as Live TV"; Live TV's own by default. */
     title: String = stringResource(R.string.content_category_browser_title),
     extra: String = stringResource(R.string.common_nav_live_tv),
@@ -74,6 +82,8 @@ internal fun LiveCategoriesSheet(
     val q = query.trim()
     val shownFixed = fixed.filter { q.isEmpty() || labels.getValue(it).contains(q, ignoreCase = true) }
     val shownGroups = groups.filter { q.isEmpty() || ProviderTags.groupLabel(parsed.getValue(it), country).contains(q, ignoreCase = true) }
+    val liveTabLabel = stringResource(R.string.live_tab_realtime)
+    val liveTabShown = liveTabAvailable && (q.isEmpty() || liveTabLabel.contains(q, ignoreCase = true))
     fun pick(key: LiveKey) {
         onSelect(key)
         onDismiss()
@@ -103,6 +113,20 @@ internal fun LiveCategoriesSheet(
                     filled = c.key == selected,
                     count = countOf(c.key),
                 )
+            }
+            // Custom 버전24: 실시간TV — right under 모든 채널 (the terrestrial line-up of the
+            // 실시간TV playlist, whose rows carry the `실시간T` mark). Count on the right, like the
+            // other fixed entries. The 삼성티비 folder named 실시간 sits with the groups below.
+            if (liveTabShown) {
+                item(key = "live-tab") {
+                    StageMenuItem(
+                        label = liveTabLabel,
+                        onClick = { onPickLiveTab(); onDismiss() },
+                        icon = MobileIcons.Tv,
+                        filled = liveTabActive,
+                        count = if (showCounts) formatCount(liveTabCount) else null,
+                    )
+                }
             }
             if (shownGroups.isNotEmpty()) item(key = "heading") { StageGroupLabel(heading) }
             items(shownGroups, key = { it.key.toString() }) { c ->

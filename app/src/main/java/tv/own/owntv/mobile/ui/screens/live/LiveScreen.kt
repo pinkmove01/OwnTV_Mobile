@@ -137,6 +137,10 @@ fun LiveScreen(
     val providers by vm.providerNames.collectAsStateWithLifecycle()
     // Custom 버전06: the 라디오 tab beside 모든 채널 — the playlist's own radio stations, filtered.
     val radioOn by vm.radioOnly.collectAsStateWithLifecycle()
+    // Custom 버전24: the 실시간TV tab beside 모든 채널 — the 실시간TV playlist's channels only.
+    val liveOnly by vm.liveOnly.collectAsStateWithLifecycle()
+    val liveTabAvailable by vm.liveTabAvailable.collectAsStateWithLifecycle()
+    val liveTabCount by vm.liveTabCount.collectAsStateWithLifecycle()
 
     val listState = rememberLazyListState()
     listState.ObeyScrollToTop(route = "live", scrollToTop = scrollToTop)
@@ -206,31 +210,42 @@ fun LiveScreen(
     // The header's crumb: "‹ Sky Cinema", a tap opens the categories. A locked list (Favourites,
     // History) is one folder already and its page names it.
     // Custom 버전08: the channel count is gone; the crumb is just `‹ 모든 채널 · 라디오` (both mint).
-    val categoryLabel = if (radioOn) stringResource(R.string.content_category_all_channels) else categories.firstOrNull { it.key == selected }?.label().orEmpty()
+    val categoryLabel = if (radioOn || liveOnly) stringResource(R.string.content_category_all_channels) else categories.firstOrNull { it.key == selected }?.label().orEmpty()
     val liveView by vm.liveView.collectAsStateWithLifecycle()
-    // "Live TV opens in: Guide" draws the guide grid in place of the list. The Radio tab is a list
-    // filter, so it always draws the list.
-    val guideView = liveView == SettingsRepository.LiveView.GUIDE && !radioOn
+    // "Live TV opens in: Guide" draws the guide grid in place of the list. The Radio and 실시간TV
+    // tabs are list filters, so they always draw the list.
+    val guideView = liveView == SettingsRepository.LiveView.GUIDE && !radioOn && !liveOnly
     // Custom 버전09: read in composition — the crumb builder below is a plain lambda, so a
     // @Composable call (stringResource) cannot sit inside it.
     val guideViewLabel = stringResource(R.string.content_live_guide_view)
     // Custom 버전08: `‹ 모든 채널 · 라디오` — the 라디오 tab sits right beside the category word in the
     // same mint accent as the word (no glass chip, no channel count). Tapping the word still opens
     // the categories; tapping 라디오 flips the list to the playlist's radio stations and back.
+    // Custom 버전24: 실시간TV joins the tabs: `‹ 모든 채널 · 실시간TV · 라디오`.
     ProvidePageCrumb { owner ->
         PageCrumb(
-            accent = if (radioOn) null else categoryLabel,
+            accent = if (radioOn || liveOnly) null else categoryLabel,
             rest = if (guideView) guideViewLabel else null,
             owner = owner,
             afterAccent = {
-                LiveRadioTabs(radioOn = radioOn, onAll = { vm.select(LiveKey.All) }, onRadio = vm::toggleRadio)
+                LiveRadioTabs(
+                    radioOn = radioOn,
+                    liveOn = liveOnly,
+                    onAll = { vm.select(LiveKey.All) },
+                    onLive = vm::toggleLiveTab,
+                    onRadio = vm::toggleRadio,
+                )
             },
         ) { categoryPicker = true }
     }
     // Custom 버전06: the bottom bar's ↶ back button — inside a category (or the Radio tab) it steps
     // back to 모든 채널; the shell takes the back stack / Home when there is nothing to step back to.
-    ProvideBackUp(canGoUp = radioOn || selected != LiveKey.All) {
-        if (radioOn) vm.toggleRadio() else if (selected != LiveKey.All) vm.select(LiveKey.All)
+    ProvideBackUp(canGoUp = radioOn || liveOnly || selected != LiveKey.All) {
+        when {
+            radioOn -> vm.toggleRadio()
+            liveOnly -> vm.toggleLiveTab()
+            selected != LiveKey.All -> vm.select(LiveKey.All)
+        }
     }
 
     // The guide is read for what is actually on screen. Watching the visible range rather than each
@@ -330,6 +345,10 @@ fun LiveScreen(
                 onSelect = vm::select,
                 onHold = { categoryMenuFor = it },
                 onDismiss = { categoryPicker = false },
+                liveTabActive = liveOnly,
+                liveTabAvailable = liveTabAvailable,
+                liveTabCount = liveTabCount,
+                onPickLiveTab = vm::selectLiveTab,
             )
         }
         PullToRefreshBox(
@@ -347,7 +366,7 @@ fun LiveScreen(
                     onOpenPlayer = openFullscreen,
                 )
             } else if (channels.itemCount == 0) {
-                EmptyChannels(query, radioOn)
+                EmptyChannels(query, radioOn, liveOnly)
             } else {
                 LazyColumn(
                     state = listState,
@@ -517,12 +536,13 @@ private fun SelectAChannel() {
 
 /** Nothing in the open category, or nothing matching the search — the TV's two sentences. */
 @Composable
-private fun EmptyChannels(query: String, radioOn: Boolean = false) {
+private fun EmptyChannels(query: String, radioOn: Boolean = false, liveOnly: Boolean = false) {
     Box(Modifier.fillMaxSize().padding(MobileDimens.GapLarge), contentAlignment = Alignment.Center) {
         Text(
             text = when {
                 query.isNotBlank() -> stringResource(R.string.content_no_channels_found, query.trim())
                 radioOn -> stringResource(R.string.live_radio_empty)
+                liveOnly -> stringResource(R.string.live_tab_empty)
                 else -> stringResource(R.string.content_no_channels_here)
             },
             style = stageText(13.5f, 500),
@@ -536,20 +556,24 @@ private fun EmptyChannels(query: String, radioOn: Boolean = false) {
  * Custom 버전08: the Live TV crumb's inline view tabs — `‹ 모든 채널 · 라디오` — both in the crumb's
  * mint accent with no glass chip. The open view is full mint and bold; the other side is the same
  * mint at 55 %. Tapping 라디오 flips the list to the playlist's radio stations (and back).
+ * Custom 버전24: 실시간TV sits between them — `‹ 모든 채널 · 실시간TV · 라디오` — and the same rule
+ * applies to it: open is full mint, closed is 55 %.
  */
 @Composable
-private fun LiveRadioTabs(radioOn: Boolean, onAll: () -> Unit, onRadio: () -> Unit) {
+private fun LiveRadioTabs(radioOn: Boolean, liveOn: Boolean, onAll: () -> Unit, onLive: () -> Unit, onRadio: () -> Unit) {
     val palette = LocalStagePalette.current
     val separator = stringResource(R.string.content_epg_bits_separator).trim()
     Row(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Radio open: 모든 채널 becomes the other side (faded mint, taps back to All). Otherwise the
+        // A tab is open: 모든 채널 becomes the way back to the plain list (faded mint). Otherwise the
         // category word is the crumb's own accent, already drawn to our left.
-        if (radioOn) {
+        if (radioOn || liveOn) {
             LiveCrumbTab(text = stringResource(R.string.content_category_all_channels), active = false, onClick = onAll)
+            Text(separator, style = stageText(13f, 500), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        LiveCrumbTab(text = stringResource(R.string.live_tab_realtime), active = liveOn, onClick = onLive)
         Text(separator, style = stageText(13f, 500), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         LiveCrumbTab(text = stringResource(R.string.live_radio_tab), active = radioOn, onClick = onRadio)
     }

@@ -17,4 +17,27 @@
     <string name="settings_app_icon_sheet_mobile">홈 화면에서 피클티비가 표시되는 모습. 앱이 한 번 다시 시작됩니다.</string>
     <string name="app_icon_restart_title">피클티비를 다시 시작할까요?</string>
     <string name="app_icon_restart_message">새 아이콘과 로고를 선택했습니다. 피클티비를 다시 시작하면 적용됩니다.</string>
+
+    <!-- Custom build (버전24): the `시리즈` tab reads 드라마·예능 — the owner: "카테고리중 시리즈대신
+         드라마.예능 이라고적어줘". Overrides core's Korean labels with the same keys: the bottom bar /
+         page title / section heads (common_nav_series) and the other places the same category name is
+         drawn as a label. Sentences left untouched. Korean-only on purpose. -->
+    <string name="common_nav_series">드라마·예능</string>
+    <string name="content_genre_series">드라마·예능</string>
+    <string name="home_trending_series">드라마·예능</string>
+    <string name="search_series">드라마·예능</string>
+    <string name="search_open_series">드라마·예능 열기</string>
+    <string name="settings_series">드라마·예능</string>
+    <string name="settings_history_series">드라마·예능</string>
+    <string name="setup_series">드라마·예능</string>
+    <string name="sync_phase_series">드라마·예능</string>
+    <string name="content_category_all_series">모든 드라마·예능</string>
+    <string name="content_reorder_series">드라마·예능 순서 변경</string>
+    <string name="content_sort_series_title">드라마·예능 정렬</string>
+    <string name="content_series_details">드라마·예능 상세 정보</string>
+    <string name="content_no_series_here">여기에 드라마·예능이 없습니다.</string>
+    <string name="content_no_series_found">“%1$s”에 대한 드라마·예능을 찾지 못했습니다</string>
+    <string name="home_row_continue_series">이어서 볼 드라마·예능</string>
+    <string name="home_row_favorite_series">즐겨찾기 드라마·예능</string>
+    <string name="settings_series_keep_watching">계속 시청하기의 드라마·예능</string>
 </resources>

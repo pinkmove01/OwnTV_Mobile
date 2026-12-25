@@ -77,4 +77,13 @@
     <string name="app_name" tools:ignore="MissingTranslation">피클티비</string>
     <string name="brand_wordmark_lead" tools:ignore="MissingTranslation">피클</string>
     <string name="brand_wordmark_tail" tools:ignore="MissingTranslation">티비</string>
+
+    <!-- Custom build (버전24): the two-finger pinch resizes the subtitles and this badge says the
+         new size while the fingers are down (`자막 크기 110%`). Korean-only on purpose. -->
+    <string name="player_subtitle_size_badge" tools:ignore="MissingTranslation">자막 크기 %1$d%%</string>
+
+    <!-- Custom build (버전24): the 실시간TV tab pinned under 모든 채널 in the live category sheet — the
+         실시간TV playlist's channels (the rows carrying the 실시간T mark), plus its empty sentence. -->
+    <string name="live_tab_realtime" tools:ignore="MissingTranslation">실시간TV</string>
+    <string name="live_tab_empty" tools:ignore="MissingTranslation">실시간TV 채널이 없어요</string>
 </resources>

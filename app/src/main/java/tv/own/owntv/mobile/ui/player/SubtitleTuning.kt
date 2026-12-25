@@ -122,9 +122,15 @@ class SubtitleTuningStore private constructor(context: Context) {
         const val MAX_SIZE_PERCENT = 200
         const val DEFAULT_SIZE_PERCENT = 100
 
-        /** Vertical offset slider range, in percent of the picture's height. */
+        /**
+         * Vertical offset slider range, in percent of the picture's height.
+         *
+         * Custom 버전24: raised from 40 % to 50 % — from the bottom edge up to just above the
+         * picture's middle — so the player sheet's slider can lift a subtitle clear of bottom
+         * overlays. Values already saved (0–40) stay valid.
+         */
         const val MIN_BOTTOM_PERCENT = 0
-        const val MAX_BOTTOM_PERCENT = 40
+        const val MAX_BOTTOM_PERCENT = 50
         const val DEFAULT_BOTTOM_PERCENT = 0
 
         @Volatile

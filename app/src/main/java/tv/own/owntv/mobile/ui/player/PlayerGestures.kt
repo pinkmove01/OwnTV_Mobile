@@ -39,6 +39,11 @@ private const val SWIPE_FRACTION = 0.15f
  * and brightness and volume stay on their buttons. [onZap] non-null turns a sideways swipe from a
  * scrub into one channel step — left is the next channel, right the previous one — decided at the
  * end of the swipe and held to the same distance as the vertical ones.
+ *
+ * Custom 버전24: the two-finger pinch is continuous — [onPinchStart] when two fingers begin
+ * spreading or closing, [onPinch] with the distance ratio (1 = the span the pinch began with, >1
+ * spread, <1 closed) on every move after that, and [onPinchEnd] when the fingers lift. It never
+ * fires for a single finger, so the brightness / volume / scrub / tap gestures are untouched.
  */
 fun Modifier.playerGestures(
     onTap: () -> Unit,
@@ -48,7 +53,9 @@ fun Modifier.playerGestures(
     onScrubEnd: () -> Unit,
     onBrightness: (deltaFraction: Float) -> Unit,
     onVolume: (deltaFraction: Float) -> Unit,
-    onPinch: (zoomIn: Boolean) -> Unit,
+    onPinchStart: () -> Unit = {},
+    onPinch: (scale: Float) -> Unit = {},
+    onPinchEnd: () -> Unit = {},
     onSwipeDown: () -> Unit,
     onSwipeUp: () -> Unit,
     onSpeedHold: (held: Boolean) -> Unit,
@@ -92,7 +99,12 @@ fun Modifier.playerGestures(
                         pinchStart = distance
                     } else if (mode != Mode.PINCH && abs(distance - pinchStart) > slop * 2) {
                         mode = Mode.PINCH
-                        onPinch(distance > pinchStart)
+                        if (pinchStart > 0f) {
+                            onPinchStart()
+                            onPinch(distance / pinchStart)
+                        }
+                    } else if (mode == Mode.PINCH && pinchStart > 0f) {
+                        onPinch(distance / pinchStart)
                     }
                 } else if (mode != Mode.HOLD && mode != Mode.PINCH) {
                     val change: PointerInputChange = pressed[0]
@@ -140,7 +152,7 @@ fun Modifier.playerGestures(
             Mode.MIDDLE_COLUMN -> if (abs(travel.y) > size.height * SWIPE_FRACTION) {
                 if (travel.y > 0) onSwipeDown() else onSwipeUp()
             }
-            Mode.PINCH -> Unit
+            Mode.PINCH -> onPinchEnd()
             Mode.LEFT_COLUMN, Mode.RIGHT_COLUMN -> Unit
             Mode.UNDECIDED -> {
                 // Nothing moved far enough to be a drag, so it was a tap of some kind.

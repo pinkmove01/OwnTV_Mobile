@@ -21,41 +21,41 @@
 
     <!--
       Launch theme. Each icon colour's launcher activity starts in its own child of this, so the launch
-      screen shows that colour's flip card on the window background. postSplashScreenTheme hands back to
+      screen shows that colour's icon on the window background. postSplashScreenTheme hands back to
       Theme.OwnTVMobile — the AppCompat theme the Cast chooser needs — as soon as MainActivity installs
-      the splash. Here (API < 31, drawn by the compat library) the icon is the still card; values-v31
-      swaps in the flip animation and adds the wordmark at the bottom.
+      the splash. Custom 버전24: every colour now shows the pickle-TV icon (the launcher's adaptive
+      foreground) instead of core's OwnTV flip card; values-v31 adds the 피클티비 wordmark at the bottom.
     -->
     <style name="Theme.OwnTVMobile.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/owntv_window_bg</item>
         <item name="postSplashScreenTheme">@style/Theme.OwnTVMobile</item>
     </style>
     <style name="Theme.OwnTVMobile.Starting.Petrol">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/owntv_splash_static_petrol</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/owntv_icon_pickle_foreground</item>
     </style>
     <style name="Theme.OwnTVMobile.Starting.Sunflower">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/owntv_splash_static_sunflower</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/owntv_icon_pickle_foreground</item>
     </style>
     <style name="Theme.OwnTVMobile.Starting.Cobalt">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/owntv_splash_static_cobalt</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/owntv_icon_pickle_foreground</item>
     </style>
     <style name="Theme.OwnTVMobile.Starting.Tomato">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/owntv_splash_static_tomato</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/owntv_icon_pickle_foreground</item>
     </style>
     <style name="Theme.OwnTVMobile.Starting.Board">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/owntv_splash_static_board</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/owntv_icon_pickle_foreground</item>
     </style>
     <style name="Theme.OwnTVMobile.Starting.Eggshell">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/owntv_splash_static_eggshell</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/owntv_icon_pickle_foreground</item>
     </style>
     <style name="Theme.OwnTVMobile.Starting.Olive">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/owntv_splash_static_olive</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/owntv_icon_pickle_foreground</item>
     </style>
     <style name="Theme.OwnTVMobile.Starting.OliveCream">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/owntv_splash_static_olive_cream</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/owntv_icon_pickle_foreground</item>
     </style>
     <style name="Theme.OwnTVMobile.Starting.Pixel">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/owntv_splash_static_pixel</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/owntv_icon_pickle_foreground</item>
     </style>
 
     <!--

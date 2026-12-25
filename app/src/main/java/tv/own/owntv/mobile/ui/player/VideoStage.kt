@@ -347,9 +347,11 @@ private fun SubtitleOverlay(player: OwnTVPlayer, modifier: Modifier = Modifier, 
         customFamily != null -> customFamily
         else -> font?.asComposeFamily() ?: FontFamily.SansSerif
     }
-    val verticalShiftPercent = if (styled) bottomPercent.coerceIn(
+    // Custom 버전24: the vertical offset is a position, not a style — it follows the slider even
+    // while `자막 모양` is off (the slider moves the cue in the stock white-with-box look too).
+    val verticalShiftPercent = bottomPercent.coerceIn(
         SubtitleTuningStore.MIN_BOTTOM_PERCENT, SubtitleTuningStore.MAX_BOTTOM_PERCENT,
-    ) else 0
+    )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // The offset is a share of the picture's own height, so it scales with the screen.
@@ -415,11 +417,9 @@ private fun StyledSubtitleView(cues: List<Cue>, modifier: Modifier = Modifier) {
             else -> font?.asAndroidTypeface(context)
         }
     }
-    val bottomFraction = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION + if (styleOn) {
+    // Custom 버전24: Media3's bottom padding also follows the slider regardless of `자막 모양`.
+    val bottomFraction = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION +
         bottomPercent.coerceIn(SubtitleTuningStore.MIN_BOTTOM_PERCENT, SubtitleTuningStore.MAX_BOTTOM_PERCENT) / 100f
-    } else {
-        0f
-    }
 
     AndroidView(
         modifier = modifier,

@@ -63,6 +63,7 @@ import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.theme.LocalAccentOnVideo
 import tv.own.owntv.mobile.ui.theme.LocalGlass
 import tv.own.owntv.mobile.ui.theme.SquircleShape
+import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.stageText
 
 /**
@@ -182,13 +183,20 @@ internal fun PlayerDock(modifier: Modifier = Modifier, content: @Composable Colu
 /** The transport buttons in one capsule, rather than floating loose over the picture. */
 @Composable
 internal fun TransportCapsule(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    // Custom 버전24: on a phone held sideways the capsule is slimmer — tighter padding and spacing,
+    // and smaller round buttons (RoundControl reads LocalPhoneUi too) — so it covers less of the
+    // picture. The tablet (LocalPhoneUi false) keeps the original size.
+    val phone = LocalPhoneUi.current
     Row(
         modifier
             .clip(CapsuleShape)
             .playerPane(CapsuleShape)
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .padding(
+                horizontal = if (phone) 4.dp else 6.dp,
+                vertical = if (phone) 3.dp else 5.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 2.dp else 4.dp),
         content = content,
     )
 }

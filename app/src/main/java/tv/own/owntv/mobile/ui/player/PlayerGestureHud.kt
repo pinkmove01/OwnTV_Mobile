@@ -66,6 +66,12 @@ internal sealed interface GestureFeedback {
 
     /** A double tap: which way, and by how much. */
     data class Skip(val forward: Boolean, val deltaMs: Long) : GestureFeedback
+
+    /**
+     * Custom 버전24: a two-finger pinch is sizing the subtitles — the percent the size is now at
+     * (`자막 크기 110%`), shown while the fingers keep moving.
+     */
+    data class SubtitleSize(val percent: Int) : GestureFeedback
 }
 
 private const val IN_MS = 120
@@ -104,6 +110,7 @@ internal fun GestureHud(feedback: GestureFeedback?, modifier: Modifier = Modifie
                     is GestureFeedback.Speed -> SpeedBody(shown.rate)
                     GestureFeedback.Muted -> MutedBody()
                     is GestureFeedback.Skip -> SkipBody(shown)
+                    is GestureFeedback.SubtitleSize -> SubtitleSizeBody(shown.percent)
                 }
             }
         }
@@ -192,6 +199,14 @@ private fun MutedBody() {
         Icon(MobileIcons.VolumeOff, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
         Spacer(Modifier.height(8.dp))
         HudText(stringResource(R.string.player_mute))
+    }
+}
+
+/** Custom 버전24: the pinch's answer — `자막 크기 110%` in the middle of the picture. */
+@Composable
+private fun SubtitleSizeBody(percent: Int) {
+    PlayerToast {
+        HudText(stringResource(R.string.player_subtitle_size_badge, percent))
     }
 }
 
