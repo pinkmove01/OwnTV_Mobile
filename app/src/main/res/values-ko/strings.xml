@@ -4,4 +4,17 @@
          hint no longer says it is remembered for this series. Overrides core's values-ko string
          (app resources win over the library's for the same qualifier). Korean-only on purpose. -->
     <string name="content_episode_order_hint">모든 시리즈에 공통 적용됩니다</string>
+
+    <!-- Custom build (버전23): main user-visible "OwnTV" titles now read 피클티비. Overrides the
+         Korean core strings with the same keys; the launcher/app name comes from values/strings.xml
+         (app_name) and the in-app wordmark from Brand.kt. Korean-only on purpose. -->
+    <string name="setup_set_up_owntv">피클티비 설정</string>
+    <string name="common_own_tv_user">피클티비 사용자</string>
+    <string name="content_exit_owntv">피클티비를 종료하시겠습니까?</string>
+    <string name="content_epg_own_player">피클티비 플레이어</string>
+    <string name="settings_catchup_player_internal">피클티비 플레이어</string>
+    <string name="settings_app_icon_summary">피클티비 아이콘 및 로고 색상</string>
+    <string name="settings_app_icon_sheet_mobile">홈 화면에서 피클티비가 표시되는 모습. 앱이 한 번 다시 시작됩니다.</string>
+    <string name="app_icon_restart_title">피클티비를 다시 시작할까요?</string>
+    <string name="app_icon_restart_message">새 아이콘과 로고를 선택했습니다. 피클티비를 다시 시작하면 적용됩니다.</string>
 </resources>

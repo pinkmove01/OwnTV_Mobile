@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Custom build (버전23): adaptive launcher icon — the mint retro TV (피클티비) replaces OwnTV's colour variants. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/owntv_icon_bg_eggshell"/>
+    <foreground android:drawable="@mipmap/owntv_icon_pickle_foreground"/>
+</adaptive-icon>

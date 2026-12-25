@@ -70,4 +70,11 @@
          release can be told apart at a glance. Tracks without the flag stay untouched. -->
     <string name="player_subtitle_track_forced_hint" tools:ignore="MissingTranslation">(강제)</string>
     <string name="player_subtitle_track_sdh_hint" tools:ignore="MissingTranslation">(청각)</string>
+
+    <!-- Custom build (버전23): the app is now 피클티비. Overrides core's `app_name` (donottranslate.xml,
+         "OwnTV") so the home-screen launcher label and every `@string/app_name` sighting read 피클티비.
+         The in-app wordmark (Brand.kt) draws the same name in two tones from the two parts below. -->
+    <string name="app_name" tools:ignore="MissingTranslation">피클티비</string>
+    <string name="brand_wordmark_lead" tools:ignore="MissingTranslation">피클</string>
+    <string name="brand_wordmark_tail" tools:ignore="MissingTranslation">티비</string>
 </resources>

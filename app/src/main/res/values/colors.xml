@@ -3,4 +3,18 @@
     <!-- Launch-window background. Same brand background as the TV app so the two apps look like one
          product on a device that has both installed. -->
     <color name="owntv_window_bg">#040e0b</color>
+
+    <!-- Custom build (버전23): the adaptive-icon background behind the 민트 레트로 TV icon. It matches the
+         dark edge colour of downloads/pickle-tv-icon-2.png (#151B26) so the foreground PNG (opaque dark
+         canvas with the TV centred in the adaptive safe zone) has no visible seam. Overrides core's
+         owntv_icon_bg_* colours; every launcher activity alias uses the same pickle icon. -->
+    <color name="owntv_icon_bg_eggshell">#151B26</color>
+    <color name="owntv_icon_bg_olive">#151B26</color>
+    <color name="owntv_icon_bg_olive_cream">#151B26</color>
+    <color name="owntv_icon_bg_petrol">#151B26</color>
+    <color name="owntv_icon_bg_cobalt">#151B26</color>
+    <color name="owntv_icon_bg_tomato">#151B26</color>
+    <color name="owntv_icon_bg_sunflower">#151B26</color>
+    <color name="owntv_icon_bg_board">#151B26</color>
+    <color name="owntv_icon_bg_pixel">#151B26</color>
 </resources>

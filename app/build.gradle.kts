@@ -50,13 +50,14 @@ android {
         applicationId = "tv.own.owntv.mobile"
         minSdk = 26
         targetSdk = 36
-        // This fork's custom APK carries a Korean version name and a code above the upstream dev
-        // build (99999) and the earlier custom builds (버전01–버전21: 100001–100021), so it installs
-        // straight over the previous custom APK without uninstalling. CI's dev
-        // VERSION_NAME/VERSION_CODE (99.99.99 / 99999) are intentionally not used here: the
-        // workflow still runs, but the APK reports 버전22 (100022).
-        versionCode = 100022
-        versionName = "버전22"
+        // This fork's custom APK carries a Korean-build version code above the upstream dev build
+        // (99999) and the earlier custom builds (버전01–버전22: 100001–100022), so it installs straight
+        // over the previous custom APK without uninstalling. 버전23 is the 피클티비 release: plain
+        // versionName "23" pairs with core's `버전 %1$s` label so About reads `버전 23` (never
+        // `버전 버전23`). CI's dev VERSION_NAME/VERSION_CODE (99.99.99 / 99999) are intentionally not
+        // used here: the workflow still runs, but the APK reports 23 (100023).
+        versionCode = 100023
+        versionName = "23"
 
         // The three switches core reads through CoreBuildInfo. Same resolution order as the TV app:
         // env var (CI) > Gradle property > the out-of-repo properties file.

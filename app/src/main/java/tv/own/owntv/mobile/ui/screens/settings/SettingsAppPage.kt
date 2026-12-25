@@ -6,14 +6,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tv.own.owntv.mobile.ui.stage.StageTag
 import tv.own.owntv.mobile.ui.stage.StageTagTone
 import tv.own.owntv.mobile.ui.stage.StageTool
 import tv.own.owntv.mobile.ui.stage.stageClickable
-import tv.own.owntv.mobile.ui.stage.drawInnerRing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +30,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,17 +86,18 @@ fun AboutPage(onOpenLanguage: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 35.dp, bottom = 24.dp)) {
         // The app icon on its dark tile (radius 24 %), the wordmark, the version with what the last
         // check found, and when that was.
+        // Custom build (버전23): the app icon tile now shows the pickle-TV artwork edge to edge — the
+        // same image as the launcher icon — clipped to the 15 dp rounded corner for a clean rim.
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
+            Image(
+                painter = painterResource(R.drawable.pickle_tv_icon),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier
                     .size(64.dp)
                     .clip(RoundedCornerShape(15.dp))
-                    .background(Color(0xFF0B1216))
-                    .drawBehind { drawInnerRing(Color.White.copy(alpha = 0.08f), 1.dp.toPx(), 15.dp.toPx()) },
-                contentAlignment = Alignment.Center,
-            ) {
-                tv.own.owntv.mobile.ui.components.BrandMark(tv.own.owntv.mobile.ui.components.rememberAppliedIcon(), 52.dp)
-            }
+                    .background(Color(0xFF0B1216)),
+            )
             Column(Modifier.weight(1f)) {
                 tv.own.owntv.mobile.ui.components.Wordmark(150.dp)
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
