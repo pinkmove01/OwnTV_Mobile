@@ -2,38 +2,78 @@ package tv.own.owntv.mobile.hud
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Custom 버전25: the 미니 HUD's shared DroidPod v7 contract — parsing, freshness, formatting, gateway. */
+/** Custom 버전26: the 미니 HUD's shared DroidPod v8 contract — parsing, turn arrows, formatting, flicker guard, gateway. */
 class MiniHudContractTest {
 
     private val labels = HudLabels(
         arrivalSuffix = " 도착",
-        minutesSuffix = "분",
+        minutesSuffix = "분 남음",
         speedSuffix = "km/h",
         detailSeparator = " · ",
         clockSeparator = " | ",
     )
 
-    private val now = 1_798_250_000_000L
+    private val now = 1_798_254_000_000L
 
-    private fun fullJson(updatedAt: Long = now - 1_000L): String =
-        """{"active": true, "eta": "10:32", "remaining_min": 7, "remaining_distance": "2.4km", """ +
-            """"speed_kmh": 48, "updated_at_ms": $updatedAt}"""
+    private fun fullJson(updatedAt: Long = now - 1_000L, turnDir: String? = "right", turnDistance: String? = "43m"): String {
+        val turn = buildString {
+            if (turnDir != null) append(""" "turn_dir": "$turnDir",""")
+            if (turnDistance != null) append(""" "turn_distance": "$turnDistance",""")
+        }
+        return """{"active": true, "eta": "12:48", "remaining_min": 35, "remaining_distance": "26km", """ +
+            """"speed_kmh": 0,$turn "updated_at_ms": $updatedAt}"""
+    }
+
+    private fun v7Json(updatedAt: Long = now - 1_000L): String =
+        """{"active": true, "eta": "12:48", "remaining_min": 35, "remaining_distance": "26km", """ +
+            """"speed_kmh": 0, "updated_at_ms": $updatedAt}"""
 
     // --- parsing ---------------------------------------------------------------------------------
 
     @Test
-    fun `parses the full DroidPod v7 payload`() {
+    fun `parses the full DroidPod v8 payload including the turn`() {
         val snap = MiniHudContract.parseHudJson(fullJson())!!
         assertTrue(snap.active)
-        assertEquals("10:32", snap.eta)
-        assertEquals(7, snap.remainingMin)
-        assertEquals("2.4km", snap.remainingDistance)
-        assertEquals(48, snap.speedKmh)
+        assertEquals("12:48", snap.eta)
+        assertEquals(35, snap.remainingMin)
+        assertEquals("26km", snap.remainingDistance)
+        assertEquals(0, snap.speedKmh)
+        assertEquals("right", snap.turnDir)
+        assertEquals("43m", snap.turnDistance)
         assertEquals(now - 1_000L, snap.updatedAtMs)
+    }
+
+    @Test
+    fun `a DroidPod v7 payload without turn fields still parses`() {
+        val snap = MiniHudContract.parseHudJson(v7Json())!!
+        assertTrue(snap.active)
+        assertEquals("12:48", snap.eta)
+        assertEquals(35, snap.remainingMin)
+        assertNull(snap.turnDir)
+        assertNull(snap.turnDistance)
+    }
+
+    @Test
+    fun `null turn fields become null`() {
+        val json = """{"active": true, "eta": "12:48", "remaining_min": 35, "remaining_distance": "26km", """ +
+            """"speed_kmh": 0, "turn_dir": null, "turn_distance": null, "updated_at_ms": ${now - 1_000L}}"""
+        val snap = MiniHudContract.parseHudJson(json)!!
+        assertNull(snap.turnDir)
+        assertNull(snap.turnDistance)
+    }
+
+    @Test
+    fun `turn_dir is normalised to lower case and blank values become null`() {
+        val upper = MiniHudContract.parseHudJson(fullJson(turnDir = "LEFT", turnDistance = "120m"))!!
+        assertEquals("left", upper.turnDir)
+        val blank = MiniHudContract.parseHudJson(fullJson(turnDir = "  ", turnDistance = ""))!!
+        assertNull(blank.turnDir)
+        assertNull(blank.turnDistance)
     }
 
     @Test
@@ -71,58 +111,226 @@ class MiniHudContractTest {
         assertEquals(0, snap.speedKmh)
     }
 
-    // --- freshness & formatting --------------------------------------------------------------------
+    // --- turn arrows -----------------------------------------------------------------------------
 
     @Test
-    fun `fresh active navigation formats the full line`() {
+    fun `turn_dir maps to the eight arrow glyphs`() {
+        assertEquals("↰", MiniHudContract.turnArrow("left"))
+        assertEquals("↱", MiniHudContract.turnArrow("right"))
+        assertEquals("↖", MiniHudContract.turnArrow("slight_left"))
+        assertEquals("↗", MiniHudContract.turnArrow("slight_right"))
+        assertEquals("↑", MiniHudContract.turnArrow("straight"))
+        assertEquals("↺", MiniHudContract.turnArrow("uturn"))
+        assertEquals("⤴", MiniHudContract.turnArrow("exit"))
+        assertEquals("●", MiniHudContract.turnArrow("arrive"))
+        // Tolerant of case and stray blanks; unknown or missing is omitted.
+        assertEquals("↱", MiniHudContract.turnArrow(" Right "))
+        assertNull(MiniHudContract.turnArrow(null))
+        assertNull(MiniHudContract.turnArrow("roundabout"))
+        assertNull(MiniHudContract.turnArrow(""))
+    }
+
+    // --- formatting ------------------------------------------------------------------------------
+
+    @Test
+    fun `v8 payload formats with the turn arrow and no leading clock`() {
         val snap = MiniHudContract.parseHudJson(fullJson())!!
+        val line = MiniHudContract.formatLine("12:01", snap, labels)
+        assertEquals("↱ 43m | 12:48 도착 · 35분 남음 · 26km · 0km/h", line.text)
+        assertFalse(line.text.startsWith("12:01"))
+    }
+
+    @Test
+    fun `without turn info the line is just the route body`() {
+        val v7 = MiniHudContract.parseHudJson(v7Json())!!
         assertEquals(
-            "10:25 | 10:32 도착 · 7분 · 2.4km · 48km/h",
-            MiniHudContract.formatLine("10:25", snap, now, labels),
+            "12:48 도착 · 35분 남음 · 26km · 0km/h",
+            MiniHudContract.formatLine("12:01", v7, labels).text,
+        )
+        val noTurn = HudSnapshot(true, "12:48", 35, "26km", 0, now - 1_000L)
+        assertEquals(
+            "12:48 도착 · 35분 남음 · 26km · 0km/h",
+            MiniHudContract.formatLine("12:01", noTurn, labels).text,
         )
     }
 
     @Test
-    fun `stale payload older than 15 seconds falls back to the clock`() {
-        val stale = MiniHudContract.parseHudJson(fullJson(updatedAt = now - 15_001L))!!
-        assertFalse(MiniHudContract.isFresh(stale, now))
-        assertNull(MiniHudContract.formatDetails(stale, now, labels))
-        assertEquals("10:25", MiniHudContract.formatLine("10:25", stale, now, labels))
-
-        val atBoundary = MiniHudContract.parseHudJson(fullJson(updatedAt = now - 15_000L))!!
-        assertTrue(MiniHudContract.isFresh(atBoundary, now))
+    fun `minutes carry the 남음 suffix`() {
+        val snap = HudSnapshot(true, null, 35, null, null, now - 1_000L)
+        assertEquals("35분 남음", MiniHudContract.formatDetails(snap, labels))
     }
 
     @Test
-    fun `inactive navigation shows only the clock`() {
-        val inactive = HudSnapshot(false, "10:32", 7, "2.4km", 48, now)
-        assertNull(MiniHudContract.formatDetails(inactive, now, labels))
-        assertEquals("10:25", MiniHudContract.formatLine("10:25", inactive, now, labels))
+    fun `arrow and 도착 ranges are reported for the green colouring`() {
+        val snap = MiniHudContract.parseHudJson(fullJson())!!
+        val line = MiniHudContract.formatLine("12:01", snap, labels)
+        // The arrow is the first character: [0, 1).
+        assertEquals(1, line.arrowEnd)
+        assertEquals("↱", line.text.substring(0, line.arrowEnd))
+        // 도착 is the last two characters of "12:48 도착".
+        assertTrue(line.arrivalStart >= 0)
+        assertEquals("도착", line.text.substring(line.arrivalStart, line.arrivalEnd))
+        // The turn distance is NOT coloured: it sits right after the arrow + space.
+        assertEquals("43m", line.text.substring(line.arrowEnd, line.arrowEnd + 4).trim())
     }
 
     @Test
-    fun `missing navigation data shows only the clock`() {
-        assertNull(MiniHudContract.formatDetails(null, now, labels))
-        assertEquals("10:25", MiniHudContract.formatLine("10:25", null, now, labels))
-        // active and fresh but every field null: nothing to append.
+    fun `the arrive glyph is one coloured character, not an emoji pair`() {
+        val snap = MiniHudContract.parseHudJson(fullJson(turnDir = "arrive", turnDistance = "80m"))!!
+        val line = MiniHudContract.formatLine("12:01", snap, labels)
+        assertEquals("● 80m | 12:48 도착 · 35분 남음 · 26km · 0km/h", line.text)
+        assertEquals(1, line.arrowEnd)
+        assertEquals("●", line.text.substring(0, 1))
+    }
+
+    @Test
+    fun `turn fields drop out cleanly when one side is missing`() {
+        val noDistance = MiniHudContract.parseHudJson(fullJson(turnDir = "straight", turnDistance = null))!!
+        assertEquals("↑ | 12:48 도착 · 35분 남음 · 26km · 0km/h", MiniHudContract.formatLine("12:01", noDistance, labels).text)
+
+        val noDirection = MiniHudContract.parseHudJson(fullJson(turnDir = null, turnDistance = "120m"))!!
+        val line = MiniHudContract.formatLine("12:01", noDirection, labels)
+        assertEquals("120m | 12:48 도착 · 35분 남음 · 26km · 0km/h", line.text)
+        assertEquals(0, line.arrowEnd)
+    }
+
+    @Test
+    fun `no arrow range when there is no turn`() {
+        val v7 = MiniHudContract.parseHudJson(v7Json())!!
+        val line = MiniHudContract.formatLine("12:01", v7, labels)
+        assertEquals(0, line.arrowEnd)
+        assertEquals("도착", line.text.substring(line.arrivalStart, line.arrivalEnd))
+    }
+
+    @Test
+    fun `idle or missing navigation shows only the clock`() {
+        val inactive = HudSnapshot(false, "12:48", 35, "26km", 0, now)
+        assertEquals("12:01", MiniHudContract.formatLine("12:01", inactive, labels).text)
+        assertEquals("12:01", MiniHudContract.formatLine("12:01", null, labels).text)
+        val clockOnly = MiniHudContract.formatLine("12:01", null, labels)
+        assertEquals(-1, clockOnly.arrivalStart)
+        assertEquals(0, clockOnly.arrowEnd)
+
+        // active but every field null: nothing to append, so the clock stays.
         val empty = HudSnapshot(true, null, null, null, null, now)
-        assertEquals("10:25", MiniHudContract.formatLine("10:25", empty, now, labels))
+        assertEquals("12:01", MiniHudContract.formatLine("12:01", empty, labels).text)
     }
 
     @Test
     fun `null fields are omitted from the line`() {
-        val etaOnly = HudSnapshot(true, "10:32", null, null, null, now)
-        assertEquals("10:32 도착", MiniHudContract.formatDetails(etaOnly, now, labels))
+        val etaOnly = HudSnapshot(true, "12:48", null, null, null, now)
+        assertEquals("12:48 도착", MiniHudContract.formatDetails(etaOnly, labels))
 
-        val noEta = HudSnapshot(true, null, 7, "2.4km", null, now)
-        assertEquals("7분 · 2.4km", MiniHudContract.formatDetails(noEta, now, labels))
+        val noEta = HudSnapshot(true, null, 35, "26km", null, now)
+        assertEquals("35분 남음 · 26km", MiniHudContract.formatDetails(noEta, labels))
 
-        val etaAndSpeed = HudSnapshot(true, "10:32", null, null, 0, now)
-        assertEquals("10:32 도착 · 0km/h", MiniHudContract.formatDetails(etaAndSpeed, now, labels))
+        val etaAndSpeed = HudSnapshot(true, "12:48", null, null, 0, now)
+        assertEquals("12:48 도착 · 0km/h", MiniHudContract.formatDetails(etaAndSpeed, labels))
 
-        val distanceOnly = HudSnapshot(true, null, null, "2.4km", null, now)
-        assertEquals("2.4km", MiniHudContract.formatDetails(distanceOnly, now, labels))
-        assertEquals("10:25 | 2.4km", MiniHudContract.formatLine("10:25", distanceOnly, now, labels))
+        val distanceOnly = HudSnapshot(true, null, null, "26km", null, now)
+        assertEquals("26km", MiniHudContract.formatDetails(distanceOnly, labels))
+        assertEquals("26km", MiniHudContract.formatLine("12:01", distanceOnly, labels).text)
+
+        // A speed of 0 still shows (it is the real speed while stopped).
+        val speedZero = HudSnapshot(true, "12:48", 35, "26km", 0, now)
+        assertTrue(MiniHudContract.formatDetails(speedZero, labels)!!.endsWith("0km/h"))
+    }
+
+    // --- freshness -------------------------------------------------------------------------------
+
+    @Test
+    fun `isFresh accepts active payloads up to 15 seconds old`() {
+        val fresh = MiniHudContract.parseHudJson(fullJson(updatedAt = now - 15_000L))!!
+        assertTrue(MiniHudContract.isFresh(fresh, now))
+        val stale = MiniHudContract.parseHudJson(fullJson(updatedAt = now - 15_001L))!!
+        assertFalse(MiniHudContract.isFresh(stale, now))
+        val inactive = HudSnapshot(false, "12:48", 35, "26km", 0, now)
+        assertFalse(MiniHudContract.isFresh(inactive, now))
+    }
+
+    // --- flicker guard (20 s grace window, 2 consecutive active=false) -----------------------------
+
+    @Test
+    fun `a single missed poll keeps the last active snapshot`() {
+        val guard = MiniHudStabilizer()
+        val snap = MiniHudContract.parseHudJson(fullJson(updatedAt = now))!!
+        assertEquals(snap, guard.onPoll(snap, now))
+        // Wi-Fi hiccup: null poll 1.5 s later → still the route.
+        assertEquals(snap, guard.onPoll(null, now + 1_500L))
+        assertEquals(snap, guard.onPoll(null, now + 10_000L))
+        // Back to normal: a fresh reading replaces it.
+        val next = MiniHudContract.parseHudJson(fullJson(updatedAt = now + 12_000L))!!
+        assertEquals(next, guard.onPoll(next, now + 12_000L))
+    }
+
+    @Test
+    fun `the held snapshot survives for the 20 second grace window and then drops to idle`() {
+        val guard = MiniHudStabilizer()
+        val snap = MiniHudContract.parseHudJson(fullJson(updatedAt = now))!!
+        guard.onPoll(snap, now)
+        assertNotNull(guard.onPoll(null, now + 20_000L))
+        assertNull(guard.onPoll(null, now + 20_001L))
+        assertNull(guard.heldSnapshot)
+    }
+
+    @Test
+    fun `one active false answer is not enough to drop the route`() {
+        val guard = MiniHudStabilizer()
+        val snap = MiniHudContract.parseHudJson(fullJson(updatedAt = now))!!
+        val idle = HudSnapshot(false, null, null, null, null, now + 1_500L)
+        guard.onPoll(snap, now)
+        // First inactive answer → still the held route.
+        assertEquals(snap, guard.onPoll(idle, now + 1_500L))
+        // Second one in a row → idle (the clock).
+        val dropped = guard.onPoll(idle, now + 3_000L)
+        assertEquals(idle, dropped)
+        assertNull(guard.heldSnapshot)
+    }
+
+    @Test
+    fun `an active reading between two inactive ones resets the count`() {
+        val guard = MiniHudStabilizer()
+        val snap = MiniHudContract.parseHudJson(fullJson(updatedAt = now))!!
+        val idle = HudSnapshot(false, null, null, null, null, now + 1_500L)
+        guard.onPoll(snap, now)
+        assertEquals(snap, guard.onPoll(idle, now + 1_500L))
+        val again = MiniHudContract.parseHudJson(fullJson(updatedAt = now + 3_000L))!!
+        assertEquals(again, guard.onPoll(again, now + 3_000L))
+        // The next inactive answer is again just the first in a row.
+        assertEquals(again, guard.onPoll(idle, now + 4_500L))
+    }
+
+    @Test
+    fun `inactive then a missed poll still keeps the route inside the grace window`() {
+        val guard = MiniHudStabilizer()
+        val snap = MiniHudContract.parseHudJson(fullJson(updatedAt = now))!!
+        val idle = HudSnapshot(false, null, null, null, null, now + 1_500L)
+        guard.onPoll(snap, now)
+        assertEquals(snap, guard.onPoll(idle, now + 1_500L))
+        assertEquals(snap, guard.onPoll(null, now + 3_000L))
+        assertEquals(snap, guard.onPoll(null, now + 5_000L))
+    }
+
+    @Test
+    fun `an active flag with a stale timestamp is treated as a miss`() {
+        val guard = MiniHudStabilizer()
+        val snap = MiniHudContract.parseHudJson(fullJson(updatedAt = now))!!
+        guard.onPoll(snap, now)
+        // 16 s later DroidPod answers again but its updated_at_ms did not move.
+        val stale = MiniHudContract.parseHudJson(fullJson(updatedAt = now))!!
+        assertFalse(MiniHudContract.isFresh(stale, now + 16_000L))
+        assertEquals(snap, guard.onPoll(stale, now + 16_000L))
+        // …and past the grace window it finally lets go.
+        assertNull(guard.onPoll(stale, now + 20_001L))
+    }
+
+    @Test
+    fun `no held route means null and inactive reads as idle`() {
+        val guard = MiniHudStabilizer()
+        assertNull(guard.onPoll(null, now))
+        val idle = HudSnapshot(false, null, null, null, null, now)
+        assertEquals(idle, guard.onPoll(idle, now))
+        assertNull(guard.heldSnapshot)
     }
 
     // --- gateway selection -------------------------------------------------------------------------

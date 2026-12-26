@@ -519,6 +519,18 @@ class LiveViewModel(
         _query.value = ""
     }
 
+    /** Custom 버전26: a bottom-bar tap on 실시간 TV asked to land on the 실시간TV tab. */
+    private val _liveTabLanding = MutableStateFlow(false)
+
+    /**
+     * Custom 버전26: the bottom bar's 실시간 TV tab lands on the 실시간TV tab (119 channels, right
+     * below 모든 채널) instead of the remembered folder (e.g. 뉴스). Applied once the profile's
+     * sources are in; when no 실시간TV playlist exists the ordinary restore stands.
+     */
+    fun requestLiveTabLanding() {
+        _liveTabLanding.value = true
+    }
+
     /** The open category's channel count, for the crumb ("· 9 channels"). */
     val count: StateFlow<Int> = combine(_selected, ctx, hiddenCategoryIds, sealedCategoryIds) { key, c, hidden, sealed ->
             if (c.profileId < 0) flowOf(0)
@@ -640,12 +652,28 @@ class LiveViewModel(
                     // "Start on" already chose this launch's category.
                     if (atLaunch.also { atLaunch = false } && startupApplied) return@collect
                     restoreJob = launch {
+                        // Custom 버전26: a bottom-bar 실시간 TV tap lands on the 실시간TV tab; the
+                        // remembered folder must not land on top of that landing.
+                        if (_liveOnly.value || _liveTabLanding.value) return@launch
                         val stored = if (settings.rememberCategoryLive.first()) settings.lastLiveCategory.first() else return@launch
                         val strip = categoriesFor.first { (built, _) ->
                             built?.profileId == c.profileId && built.liveSourceIds == c.liveSourceIds
                         }.second
-                        liveRestoreKey(stored, strip, { it.key }, { it.sealed })?.let { _selected.value = it }
+                        liveRestoreKey(stored, strip, { it.key }, { it.sealed })
+                            ?.let { if (!_liveOnly.value && !_liveTabLanding.value) _selected.value = it }
                     }
+                }
+        }
+        // Custom 버전26: the bottom bar's 실시간 TV tab lands on the 실시간TV tab (the 실시간TV
+        // playlist's line-up, right under 모든 채널) instead of the remembered 뉴스 folder — so a tap
+        // on 실시간 TV opens the category sheet with 실시간TV lit. Waits for the profile's sources;
+        // with no 실시간TV playlist active it does nothing and the ordinary restore stands.
+        viewModelScope.launch {
+            combine(_liveTabLanding, ctx) { landing, c -> landing to c }
+                .filter { (landing, c) -> landing && c.profileId >= 0L }
+                .collect { (_, c) ->
+                    _liveTabLanding.value = false
+                    if (canLandOnLiveTab(c.sources.map { it.name })) selectLiveTab()
                 }
         }
         // "TV Guide follows Live TV": a category picked in the TV Guide (its own view model) is saved as this

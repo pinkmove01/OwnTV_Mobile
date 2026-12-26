@@ -45,15 +45,16 @@ import tv.own.owntv.mobile.ui.stage.stageGlass
 import java.util.concurrent.ConcurrentHashMap
 
 /*
- * Custom 버전15: the top-right quick-launch slots, at the owner's request
+ * Custom 버전15: the top quick-launch slots, at the owner's request
  * ("그냥 저길 누르면 어플선택하게 만들어줘 5칸정도더 만들어서 선택한 이미지만 나오게하고 누르면 해당어플
  *  실행되게 설정에서+ 칸만 만들면 되는거 아닌가?").
  *
- * Replaces the single hardcoded YouTube mark of 버전14. Up to [MaxQuickSlots] chosen apps sit left
- * of the Cast button, each drawn as ONLY its real launcher icon inside the same glass chip.
+ * Replaces the single hardcoded YouTube mark of 버전14. Up to [MaxQuickSlots] chosen apps sit in
+ * the cluster, each drawn as ONLY its real launcher icon inside the same glass chip.
  * Custom 버전18: the launcher icon fills its chip at 32 dp — the same diameter as the 32 dp
  * lightning (⚡) avatar at the right end of the cluster — so the YouTube icon etc. match it in
  * size (both at normal and compact widths).
+ * Custom 버전26: the cluster moved to the TOP-LEFT (the avatar is now a white gear).
  * A tap launches the app straight away; a long press opens the slot manager ([QuickLaunchSheet]).
  * While fewer than five are chosen a `+` chip sits right beside them and opens the app picker for
  * the next empty slot. The ordered package list lives in SharedPreferences and is shared by the
@@ -64,7 +65,7 @@ import java.util.concurrent.ConcurrentHashMap
 private const val QuickLaunchPrefsName = "owntv_quick_launch"
 private const val QuickLaunchSlotsKey = "slot_packages_v15"
 
-/** Custom 버전15: how many app slots the top-right cluster can hold (`5칸`). */
+/** Custom 버전15: how many app slots the cluster can hold (`5칸`). */
 internal const val MaxQuickSlots = 5
 
 /**

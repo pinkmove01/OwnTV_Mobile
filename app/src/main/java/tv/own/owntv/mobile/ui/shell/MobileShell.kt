@@ -24,7 +24,6 @@ import tv.own.owntv.core.categorylock.firstUnsealed
 import tv.own.owntv.core.categorylock.sealedCategoryIds
 import tv.own.owntv.mobile.ui.stage.stageBackground
 import tv.own.owntv.mobile.cast.CastController
-import tv.own.owntv.mobile.cast.CastRouteButton
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -437,9 +436,6 @@ fun MobileShell(
     // with the cluster's search pill); the active playlist is still resolved for the shell's sheets
     // and Settings.
     val activePlaylist = playlists.firstOrNull { it.id == activePlaylistId }
-    val activeProfile = loadedProfiles.firstOrNull { it.id == activeId }
-    // The Stage palette decides the theme everywhere else in the shell, so the cast icon follows it too.
-    val onSurfaceLight = !LocalStagePalette.current.isLight
 
     // The status and gesture bars' icons follow the app's own theme, not the phone's night mode (which
     // `enableEdgeToEdge` reads): dark on a Light page, light everywhere else and over the player.
@@ -506,27 +502,15 @@ fun MobileShell(
                     titleSize = if (!wideBar) 28f else if (compactBar) 24f else 34f,
                     inlineCrumb = wideBar && compactBar,
                 ) {
-                    // More draws no cluster, nor does About; the other More pages keep only
-                    // the avatar.
+                    // More draws no cluster, nor does About.
                     val moreLeaf = MoreLeaf.entries.firstOrNull { it.route == headerRoute }
                     if (headerRoute == MobileDestination.MORE.route || moreLeaf == MoreLeaf.ABOUT) return@StagePageHeader
+                    // Custom 버전26: the cluster sits at the TOP-LEFT (see StagePageHeader) and holds
+                    // the quick-launch chips, the white Settings gear and Home's Resume pill — the
+                    // Cast button (화면공유) and the orange ⚡ avatar are gone.
                     ShellCluster(
-                        profile = activeProfile,
-                        onAvatar = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
-                        extra = {
-                            // Home's Resume pill, while its hero is in view (the scrolled heading has
-                            // no room beside it). It gives up width first, so at UI zoom 120 % the avatar
-                            // stays on the screen.
-                            homeChrome.resume?.takeIf { onHome && homeChrome.heading == null }?.let { resume ->
-                                StagePill(
-                                    onClick = resume.onClick,
-                                    text = resume.name,
-                                    icon = MobileIcons.PlayArrow,
-                                    modifier = Modifier.weight(1f, fill = false).widthIn(max = 150.dp),
-                                )
-                            }
-                            // It appears only when there is a receiver to send to; which way round it is
-                            // drawn follows the app's own theme, not the phone's night mode.
+                        onSettings = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
+                        leading = {
                             // Custom 버전15: up to five chosen apps as real launcher-icon chips, plus a
                             // `+` chip while there is room. Tap launches the app, long-press edits.
                             QuickLaunchSlots(
@@ -540,7 +524,19 @@ fun MobileShell(
                                 },
                                 compact = !wideBar,
                             )
-                            CastRouteButton(light = onSurfaceLight)
+                        },
+                        trailing = {
+                            // Home's Resume pill, while its hero is in view (the scrolled heading has
+                            // no room beside it). It gives up width first, so at UI zoom 120 % the gear
+                            // stays on the screen.
+                            homeChrome.resume?.takeIf { onHome && homeChrome.heading == null }?.let { resume ->
+                                StagePill(
+                                    onClick = resume.onClick,
+                                    text = resume.name,
+                                    icon = MobileIcons.PlayArrow,
+                                    modifier = Modifier.weight(1f, fill = false).widthIn(max = 150.dp),
+                                )
+                            }
                         },
                     )
                 }

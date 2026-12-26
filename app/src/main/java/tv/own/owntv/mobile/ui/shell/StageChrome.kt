@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -71,6 +72,7 @@ import tv.own.owntv.mobile.ui.stage.LocalPhoneUi
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.StageRadii
 import tv.own.owntv.mobile.ui.stage.stageAccent
+import tv.own.owntv.mobile.ui.stage.stageGlass
 import tv.own.owntv.mobile.ui.stage.stageBottomBarRim
 import tv.own.owntv.mobile.ui.stage.stageClickable
 import tv.own.owntv.mobile.ui.stage.stageShadow
@@ -669,11 +671,13 @@ fun StagePageHeader(
     val phone = LocalPhoneUi.current
     if (backPill) {
         // Custom 버전10: the round `<` back pill at the top-left of a film's or show's detail page is
-        // removed (the bottom bar's [창+화살표 뒤로] button already goes back). Only the top-right
-        // cluster stays — the page's content still sits at its own offset below (ART_TOP / CRUMB_TOP),
-        // so nothing moves up under the status bar.
+        // removed (the bottom bar's [창+화살표 뒤로] button already goes back). Only the cluster stays
+        // — the page's content still sits at its own offset below (ART_TOP / CRUMB_TOP), so nothing
+        // moves up under the status bar.
+        // Custom 버전26: the cluster moved to the TOP-LEFT (under the status-bar clock) so the
+        // top-right corner stays completely free for the Mini HUD overlay.
         Box(modifier.fillMaxWidth().padding(start = if (phone) 12.dp else 16.dp, end = if (phone) 12.dp else 16.dp)) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = if (phone) 8.dp else 12.dp)) { cluster() }
+            Box(Modifier.align(Alignment.TopStart).padding(top = if (phone) 8.dp else 12.dp)) { cluster() }
         }
         return
     }
@@ -682,10 +686,13 @@ fun StagePageHeader(
             verticalAlignment = if (heading != null || backLabel != null) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // The cluster keeps its room (its playlist pill is only the mark) so the avatar is always there; a
-            // title too long for the rest ("Programmübersicht" at a large font) shrinks rather than being cut.
-            // Home's scrolled heading shares the row. A pushed page's way back ("‹ More") sits ABOVE its title
-            // (`header(…, { back })`); a place's own crumb sits below.
+            // Custom 버전26: the shortcut + Settings cluster moved from the top-right to the
+            // TOP-LEFT, so the whole top-right corner belongs to the Mini HUD overlay. It comes
+            // first and keeps its own width; the title beside it shrinks rather than being cut.
+            cluster()
+            // A title too long for the rest ("Programmübersicht" at a large font) shrinks rather
+            // than being cut. Home's scrolled heading shares the row. A pushed page's way back
+            // ("‹ More") sits ABOVE its title (`header(…, { back })`); a place's own crumb sits below.
             Column(Modifier.weight(1f)) {
                 if (backLabel != null) {
                     val interaction = remember { MutableInteractionSource() }
@@ -718,11 +725,6 @@ fun StagePageHeader(
                         if (inlineCrumb && crumb != null) PageCrumbRow(crumb, Modifier.weight(1f, fill = false))
                     }
                 }
-            }
-            if (heading != null) {
-                Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.TopEnd) { cluster() }
-            } else {
-                cluster()
             }
         }
         if (crumb != null && !(inlineCrumb && title != null && heading == null)) PageCrumbRow(crumb, Modifier.padding(top = 5.dp))
@@ -809,27 +811,52 @@ private fun RowScope.NavBackItem(
 }
 
 /**
- * The top-right cluster (`.cl`): [extra] — anything that must stay reachable from every page (the
- * YouTube quick button and the cast button; a weighted item there, Home's Resume pill, is the one
- * that shortens, so the avatar never leaves the screen) — and the avatar that opens More.
+ * The top-LEFT cluster (`.cl`), Custom 버전26: the quick-launch shortcut icons (`YouTube · 카카오내비
+ * · N · +`) and the white Settings gear — moved from the top-right so that corner stays completely
+ * free for the Mini HUD overlay. The Cast button (화면공유) is gone, and the orange ⚡ profile tile
+ * is replaced by the flat white Material gear, which keeps the same tap: More → Settings.
  *
- * Custom 버전04: More moved off the bottom bar to the right of search here. Custom 버전12: the
- * separate `[⊞]` (Tiles) More pill is gone — the avatar beside it still opens More, which leads to
- * Settings. Custom 버전13: the playlist pill (the green layers icon with its chevron) and the top
- * search pill are removed at the owner's request ("오른쪽 위에 표시할플레이리스트,돋보기도 지워");
- * the bottom bar's 🔍 still opens Search and the avatar still opens More → Settings. Custom 버전14:
- * the app drawer (9-dot) pill is replaced by the YouTube mark, which opens an installed YouTube
- * app directly (see [YouTubeQuickPill]).
+ * [leading] holds the quick-launch chips (and the `+` chip); [trailing] holds Home's Resume pill
+ * while its hero is in view (it gives up width first, so the gear never leaves the screen).
  */
 @Composable
 fun ShellCluster(
-    profile: ProfileEntity?,
-    onAvatar: () -> Unit,
-    extra: @Composable RowScope.() -> Unit = {},
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    leading: @Composable RowScope.() -> Unit = {},
+    trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        extra()
-        ShellAvatar(profile, onAvatar)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        leading()
+        ShellSettingsButton(onSettings)
+        trailing()
+    }
+}
+
+/**
+ * Custom 버전26: the header's Settings button — a flat white Material gear on the same glass chip as
+ * the quick-launch icons. It replaces the profile avatar (the orange ⚡ lightning tile) and keeps
+ * its tap: it opens More, where Settings lives.
+ */
+@Composable
+private fun ShellSettingsButton(onClick: () -> Unit) {
+    val palette = LocalStagePalette.current
+    val accent = stageAccent
+    val shape = RoundedCornerShape(StageRadii.Pill)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val description = stringResource(R.string.common_nav_more)
+    Box(
+        Modifier
+            .size(36.dp)
+            .then(if (pressed) Modifier.clip(shape).background(accent.accent) else Modifier.stageGlass(shape))
+            .clip(shape)
+            .stageClickable(interaction, onClick, null, Role.Button)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Dark (the tablet's theme): crisp white. Light: the palette's ink so it stays legible.
+        StageIcon(MobileIcons.Gear, 22.dp, if (pressed) accent.onAccent else palette.text)
     }
 }
 

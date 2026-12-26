@@ -4,16 +4,21 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Custom 버전25: the always-on mini HUD overlay's shared contract with DroidPod v7.
+ * Custom 버전26: the always-on mini HUD overlay's shared contract with DroidPod v8.
  *
  * DroidPod (공폰) serves one small JSON document at `GET http://{host}:18480/hud` while navigation
- * runs; the tablet's HUD polls it every 1.5 s and shows a single line in the top-right corner:
- * `10:25 | 10:32 도착 · 7분 · 2.4km · 48km/h`. When the payload is missing, inactive, or older than
- * 15 s the line falls back to the clock alone (`10:25`) — or disappears when the user chose
+ * runs; the tablet's HUD polls it every 1.5 s and shows a single line in the top-right corner.
+ *
+ * While navigating (`active == true`) the line has NO leading clock anymore — the arrival time
+ * carries it:
+ * `↱ 43m | 12:48 도착 · 35분 남음 · 26km · 0km/h` (the `↱ 43m | ` turn segment is omitted when
+ * DroidPod sends no `turn_dir` / `turn_distance`, e.g. the v7 payload). When idle the line falls
+ * back to the quiet clock alone (`12:01`) — or disappears when the user chose
  * `대기 중(내비 꺼짐)에는 시계 숨기기`.
  *
  * Everything here is plain Kotlin with no Android imports so it can be unit tested on the JVM:
- * the parser, the freshness/formatting rules and the gateway/address selection.
+ * the parser, the formatting rules (and where the overlay colours `도착` and the arrow) and the
+ * gateway/address selection. The flicker guard lives in [MiniHudStabilizer].
  */
 data class HudSnapshot(
     val active: Boolean,
@@ -22,15 +27,32 @@ data class HudSnapshot(
     val remainingDistance: String?,
     val speedKmh: Int?,
     val updatedAtMs: Long,
+    /** DroidPod v8: `left`, `right`, `slight_left`, `slight_right`, `straight`, `uturn`, `exit`, `arrive` or null. */
+    val turnDir: String? = null,
+    /** DroidPod v8: the distance to the next turn, e.g. `43m` — null with v7 or when unknown. */
+    val turnDistance: String? = null,
 )
 
 /** Words the single HUD line is built from. Passed in from resources, so the logic stays translatable. */
 data class HudLabels(
     val arrivalSuffix: String,
+    /** Custom 버전26: `분 남음` (was `분`). */
     val minutesSuffix: String,
     val speedSuffix: String,
     val detailSeparator: String,
     val clockSeparator: String,
+)
+
+/**
+ * One formatted HUD line plus the character ranges the overlay paints: the leading turn arrow and
+ * the `도착` word. [arrowEnd] is 0 when the line has no arrow; [arrivalStart]/[arrivalEnd] are -1
+ * when the line has no arrival time.
+ */
+data class HudLine(
+    val text: String,
+    val arrowEnd: Int = 0,
+    val arrivalStart: Int = -1,
+    val arrivalEnd: Int = -1,
 )
 
 /** One default-route (or other) gateway candidate, flattened from LinkProperties.RouteInfo for testing. */
@@ -43,9 +65,22 @@ data class GatewayCandidate(
 object MiniHudContract {
     const val DEFAULT_PORT = 18480
     const val HUD_PATH = "/hud"
+
+    /** How old `updated_at_ms` may be before an `active == true` payload stops counting as a live reading. */
     const val FRESH_WINDOW_MS = 15_000L
+
+    /** Custom 버전26: how long the last active snapshot is held while polls fail or go silent. */
+    const val GRACE_WINDOW_MS = 20_000L
+
+    /** Custom 버전26: how many `active == false` answers in a row are needed to drop back to the clock. */
+    const val INACTIVE_DROP_COUNT = 2
+
     const val POLL_INTERVAL_MS = 1_500L
-    const val IO_TIMEOUT_MS = 1_200
+
+    /** Custom 버전26: smoother timeouts (was 1.2 s for both) so a slow Wi-Fi hop does not count as a miss. */
+    const val CONNECT_TIMEOUT_MS = 1_800
+    const val READ_TIMEOUT_MS = 2_200
+
     const val MAX_BODY_CHARS = 4_096
 
     private const val KEY_ACTIVE = "active"
@@ -53,16 +88,40 @@ object MiniHudContract {
     private const val KEY_REMAINING_MIN = "remaining_min"
     private const val KEY_REMAINING_DISTANCE = "remaining_distance"
     private const val KEY_SPEED_KMH = "speed_kmh"
+    private const val KEY_TURN_DIR = "turn_dir"
+    private const val KEY_TURN_DISTANCE = "turn_distance"
     private const val KEY_UPDATED_AT_MS = "updated_at_ms"
 
     private val KNOWN_KEYS = setOf(
-        KEY_ACTIVE, KEY_ETA, KEY_REMAINING_MIN, KEY_REMAINING_DISTANCE, KEY_SPEED_KMH, KEY_UPDATED_AT_MS,
+        KEY_ACTIVE, KEY_ETA, KEY_REMAINING_MIN, KEY_REMAINING_DISTANCE, KEY_SPEED_KMH,
+        KEY_TURN_DIR, KEY_TURN_DISTANCE, KEY_UPDATED_AT_MS,
     )
 
+    private const val DIR_LEFT = "left"
+    private const val DIR_RIGHT = "right"
+    private const val DIR_SLIGHT_LEFT = "slight_left"
+    private const val DIR_SLIGHT_RIGHT = "slight_right"
+    private const val DIR_STRAIGHT = "straight"
+    private const val DIR_UTURN = "uturn"
+    private const val DIR_EXIT = "exit"
+    private const val DIR_ARRIVE = "arrive"
+
+    private const val ARROW_LEFT = "↰"
+    private const val ARROW_RIGHT = "↱"
+    private const val ARROW_SLIGHT_LEFT = "↖"
+    private const val ARROW_SLIGHT_RIGHT = "↗"
+    private const val ARROW_STRAIGHT = "↑"
+    private const val ARROW_UTURN = "↺"
+    private const val ARROW_EXIT = "⤴"
+    // Custom 버전26: a plain glyph rather than the 🏁 emoji so it takes the same green tint as 도착
+    // (the user: "방향도 녹색으로").
+    private const val ARROW_ARRIVE = "●"
+
     /**
-     * Parse the `/hud` document. Tolerant of null or missing fields (they become null / false), but a
-     * document that is not a flat JSON object or carries none of the contract's keys is rejected as
-     * null so a stray HTML error page never looks like navigation data.
+     * Parse the `/hud` document. Tolerant of null or missing fields (they become null / false),
+     * including `turn_dir` / `turn_distance` which a DroidPod v7 payload never sends. A document
+     * that is not a flat JSON object or carries none of the contract's keys is rejected as null so
+     * a stray HTML error page never looks like navigation data.
      */
     fun parseHudJson(json: String): HudSnapshot? {
         val fields = parseFlatObject(json) ?: return null
@@ -72,6 +131,8 @@ object MiniHudContract {
         val remainingMin = intValue(fields[KEY_REMAINING_MIN])
         val distance = distanceValue(fields[KEY_REMAINING_DISTANCE])
         val speed = intValue(fields[KEY_SPEED_KMH])
+        val turnDir = stringValue(fields[KEY_TURN_DIR])?.lowercase()
+        val turnDistance = stringValue(fields[KEY_TURN_DISTANCE])
         val updated = longValue(fields[KEY_UPDATED_AT_MS]) ?: 0L
         return HudSnapshot(
             active = active,
@@ -80,6 +141,8 @@ object MiniHudContract {
             remainingDistance = distance,
             speedKmh = speed,
             updatedAtMs = updated,
+            turnDir = turnDir,
+            turnDistance = turnDistance,
         )
     }
 
@@ -87,9 +150,27 @@ object MiniHudContract {
     fun isFresh(snapshot: HudSnapshot, nowMs: Long): Boolean =
         snapshot.active && abs(nowMs - snapshot.updatedAtMs) <= FRESH_WINDOW_MS
 
-    /** `10:32 도착 · 7분 · 2.4km · 48km/h`, or null when there is no fresh active navigation to show. */
-    fun formatDetails(snapshot: HudSnapshot?, nowMs: Long, labels: HudLabels): String? {
-        if (snapshot == null || !isFresh(snapshot, nowMs)) return null
+    /** DroidPod v8's `turn_dir` → the arrow glyph; an unknown or missing direction is null. */
+    fun turnArrow(turnDir: String?): String? = when (turnDir?.trim()?.lowercase()) {
+        DIR_LEFT -> ARROW_LEFT
+        DIR_RIGHT -> ARROW_RIGHT
+        DIR_SLIGHT_LEFT -> ARROW_SLIGHT_LEFT
+        DIR_SLIGHT_RIGHT -> ARROW_SLIGHT_RIGHT
+        DIR_STRAIGHT -> ARROW_STRAIGHT
+        DIR_UTURN -> ARROW_UTURN
+        DIR_EXIT -> ARROW_EXIT
+        DIR_ARRIVE -> ARROW_ARRIVE
+        else -> null
+    }
+
+    /**
+     * The v26 body: `12:48 도착 · 35분 남음 · 26km · 0km/h`, or null when the snapshot is not an
+     * active navigation or carries no field to show. The caller has already decided (through
+     * [MiniHudStabilizer]) that this snapshot is the one to display, so the timestamp is not
+     * re-checked here.
+     */
+    fun formatDetails(snapshot: HudSnapshot?, labels: HudLabels): String? {
+        if (snapshot == null || !snapshot.active) return null
         val parts = ArrayList<String>(4)
         snapshot.eta?.let { parts.add(it + labels.arrivalSuffix) }
         snapshot.remainingMin?.let { parts.add(it.toString() + labels.minutesSuffix) }
@@ -99,10 +180,47 @@ object MiniHudContract {
         return parts.joinToString(labels.detailSeparator)
     }
 
-    /** The whole HUD line: `10:25 | 10:32 도착 · 7분 · 2.4km · 48km/h`, or the clock alone. */
-    fun formatLine(clock: String, snapshot: HudSnapshot?, nowMs: Long, labels: HudLabels): String {
-        val details = formatDetails(snapshot, nowMs, labels) ?: return clock
-        return clock + labels.clockSeparator + details
+    /** `↱ 43m`, `↱`, `43m`, or null when there is neither a known direction nor a distance. */
+    fun formatTurn(snapshot: HudSnapshot?): String? {
+        if (snapshot == null) return null
+        val arrow = turnArrow(snapshot.turnDir)
+        val distance = snapshot.turnDistance
+        return when {
+            arrow != null && distance != null -> arrow + TURN_GAP + distance
+            arrow != null -> arrow
+            distance != null -> distance
+            else -> null
+        }
+    }
+
+    /**
+     * The whole HUD line. Active navigation: `↱ 43m | 12:48 도착 · 35분 남음 · 26km · 0km/h` (no
+     * leading clock; the turn segment drops out cleanly when there is no turn info). Idle: the
+     * clock alone (`12:01`). The returned [HudLine] also carries the ranges to colour: the arrow
+     * (0 until [HudLine.arrowEnd]) and the `도착` word ([HudLine.arrivalStart] until [HudLine.arrivalEnd]).
+     * Both take the same bright green in the overlay (Custom 버전26: "방향도 녹색으로").
+     */
+    fun formatLine(clock: String, snapshot: HudSnapshot?, labels: HudLabels): HudLine {
+        val details = formatDetails(snapshot, labels) ?: return HudLine(clock)
+        val turn = formatTurn(snapshot)
+        val prefix = if (turn == null) "" else turn + labels.clockSeparator
+        val text = prefix + details
+
+        var arrowEnd = 0
+        val arrow = turnArrow(snapshot?.turnDir)
+        if (prefix.isNotEmpty() && arrow != null) arrowEnd = arrow.length
+
+        var arrivalStart = -1
+        var arrivalEnd = -1
+        val arrivalWord = labels.arrivalSuffix.trim()
+        if (snapshot != null && snapshot.eta != null && arrivalWord.isNotEmpty()) {
+            val at = text.indexOf(arrivalWord, startIndex = prefix.length)
+            if (at >= 0) {
+                arrivalStart = at
+                arrivalEnd = at + arrivalWord.length
+            }
+        }
+        return HudLine(text, arrowEnd, arrivalStart, arrivalEnd)
     }
 
     /**
@@ -149,6 +267,7 @@ object MiniHudContract {
         return dhcp
     }
 
+    private const val TURN_GAP = " "
     private const val SCHEME_HTTP = "http://"
     private const val SCHEME_HTTPS = "https://"
     private const val SCHEME_SEPARATOR = "://"

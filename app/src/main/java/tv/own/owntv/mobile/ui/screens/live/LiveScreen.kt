@@ -157,6 +157,9 @@ fun LiveScreen(
     LaunchedEffect(MobileDestination.LIVE.route, pendingCategories) {
         if (pendingCategories == MobileDestination.LIVE.route) {
             categoriesRequest.consume(MobileDestination.LIVE.route)
+            // Custom 버전26: a bottom-bar tap on 실시간 TV lands on the 실시간TV tab (119 channels, right
+            // below 모든 채널) instead of the remembered 뉴스 folder — the sheet opens with it lit.
+            vm.requestLiveTabLanding()
             categoryPicker = true
         }
     }

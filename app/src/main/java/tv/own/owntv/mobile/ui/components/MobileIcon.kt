@@ -322,6 +322,24 @@ object MobileIcons {
     // ---- Settings -----------------------------------------------------------------------------
 
     val Settings: ImageVector by lazy { stage(StageGlyph.SETTINGS) }
+
+    /**
+     * Custom 버전26: the header's flat white Settings gear — Material's `settings` gear on the same
+     * 24 dp grid, filled solid so it tints as one crisp monochrome shape (the user: "번개아이콘
+     * 빼고 흰색 설정아이콘", "저런 아이콘말고 있잖아" — no emoji). [Settings] stays the line-style
+     * sliders glyph used across Settings rows.
+     */
+    val Gear: ImageVector by lazy {
+        ImageVector.Builder(
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).addPath(
+            pathData = addPathNodes(MATERIAL_GEAR_PATH),
+            fill = Ink,
+        ).build()
+    }
     val Tune: ImageVector by lazy {
         glyph() {
             line(4f, 8f, 20f, 8f); line(4f, 16f, 20f, 16f)
@@ -378,6 +396,9 @@ object MobileIcons {
 /** The Stage stroke (`.ph .ico`, 1.8 on the 24 grid), for its glyphs and the hand-drawn rest alike. */
 private const val W = 1.8f
 private val Ink = SolidColor(Color.Black)
+
+/** Material Design `settings` gear path (24×24, action/settings). */
+private const val MATERIAL_GEAR_PATH = "M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z"
 
 private class Grid(private val builder: ImageVector.Builder) {
 

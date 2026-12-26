@@ -9,13 +9,14 @@ import java.net.URL
 import java.util.Locale
 
 /**
- * Custom 버전25: the Android half of the mini HUD — finding the 공폰 hotspot's gateway address with
+ * Custom 버전26: the Android half of the mini HUD — finding the 공폰 hotspot's gateway address with
  * no typing, and the short-timeout GET that fetches the `/hud` document.
  */
 object MiniHudNetwork {
 
-    /** Connect timeout on top of the contract's read timeout, both short so a dead host fails fast. */
-    private const val CONNECT_TIMEOUT_MS = MiniHudContract.IO_TIMEOUT_MS
+    /** Custom 버전26: smoother timeouts (connect 1.8 s, read 2.2 s) so a slow hop is not a miss. */
+    private const val CONNECT_TIMEOUT_MS = MiniHudContract.CONNECT_TIMEOUT_MS
+    private const val READ_TIMEOUT_MS = MiniHudContract.READ_TIMEOUT_MS
 
     /**
      * The current Wi-Fi default gateway: LinkProperties routes first (IPv4 default route preferred,
@@ -68,7 +69,7 @@ object MiniHudNetwork {
         val connection = runCatching { URL(url).openConnection() as? HttpURLConnection }.getOrNull() ?: return null
         return try {
             connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = MiniHudContract.IO_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
             connection.instanceFollowRedirects = false
             connection.useCaches = false
             connection.requestMethod = METHOD_GET

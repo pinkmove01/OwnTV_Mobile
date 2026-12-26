@@ -50,3 +50,10 @@ internal fun isRadioChannel(channel: ChannelEntity, radioCategoryIds: Set<Long>)
  * folder named 실시간 is a different playlist and stays out.
  */
 internal fun isLiveTvSourceName(name: String): Boolean = name.contains("실시간")
+
+/**
+ * Custom 버전26: whether the bottom bar's 실시간 TV tab can land on the 실시간TV tab for these active
+ * playlist names — at least one 실시간TV playlist is present. Without one the tab stays hidden and
+ * the remembered category stands.
+ */
+internal fun canLandOnLiveTab(sourceNames: List<String>): Boolean = sourceNames.any(::isLiveTvSourceName)
