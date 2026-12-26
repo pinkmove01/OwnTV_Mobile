@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -19,6 +20,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -38,19 +40,24 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Custom 버전26: an always-on mini HUD in the top-right corner, floating over 피클티비, YouTube, the
+ * Custom 버전27: an always-on mini HUD in the top-right corner, floating over 피클티비, YouTube, the
  * home screen and every other app on the backseat taxi tablet.
  *
  * A minimal foreground service (quiet low-importance notification) owns one non-focusable,
- * non-touchable overlay pill, as high in the top-right corner as the system status icons allow.
- * Custom 버전26: the app's shortcut icons moved to the top-left (see MobileShell / StageChrome), so
- * the top-right corner is free for a pill about twice the size of 버전25 — 24 sp bold text, a dark
- * pill and a crisp rim.
+ * non-touchable overlay pill, pinned just below the status bar in the top-right corner.
+ *
+ * Custom 버전27 (after the owner's tablet photos): the pill is ~⅓ smaller than 버전26 — 17 sp bold
+ * active text, 14/6 dp padding, 20 dp corner (idle clock 14 sp) — and never clipped on the right
+ * (WRAP_CONTENT, single line, no maxWidth). The overlay window is pinned with
+ * FLAG_LAYOUT_IN_SCREEN | FLAG_LAYOUT_NO_LIMITS at a fixed y measured once from the status-bar
+ * inset ignoring visibility, so heads-up notifications and fullscreen status-bar transitions never
+ * push the pill down and snap it back.
  *
  * Every 1.5 s it polls DroidPod v8's `GET http://{host}:18480/hud`. With live navigation it draws
- * `↱ 43m | 12:48 도착 · 35분 남음 · 26km · 0km/h` (no leading clock; `도착` and the arrow are bright
- * green #4ADE80, everything else crisp white) — otherwise just the small clock `12:01` (or hidden
- * when `대기 중(내비 꺼짐)에는 시계 숨기기` is on). [MiniHudStabilizer] keeps the last active snapshot
+ * `13:34 도착 · 29분 남음 · 16km | ↱ 43m` (no leading clock, no speed, turn arrow + distance at the
+ * FAR RIGHT; `도착`, `남음` and the arrow glyph are bright green #4ADE80, everything else crisp
+ * white) — otherwise just the small clock `12:01` (or hidden when
+ * `대기 중(내비 꺼짐)에는 시계 숨기기` is on). [MiniHudStabilizer] keeps the last active snapshot
  * through a missed poll (20 s) and needs two `active == false` answers in a row to go idle, so the
  * pill never flashes off and on. The TextView text is swapped in place: the window is added once.
  */
@@ -119,7 +126,11 @@ class MiniHudOverlayService : Service() {
             typeface = Typeface.DEFAULT_BOLD
             includeFontPadding = false
             gravity = Gravity.CENTER
+            // Custom 버전27: WRAP_CONTENT + a true single line, no maxWidth and no ellipsize, so the
+            // right end of the line (the turn arrow at the far right) is never trimmed.
+            setSingleLine(true)
             maxLines = 1
+            ellipsize = null
             letterSpacing = LETTER_SPACING
             setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(), TEXT_SHADOW_COLOR)
             setPadding(dp(IDLE_PADDING_H_DP), dp(IDLE_PADDING_V_DP), dp(IDLE_PADDING_H_DP), dp(IDLE_PADDING_V_DP))
@@ -138,14 +149,23 @@ class MiniHudOverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                // Custom 버전27: layered in whole-screen coordinates with no display bounds so the
+                // window manager never re-insets / shifts it when a heads-up notification shows or
+                // the status bar comes and goes over a fullscreen video.
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
             x = dp(MARGIN_RIGHT_DP)
-            // Custom 버전26: as high as the system status icons allow — just 2 dp below the status
-            // bar now that the top-right corner no longer carries any app icons.
-            y = statusBarHeight() + dp(MARGIN_TOP_DP)
+            // Custom 버전27: pinned ONCE to a fixed screen y — the stable status-bar inset
+            // (ignoring visibility) + 2 dp — so the pill never bounces down and snaps back.
+            y = MiniHudContract.pinnedTop(stableTopInsetPx(), dp(MARGIN_TOP_DP))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             // Android 12+ blocks touches passing through an untrusted overlay window whose opacity
             // is above 0.8 ("hidden by another app"). At 0.8 the passengers keep tapping straight
             // through the pill onto the player underneath; the pill itself is already opaque dark.
@@ -160,6 +180,42 @@ class MiniHudOverlayService : Service() {
         val res = resources
         val id = res.getIdentifier(RES_STATUS_BAR_HEIGHT, RES_DIMEN, RES_ANDROID)
         return if (id > 0) res.getDimensionPixelSize(id) else 0
+    }
+
+    /**
+     * Custom 버전27: the status-bar (and cutout) height that does NOT change when the bar hides or
+     * a heads-up notification slides in — `getInsetsIgnoringVisibility` on Android 11+, the
+     * `status_bar_height` dimension below that. Read once at creation (and again on a rotation).
+     */
+    private fun stableTopInsetPx(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        // A service context normally reports the display's window metrics; if an OEM refuses,
+        // fall back to the static status_bar_height dimension rather than crashing the HUD.
+        runCatching {
+            windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout(),
+            ).top
+        }.getOrElse { statusBarHeight() }
+    } else {
+        statusBarHeight()
+    }
+
+    /**
+     * Custom 버전27: re-pin the same fixed coordinates after a configuration change (a rotation
+     * changes the status-bar inset) — the window is updated in place, never removed and re-added.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val view = hudView ?: return
+        val params = view.layoutParams as? WindowManager.LayoutParams ?: return
+        val density = resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density + 0.5f).toInt()
+        val top = MiniHudContract.pinnedTop(stableTopInsetPx(), dp(MARGIN_TOP_DP))
+        val right = dp(MARGIN_RIGHT_DP)
+        if (params.y != top || params.x != right) {
+            params.y = top
+            params.x = right
+            runCatching { windowManager.updateViewLayout(view, params) }
+        }
     }
 
     // --- polling & rendering -----------------------------------------------------------------------
@@ -208,7 +264,7 @@ class MiniHudOverlayService : Service() {
         }
     }
 
-    /** Active navigation: the 24 sp pill. Idle: the same pill shrunk to a small quiet clock. */
+    /** Active navigation: the 17 sp pill (Custom 버전27, was 24 sp). Idle: the quiet 14 sp clock. */
     private fun applyTextStyle(view: TextView, active: Boolean) {
         if (activeStyle == active) return
         activeStyle = active
@@ -221,18 +277,22 @@ class MiniHudOverlayService : Service() {
     }
 
     /**
-     * Custom 버전26: the arrow glyph and the `도착` word take the same bright legible green
-     * (#4ADE80, the user: "도착글씨는 녹색으로" / "방향도 녹색으로"); the turn distance and every other
-     * character stay crisp white.
+     * Custom 버전27: the `도착` word, the `남음` word and the turn arrow glyph all take the same
+     * bright legible green (#4ADE80 — the user: "도착글씨는 녹색으로" / "방향도 녹색으로" /
+     * "화살표는 남음에도 녹색"); the numbers, time, `분`, `km` and the turn distance stay crisp white.
      */
     private fun styledLine(line: HudLine): CharSequence {
-        if (line.arrowEnd <= 0 && line.arrivalStart < 0) return line.text
+        val green = listOf(
+            line.arrivalStart to line.arrivalEnd,
+            line.arrowStart to line.arrowEnd,
+            line.minutesWordStart to line.minutesWordEnd,
+        ).filter { (start, end) -> start >= 0 && end > start }
+        if (green.isEmpty()) return line.text
         val sb = SpannableStringBuilder(line.text)
-        if (line.arrowEnd > 0 && line.arrowEnd <= sb.length) {
-            sb.setSpan(ForegroundColorSpan(ACCENT_GREEN), 0, line.arrowEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        if (line.arrivalStart >= 0 && line.arrivalEnd > line.arrivalStart && line.arrivalEnd <= sb.length) {
-            sb.setSpan(ForegroundColorSpan(ACCENT_GREEN), line.arrivalStart, line.arrivalEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        green.forEach { (start, end) ->
+            if (end <= sb.length) {
+                sb.setSpan(ForegroundColorSpan(ACCENT_GREEN), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
         }
         return sb
     }
@@ -240,7 +300,6 @@ class MiniHudOverlayService : Service() {
     private fun hudLabels(): HudLabels = HudLabels(
         arrivalSuffix = getString(R.string.settings_hud_eta_suffix),
         minutesSuffix = getString(R.string.settings_hud_min_suffix),
-        speedSuffix = getString(R.string.settings_hud_kmh_suffix),
         detailSeparator = getString(R.string.settings_hud_detail_separator),
         clockSeparator = getString(R.string.settings_hud_clock_separator),
     )
@@ -299,15 +358,16 @@ class MiniHudOverlayService : Service() {
         private const val RES_DIMEN = "dimen"
         private const val RES_ANDROID = "android"
 
-        // Custom 버전26: ~2× the 버전25 pill (14 sp, 12/6 dp padding, 18 dp corner).
-        private const val TEXT_SIZE_SP = 24f
-        private const val IDLE_TEXT_SIZE_SP = 16f
+        // Custom 버전27: the pill shrunk by ~⅓ from 버전26 (24 sp, 20/10 dp padding, 28 dp corner)
+        // to 17 sp bold, 14/6 dp padding, 20 dp corner; the idle clock is 14 sp.
+        private const val TEXT_SIZE_SP = 17f
+        private const val IDLE_TEXT_SIZE_SP = 14f
         private const val LETTER_SPACING = 0.02f
-        private const val PADDING_H_DP = 20
-        private const val PADDING_V_DP = 10
-        private const val IDLE_PADDING_H_DP = 14
-        private const val IDLE_PADDING_V_DP = 6
-        private const val CORNER_RADIUS_DP = 28
+        private const val PADDING_H_DP = 14
+        private const val PADDING_V_DP = 6
+        private const val IDLE_PADDING_H_DP = 12
+        private const val IDLE_PADDING_V_DP = 5
+        private const val CORNER_RADIUS_DP = 20
         private const val BORDER_DP = 1
         private const val MARGIN_RIGHT_DP = 8
         private const val MARGIN_TOP_DP = 2
@@ -318,7 +378,7 @@ class MiniHudOverlayService : Service() {
         private const val BORDER_COLOR = 0x4DFFFFFF
         private const val TEXT_COLOR = Color.WHITE
         private const val TEXT_SHADOW_COLOR = 0x99000000.toInt()
-        // Custom 버전26: `도착` and the turn arrow — bright legible green.
+        // Custom 버전26–27: `도착`, `남음` and the turn arrow — bright legible green.
         private val ACCENT_GREEN = 0xFF4ADE80.toInt()
 
         /** Starts (or re-uses) the overlay service. Call from a foreground context only. */

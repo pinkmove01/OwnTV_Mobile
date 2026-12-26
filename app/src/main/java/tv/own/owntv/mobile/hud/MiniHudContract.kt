@@ -4,27 +4,30 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Custom 버전26: the always-on mini HUD overlay's shared contract with DroidPod v8.
+ * Custom 버전27: the always-on mini HUD overlay's shared contract with DroidPod v8.
  *
  * DroidPod (공폰) serves one small JSON document at `GET http://{host}:18480/hud` while navigation
  * runs; the tablet's HUD polls it every 1.5 s and shows a single line in the top-right corner.
  *
- * While navigating (`active == true`) the line has NO leading clock anymore — the arrival time
- * carries it:
- * `↱ 43m | 12:48 도착 · 35분 남음 · 26km · 0km/h` (the `↱ 43m | ` turn segment is omitted when
- * DroidPod sends no `turn_dir` / `turn_distance`, e.g. the v7 payload). When idle the line falls
- * back to the quiet clock alone (`12:01`) — or disappears when the user chose
- * `대기 중(내비 꺼짐)에는 시계 숨기기`.
+ * While navigating (`active == true`) the line has NO leading clock and NO speed anymore — the
+ * arrival time carries the clock and the turn-by-turn arrow sits at the FAR RIGHT:
+ * `13:34 도착 · 29분 남음 · 16km | ↱ 43m` (the ` | ↱ 43m` turn segment is omitted when DroidPod
+ * sends no `turn_dir` / `turn_distance`, e.g. the v7 payload; there is never a trailing
+ * separator). `도착`, the `남음` word and the turn arrow glyph are bright green #4ADE80 in the
+ * overlay, everything else crisp white. When idle the line falls back to the quiet clock alone
+ * (`12:01`) — or disappears when the user chose `대기 중(내비 꺼짐)에는 시계 숨기기`.
  *
  * Everything here is plain Kotlin with no Android imports so it can be unit tested on the JVM:
- * the parser, the formatting rules (and where the overlay colours `도착` and the arrow) and the
- * gateway/address selection. The flicker guard lives in [MiniHudStabilizer].
+ * the parser, the formatting rules (and where the overlay colours `도착` / `남음` / the arrow),
+ * the pinned top coordinate and the gateway/address selection. The flicker guard lives in
+ * [MiniHudStabilizer].
  */
 data class HudSnapshot(
     val active: Boolean,
     val eta: String?,
     val remainingMin: Int?,
     val remainingDistance: String?,
+    /** Still parsed for compatibility with the DroidPod payload, but Custom 버전27 never shows it. */
     val speedKmh: Int?,
     val updatedAtMs: Long,
     /** DroidPod v8: `left`, `right`, `slight_left`, `slight_right`, `straight`, `uturn`, `exit`, `arrive` or null. */
@@ -36,23 +39,25 @@ data class HudSnapshot(
 /** Words the single HUD line is built from. Passed in from resources, so the logic stays translatable. */
 data class HudLabels(
     val arrivalSuffix: String,
-    /** Custom 버전26: `분 남음` (was `분`). */
+    /** Custom 버전26: `분 남음` (was `분`); Custom 버전27 colours its trailing `남음` word green. */
     val minutesSuffix: String,
-    val speedSuffix: String,
     val detailSeparator: String,
     val clockSeparator: String,
 )
 
 /**
- * One formatted HUD line plus the character ranges the overlay paints: the leading turn arrow and
- * the `도착` word. [arrowEnd] is 0 when the line has no arrow; [arrivalStart]/[arrivalEnd] are -1
- * when the line has no arrival time.
+ * One formatted HUD line plus the character ranges the overlay paints bright green (#4ADE80):
+ * the `도착` word, the trailing `남음` word of `분 남음`, and the turn arrow glyph at the far
+ * right. Any range is -1 (start) / -1 (end) when that piece is not on the line.
  */
 data class HudLine(
     val text: String,
-    val arrowEnd: Int = 0,
     val arrivalStart: Int = -1,
     val arrivalEnd: Int = -1,
+    val arrowStart: Int = -1,
+    val arrowEnd: Int = -1,
+    val minutesWordStart: Int = -1,
+    val minutesWordEnd: Int = -1,
 )
 
 /** One default-route (or other) gateway candidate, flattened from LinkProperties.RouteInfo for testing. */
@@ -164,18 +169,18 @@ object MiniHudContract {
     }
 
     /**
-     * The v26 body: `12:48 도착 · 35분 남음 · 26km · 0km/h`, or null when the snapshot is not an
-     * active navigation or carries no field to show. The caller has already decided (through
+     * The v27 route body: `13:34 도착 · 29분 남음 · 16km`, or null when the snapshot is not an active
+     * navigation or carries no field to show. The speed (`0km/h`) is gone — Custom 버전27 shows no
+     * speed at all even though `speed_kmh` is still parsed. The caller has already decided (through
      * [MiniHudStabilizer]) that this snapshot is the one to display, so the timestamp is not
      * re-checked here.
      */
     fun formatDetails(snapshot: HudSnapshot?, labels: HudLabels): String? {
         if (snapshot == null || !snapshot.active) return null
-        val parts = ArrayList<String>(4)
+        val parts = ArrayList<String>(3)
         snapshot.eta?.let { parts.add(it + labels.arrivalSuffix) }
         snapshot.remainingMin?.let { parts.add(it.toString() + labels.minutesSuffix) }
         snapshot.remainingDistance?.let { parts.add(it) }
-        snapshot.speedKmh?.let { parts.add(it.toString() + labels.speedSuffix) }
         if (parts.isEmpty()) return null
         return parts.joinToString(labels.detailSeparator)
     }
@@ -194,34 +199,94 @@ object MiniHudContract {
     }
 
     /**
-     * The whole HUD line. Active navigation: `↱ 43m | 12:48 도착 · 35분 남음 · 26km · 0km/h` (no
-     * leading clock; the turn segment drops out cleanly when there is no turn info). Idle: the
-     * clock alone (`12:01`). The returned [HudLine] also carries the ranges to colour: the arrow
-     * (0 until [HudLine.arrowEnd]) and the `도착` word ([HudLine.arrivalStart] until [HudLine.arrivalEnd]).
-     * Both take the same bright green in the overlay (Custom 버전26: "방향도 녹색으로").
+     * The whole HUD line. Active navigation: `13:34 도착 · 29분 남음 · 16km | ↱ 43m` — the turn
+     * arrow + distance moved to the FAR RIGHT (Custom 버전27); no leading clock, no speed, and no
+     * trailing separator ever (without turn info, e.g. DroidPod v7, it is just the route body).
+     * Idle: the clock alone (`12:01`).
+     *
+     * The returned [HudLine] also carries the ranges the overlay colours bright green (#4ADE80):
+     * the `도착` word, the trailing `남음` word of the minutes suffix, and the arrow glyph itself
+     * (not the turn distance). Everything else — numbers, time, `분`, `km`, the turn distance —
+     * stays crisp white.
      */
     fun formatLine(clock: String, snapshot: HudSnapshot?, labels: HudLabels): HudLine {
-        val details = formatDetails(snapshot, labels) ?: return HudLine(clock)
-        val turn = formatTurn(snapshot)
-        val prefix = if (turn == null) "" else turn + labels.clockSeparator
-        val text = prefix + details
+        if (snapshot == null || !snapshot.active) return HudLine(clock)
 
-        var arrowEnd = 0
-        val arrow = turnArrow(snapshot?.turnDir)
-        if (prefix.isNotEmpty() && arrow != null) arrowEnd = arrow.length
-
+        val sb = StringBuilder()
         var arrivalStart = -1
         var arrivalEnd = -1
-        val arrivalWord = labels.arrivalSuffix.trim()
-        if (snapshot != null && snapshot.eta != null && arrivalWord.isNotEmpty()) {
-            val at = text.indexOf(arrivalWord, startIndex = prefix.length)
-            if (at >= 0) {
-                arrivalStart = at
-                arrivalEnd = at + arrivalWord.length
+        var minutesWordStart = -1
+        var minutesWordEnd = -1
+
+        snapshot.eta?.let { eta ->
+            if (sb.isNotEmpty()) sb.append(labels.detailSeparator)
+            val partStart = sb.length
+            sb.append(eta).append(labels.arrivalSuffix)
+            val word = labels.arrivalSuffix.trim()
+            if (word.isNotEmpty()) {
+                val at = sb.indexOf(word, partStart)
+                if (at >= 0) {
+                    arrivalStart = at
+                    arrivalEnd = at + word.length
+                }
             }
         }
-        return HudLine(text, arrowEnd, arrivalStart, arrivalEnd)
+        snapshot.remainingMin?.let { min ->
+            if (sb.isNotEmpty()) sb.append(labels.detailSeparator)
+            val partStart = sb.length
+            val suffix = labels.minutesSuffix
+            sb.append(min).append(suffix)
+            // Custom 버전27: the trailing word of `분 남음` (i.e. `남음`) takes the green; the
+            // number and `분` stay white. A locale whose suffix has no separate word colours none.
+            val trimmed = suffix.trimEnd()
+            val word = trimmed.substringAfterLast(' ', "").trim()
+            if (word.isNotEmpty()) {
+                val end = partStart + min.toString().length + trimmed.length
+                val start = end - word.length
+                if (start >= partStart && end <= sb.length) {
+                    minutesWordStart = start
+                    minutesWordEnd = end
+                }
+            }
+        }
+        snapshot.remainingDistance?.let { distance ->
+            if (sb.isNotEmpty()) sb.append(labels.detailSeparator)
+            sb.append(distance)
+        }
+        if (sb.isEmpty()) return HudLine(clock)
+
+        val details = sb.toString()
+        val turn = formatTurn(snapshot)
+        if (turn == null) {
+            return HudLine(details, arrivalStart, arrivalEnd, minutesWordStart = minutesWordStart, minutesWordEnd = minutesWordEnd)
+        }
+
+        // Custom 버전27: turn arrow + distance at the FAR RIGHT, after ` | `; there is never a
+        // trailing separator because the turn is the last thing on the line.
+        val text = details + labels.clockSeparator + turn
+        val turnStart = details.length + labels.clockSeparator.length
+        val arrow = turnArrow(snapshot.turnDir)
+        val arrowStart = if (arrow == null) -1 else turnStart
+        val arrowEnd = if (arrow == null) -1 else turnStart + arrow.length
+        return HudLine(
+            text = text,
+            arrivalStart = arrivalStart,
+            arrivalEnd = arrivalEnd,
+            arrowStart = arrowStart,
+            arrowEnd = arrowEnd,
+            minutesWordStart = minutesWordStart,
+            minutesWordEnd = minutesWordEnd,
+        )
     }
+
+    /**
+     * Custom 버전27: the overlay pill's pinned top edge (px) — the stable status-bar inset measured
+     * once at service creation (ignoring visibility) plus the top margin. Heads-up notifications and
+     * fullscreen status-bar transitions never change it, so the pill stays put instead of bouncing
+     * down and snapping back.
+     */
+    fun pinnedTop(statusBarInsetPx: Int, marginPx: Int): Int =
+        statusBarInsetPx.coerceAtLeast(0) + marginPx.coerceAtLeast(0)
 
     /**
      * Base URL (`http://host:18480`) from the optional setting, else the auto-detected gateway.

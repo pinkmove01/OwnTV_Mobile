@@ -6,6 +6,9 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -51,13 +54,20 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import tv.own.owntv.mobile.ui.stage.StageEyebrow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -811,13 +821,14 @@ private fun RowScope.NavBackItem(
 }
 
 /**
- * The top-LEFT cluster (`.cl`), Custom 버전26: the quick-launch shortcut icons (`YouTube · 카카오내비
- * · N · +`) and the white Settings gear — moved from the top-right so that corner stays completely
- * free for the Mini HUD overlay. The Cast button (화면공유) is gone, and the orange ⚡ profile tile
- * is replaced by the flat white Material gear, which keeps the same tap: More → Settings.
+ * The top-LEFT cluster (`.cl`), Custom 버전27: a tiny stealth mint dot (`•`) at the FAR LEFT, then
+ * the quick-launch shortcut icons (`YouTube · 카카오내비 · N · +`) — the cluster stays in the
+ * top-left so the corner stays completely free for the Mini HUD overlay. Custom 버전26 removed the
+ * Cast button (화면공유) and the orange ⚡ profile tile; Custom 버전27 replaced the white gear with
+ * the hidden dot: a short tap does nothing and only a ~1.5 s hold opens More → Settings.
  *
  * [leading] holds the quick-launch chips (and the `+` chip); [trailing] holds Home's Resume pill
- * while its hero is in view (it gives up width first, so the gear never leaves the screen).
+ * while its hero is in view (it gives up width first, so the dot never leaves the screen).
  */
 @Composable
 fun ShellCluster(
@@ -827,37 +838,85 @@ fun ShellCluster(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Custom 버전27: `•` · YouTube · 카카오내비 · N · `+` — the hidden dot comes FIRST.
+        HiddenSettingsDot(onLongPress = onSettings)
         leading()
-        ShellSettingsButton(onSettings)
         trailing()
     }
 }
 
 /**
- * Custom 버전26: the header's Settings button — a flat white Material gear on the same glass chip as
- * the quick-launch icons. It replaces the profile avatar (the orange ⚡ lightning tile) and keeps
- * its tap: it opens More, where Settings lives.
+ * Custom 버전27: how long the hidden dot must be held before the Settings/More menu opens (1.5 s).
+ * A shorter tap does nothing — passengers cannot open settings by accident.
+ */
+internal const val HIDDEN_SETTINGS_HOLD_MS = 1_500L
+
+/** Custom 버전27: the stealth dot's visible diameter — a tiny mint point (7 dp). */
+private val HiddenDotSize = 7.dp
+
+/** Custom 버전27: subtle mint (#4ADE80 at ~80 %) that reads on both the dark and light header. */
+private val HiddenDotColor = Color(0xCC4ADE80)
+
+/**
+ * Custom 버전27: the stealth Settings button the owner chose — "4번 — 아주 작은 민트/흰 점 (기사님만
+ * 아는 숨은 버튼)". It replaces the white gear and sits at the FAR LEFT of the top-left cluster.
+ *
+ * Only a ~1.5 s hold (with the usual long-press haptic tick) opens the same More/Settings menu the
+ * gear/avatar used to open; a short tap does nothing at all. The dot itself is 7 dp, but its
+ * transparent touch target is a full 36 dp so the driver can press it reliably while passengers
+ * never notice it.
  */
 @Composable
-private fun ShellSettingsButton(onClick: () -> Unit) {
-    val palette = LocalStagePalette.current
-    val accent = stageAccent
-    val shape = RoundedCornerShape(StageRadii.Pill)
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+private fun HiddenSettingsDot(onLongPress: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
     val description = stringResource(R.string.common_nav_more)
+    val latestOnLongPress by rememberUpdatedState(onLongPress)
     Box(
         Modifier
             .size(36.dp)
-            .then(if (pressed) Modifier.clip(shape).background(accent.accent) else Modifier.stageGlass(shape))
-            .clip(shape)
-            .stageClickable(interaction, onClick, null, Role.Button)
-            .semantics { contentDescription = description },
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val releasedEarly = awaitReleasedBefore(HIDDEN_SETTINGS_HOLD_MS, down.id)
+                    if (!releasedEarly) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        latestOnLongPress()
+                        // Swallow the rest of the hold so lifting the finger does nothing more.
+                        waitForUpOrCancellation()
+                    }
+                }
+            }
+            .semantics {
+                contentDescription = description
+                role = Role.Button
+            },
         contentAlignment = Alignment.Center,
     ) {
-        // Dark (the tablet's theme): crisp white. Light: the palette's ink so it stays legible.
-        StageIcon(MobileIcons.Gear, 22.dp, if (pressed) accent.onAccent else palette.text)
+        Box(
+            Modifier
+                .size(HiddenDotSize)
+                .clip(CircleShape)
+                .background(HiddenDotColor),
+        )
     }
+}
+
+/**
+ * Waits up to [timeoutMs] while the pointer [pointerId] stays down. Returns true when the finger
+ * lifted (or the gesture was cancelled) before the timeout, false when the full hold elapsed with
+ * the finger still down.
+ */
+private suspend fun AwaitPointerEventScope.awaitReleasedBefore(timeoutMs: Long, pointerId: PointerId): Boolean {
+    val released = withTimeoutOrNull(timeoutMs) {
+        var stillDown = true
+        while (stillDown) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == pointerId }
+            stillDown = change?.pressed == true
+        }
+        true
+    }
+    return released == true
 }
 
 /**

@@ -87,13 +87,14 @@
     <string name="live_tab_realtime" tools:ignore="MissingTranslation">실시간TV</string>
     <string name="live_tab_empty" tools:ignore="MissingTranslation">실시간TV 채널이 없어요</string>
 
-    <!-- Custom build (버전25/버전26): Settings › App › 미니 HUD — the always-on top-right overlay on the
-         backseat taxi tablet. Custom 버전26: while navigating the line is `↱ 43m | 12:48 도착 ·
-         35분 남음 · 26km · 0km/h` (no leading clock, `도착` and the arrow in green), falling back
-         to the quiet clock alone when navigation is off. Korean-only on purpose. -->
+    <!-- Custom build (버전25–버전27): Settings › App › 미니 HUD — the always-on top-right overlay on the
+         backseat taxi tablet. Custom 버전27: while navigating the line is `13:34 도착 · 29분 남음 ·
+         16km | ↱ 43m` (no leading clock, no speed, arrow + distance at the far right; `도착`,
+         `남음` and the arrow in green), falling back to the quiet clock alone when navigation is
+         off. Korean-only on purpose. -->
     <string name="settings_hud_title" tools:ignore="MissingTranslation">미니 HUD</string>
     <string name="settings_hud_line" tools:ignore="MissingTranslation">화면 오른쪽 위에 시계·운행 정보를 항상 표시</string>
-    <string name="settings_hud_description" tools:ignore="MissingTranslation">피클티비·유튜브·홈 화면 등 어떤 앱 위에서도 오른쪽 위 구석에 큰 알약 모양 HUD를 띄웁니다. 공폰 DroidPod의 운행 정보(도착 시각·남은 시간·거리·속도·방향 화살표)를 1.5초마다 읽어 보여 주고, 운행 중이 아닐 때는 작은 시계만 남깁니다.</string>
+    <string name="settings_hud_description" tools:ignore="MissingTranslation">피클티비·유튜브·홈 화면 등 어떤 앱 위에서도 오른쪽 위 구석에 알약 모양 HUD를 띄웁니다. 공폰 DroidPod의 운행 정보(도착 시각·남은 시간·거리·방향 화살표)를 1.5초마다 읽어 보여 주고, 운행 중이 아닐 때는 작은 시계만 남깁니다.</string>
     <string name="settings_hud_always" tools:ignore="MissingTranslation">미니 HUD 항상 표시</string>
     <string name="settings_hud_always_line" tools:ignore="MissingTranslation">켜면 ‘다른 앱 위에 표시’ 권한을 확인한 뒤 HUD를 띄웁니다.</string>
     <string name="settings_hud_hide_idle" tools:ignore="MissingTranslation">대기 중(내비 꺼짐)에는 시계 숨기기</string>

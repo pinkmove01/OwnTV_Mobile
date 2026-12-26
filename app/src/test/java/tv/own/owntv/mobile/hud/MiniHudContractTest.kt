@@ -7,13 +7,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Custom 버전26: the 미니 HUD's shared DroidPod v8 contract — parsing, turn arrows, formatting, flicker guard, gateway. */
+/** Custom 버전27: the 미니 HUD's shared DroidPod v8 contract — parsing, turn arrows, formatting, colour spans, pinned top, flicker guard, gateway. */
 class MiniHudContractTest {
 
     private val labels = HudLabels(
         arrivalSuffix = " 도착",
         minutesSuffix = "분 남음",
-        speedSuffix = "km/h",
         detailSeparator = " · ",
         clockSeparator = " | ",
     )
@@ -133,25 +132,62 @@ class MiniHudContractTest {
     // --- formatting ------------------------------------------------------------------------------
 
     @Test
-    fun `v8 payload formats with the turn arrow and no leading clock`() {
+    fun `v8 payload puts the turn arrow and distance at the far right with no leading clock`() {
         val snap = MiniHudContract.parseHudJson(fullJson())!!
         val line = MiniHudContract.formatLine("12:01", snap, labels)
-        assertEquals("↱ 43m | 12:48 도착 · 35분 남음 · 26km · 0km/h", line.text)
+        assertEquals("12:48 도착 · 35분 남음 · 26km | ↱ 43m", line.text)
         assertFalse(line.text.startsWith("12:01"))
+        assertTrue(line.text.endsWith(" | ↱ 43m"))
+        // The route body comes first, the turn is the last thing on the line.
+        assertEquals("12:48 도착 · 35분 남음 · 26km", line.text.substringBefore(" | "))
     }
 
     @Test
     fun `without turn info the line is just the route body`() {
         val v7 = MiniHudContract.parseHudJson(v7Json())!!
         assertEquals(
-            "12:48 도착 · 35분 남음 · 26km · 0km/h",
+            "12:48 도착 · 35분 남음 · 26km",
             MiniHudContract.formatLine("12:01", v7, labels).text,
         )
         val noTurn = HudSnapshot(true, "12:48", 35, "26km", 0, now - 1_000L)
         assertEquals(
-            "12:48 도착 · 35분 남음 · 26km · 0km/h",
+            "12:48 도착 · 35분 남음 · 26km",
             MiniHudContract.formatLine("12:01", noTurn, labels).text,
         )
+    }
+
+    @Test
+    fun `the speed is never shown even when DroidPod sends it`() {
+        val snap = MiniHudContract.parseHudJson(fullJson())!!
+        assertEquals(0, snap.speedKmh)
+        val moving = HudSnapshot(true, "13:34", 29, "16km", 57, now)
+        val line = MiniHudContract.formatLine("12:01", moving, labels)
+        assertEquals("13:34 도착 · 29분 남음 · 16km", line.text)
+        assertFalse(line.text.contains("km/h"))
+        assertFalse(line.text.contains("57"))
+        assertFalse(MiniHudContract.formatLine("12:01", snap, labels).text.contains("km/h"))
+        assertFalse(MiniHudContract.formatDetails(snap, labels)!!.contains("km/h"))
+    }
+
+    @Test
+    fun `there is never a trailing separator`() {
+        val withTurn = MiniHudContract.parseHudJson(fullJson())!!
+        val turnLine = MiniHudContract.formatLine("12:01", withTurn, labels).text
+        assertFalse(turnLine.endsWith(" · "))
+        assertFalse(turnLine.trimEnd().endsWith("·"))
+        assertFalse(turnLine.endsWith(" | "))
+
+        val v7 = MiniHudContract.parseHudJson(v7Json())!!
+        val noTurnLine = MiniHudContract.formatLine("12:01", v7, labels).text
+        assertFalse(noTurnLine.endsWith(" · "))
+        assertFalse(noTurnLine.trimEnd().endsWith("·"))
+        assertFalse(noTurnLine.contains(" | "))
+
+        // Single-field payloads too: no separator dangles after the only part.
+        val etaOnly = HudSnapshot(true, "12:48", null, null, null, now)
+        assertEquals("12:48 도착", MiniHudContract.formatLine("12:01", etaOnly, labels).text)
+        val distanceOnly = HudSnapshot(true, null, null, "26km", null, now)
+        assertEquals("26km", MiniHudContract.formatLine("12:01", distanceOnly, labels).text)
     }
 
     @Test
@@ -161,44 +197,61 @@ class MiniHudContractTest {
     }
 
     @Test
-    fun `arrow and 도착 ranges are reported for the green colouring`() {
+    fun `도착 남음 and the far-right arrow ranges are reported for the green colouring`() {
         val snap = MiniHudContract.parseHudJson(fullJson())!!
         val line = MiniHudContract.formatLine("12:01", snap, labels)
-        // The arrow is the first character: [0, 1).
-        assertEquals(1, line.arrowEnd)
-        assertEquals("↱", line.text.substring(0, line.arrowEnd))
-        // 도착 is the last two characters of "12:48 도착".
+        assertEquals("12:48 도착 · 35분 남음 · 26km | ↱ 43m", line.text)
+
+        // 도착: green; the time before it stays white.
         assertTrue(line.arrivalStart >= 0)
         assertEquals("도착", line.text.substring(line.arrivalStart, line.arrivalEnd))
-        // The turn distance is NOT coloured: it sits right after the arrow + space.
+        assertEquals("12:48 ", line.text.substring(0, line.arrivalStart))
+
+        // 남음: green; the number and 분 before it stay white.
+        assertTrue(line.minutesWordStart >= 0)
+        assertEquals("남음", line.text.substring(line.minutesWordStart, line.minutesWordEnd))
+        assertEquals("35분 ", line.text.substring(line.minutesWordStart - 4, line.minutesWordStart))
+
+        // The arrow is the glyph of the far-right turn segment, NOT the first character.
+        assertTrue(line.arrowStart > line.arrivalEnd)
+        assertEquals("↱", line.text.substring(line.arrowStart, line.arrowEnd))
+        assertEquals(line.text.length - 4, line.arrowEnd)
+        // The turn distance right after the arrow is NOT coloured.
         assertEquals("43m", line.text.substring(line.arrowEnd, line.arrowEnd + 4).trim())
+        assertFalse(line.text.substring(line.arrowEnd).contains("↱"))
     }
 
     @Test
     fun `the arrive glyph is one coloured character, not an emoji pair`() {
         val snap = MiniHudContract.parseHudJson(fullJson(turnDir = "arrive", turnDistance = "80m"))!!
         val line = MiniHudContract.formatLine("12:01", snap, labels)
-        assertEquals("● 80m | 12:48 도착 · 35분 남음 · 26km · 0km/h", line.text)
-        assertEquals(1, line.arrowEnd)
-        assertEquals("●", line.text.substring(0, 1))
+        assertEquals("12:48 도착 · 35분 남음 · 26km | ● 80m", line.text)
+        assertEquals(1, line.arrowEnd - line.arrowStart)
+        assertEquals("●", line.text.substring(line.arrowStart, line.arrowEnd))
+        assertEquals(line.text.length - 5, line.arrowStart)
     }
 
     @Test
     fun `turn fields drop out cleanly when one side is missing`() {
         val noDistance = MiniHudContract.parseHudJson(fullJson(turnDir = "straight", turnDistance = null))!!
-        assertEquals("↑ | 12:48 도착 · 35분 남음 · 26km · 0km/h", MiniHudContract.formatLine("12:01", noDistance, labels).text)
+        val straight = MiniHudContract.formatLine("12:01", noDistance, labels)
+        assertEquals("12:48 도착 · 35분 남음 · 26km | ↑", straight.text)
+        assertEquals("↑", straight.text.substring(straight.arrowStart, straight.arrowEnd))
+        assertEquals(straight.text.length - 1, straight.arrowStart)
 
         val noDirection = MiniHudContract.parseHudJson(fullJson(turnDir = null, turnDistance = "120m"))!!
         val line = MiniHudContract.formatLine("12:01", noDirection, labels)
-        assertEquals("120m | 12:48 도착 · 35분 남음 · 26km · 0km/h", line.text)
-        assertEquals(0, line.arrowEnd)
+        assertEquals("12:48 도착 · 35분 남음 · 26km | 120m", line.text)
+        assertEquals(-1, line.arrowStart)
+        assertEquals(-1, line.arrowEnd)
     }
 
     @Test
     fun `no arrow range when there is no turn`() {
         val v7 = MiniHudContract.parseHudJson(v7Json())!!
         val line = MiniHudContract.formatLine("12:01", v7, labels)
-        assertEquals(0, line.arrowEnd)
+        assertEquals(-1, line.arrowStart)
+        assertEquals(-1, line.arrowEnd)
         assertEquals("도착", line.text.substring(line.arrivalStart, line.arrivalEnd))
     }
 
@@ -209,7 +262,8 @@ class MiniHudContractTest {
         assertEquals("12:01", MiniHudContract.formatLine("12:01", null, labels).text)
         val clockOnly = MiniHudContract.formatLine("12:01", null, labels)
         assertEquals(-1, clockOnly.arrivalStart)
-        assertEquals(0, clockOnly.arrowEnd)
+        assertEquals(-1, clockOnly.arrowStart)
+        assertEquals(-1, clockOnly.minutesWordStart)
 
         // active but every field null: nothing to append, so the clock stays.
         val empty = HudSnapshot(true, null, null, null, null, now)
@@ -220,20 +274,33 @@ class MiniHudContractTest {
     fun `null fields are omitted from the line`() {
         val etaOnly = HudSnapshot(true, "12:48", null, null, null, now)
         assertEquals("12:48 도착", MiniHudContract.formatDetails(etaOnly, labels))
+        assertEquals(-1, MiniHudContract.formatLine("12:01", etaOnly, labels).minutesWordStart)
 
         val noEta = HudSnapshot(true, null, 35, "26km", null, now)
         assertEquals("35분 남음 · 26km", MiniHudContract.formatDetails(noEta, labels))
+        val noEtaLine = MiniHudContract.formatLine("12:01", noEta, labels)
+        assertEquals(-1, noEtaLine.arrivalStart)
+        assertEquals("남음", noEtaLine.text.substring(noEtaLine.minutesWordStart, noEtaLine.minutesWordEnd))
 
         val etaAndSpeed = HudSnapshot(true, "12:48", null, null, 0, now)
-        assertEquals("12:48 도착 · 0km/h", MiniHudContract.formatDetails(etaAndSpeed, labels))
+        assertEquals("12:48 도착", MiniHudContract.formatDetails(etaAndSpeed, labels))
 
         val distanceOnly = HudSnapshot(true, null, null, "26km", null, now)
         assertEquals("26km", MiniHudContract.formatDetails(distanceOnly, labels))
         assertEquals("26km", MiniHudContract.formatLine("12:01", distanceOnly, labels).text)
 
-        // A speed of 0 still shows (it is the real speed while stopped).
+        // A real speed value is parsed but never shown.
         val speedZero = HudSnapshot(true, "12:48", 35, "26km", 0, now)
-        assertTrue(MiniHudContract.formatDetails(speedZero, labels)!!.endsWith("0km/h"))
+        assertEquals("12:48 도착 · 35분 남음 · 26km", MiniHudContract.formatDetails(speedZero, labels))
+        assertFalse(MiniHudContract.formatDetails(speedZero, labels)!!.contains("km/h"))
+    }
+
+    @Test
+    fun `the pinned top is the stable status bar inset plus the margin`() {
+        // Same inset (ignoring visibility) — same y — whether or not a heads-up is showing.
+        assertEquals(50, MiniHudContract.pinnedTop(48, 2))
+        assertEquals(2, MiniHudContract.pinnedTop(0, 2))
+        assertEquals(0, MiniHudContract.pinnedTop(-10, -1))
     }
 
     // --- freshness -------------------------------------------------------------------------------
