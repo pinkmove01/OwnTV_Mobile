@@ -46,6 +46,7 @@
 1	mime	app/src/main/java/tv/own/owntv/mobile/cast/CastRequest.kt	video/webm
 1	mime	app/src/main/java/tv/own/owntv/mobile/cast/CastRequest.kt	video/x-matroska
 1	technical	app/src/main/java/tv/own/owntv/mobile/hud/MiniHudAodActivity.kt	HH:mm
+1	technical	app/src/main/java/tv/own/owntv/mobile/hud/MiniHudAodActivity.kt	￼
 3	empty	app/src/main/java/tv/own/owntv/mobile/hud/MiniHudContract.kt	\0
 1	uri	app/src/main/java/tv/own/owntv/mobile/hud/MiniHudContract.kt	/hud
 1	technical	app/src/main/java/tv/own/owntv/mobile/hud/MiniHudContract.kt	0.0.0.0

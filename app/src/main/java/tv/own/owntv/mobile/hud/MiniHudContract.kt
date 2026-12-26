@@ -81,6 +81,36 @@ data class AodDisplay(
     val rows: List<AodRow>,
 )
 
+/**
+ * Custom 버전30: one line of the AOD screen's passenger guide — the numbered instructions at the
+ * bottom-left and the physical button hints at the bottom-right. [yellowStart]..[yellowEnd] (end
+ * exclusive) is the part painted yellow (#FACC15): the parenthetical `(...)`, parentheses included;
+ * everything else stays soft white (#C8C8C8). -1 / -1 means no yellow part on that line.
+ *
+ * [iconAfter] is the character index right after which the inline home icon (⌂, the bottom tab
+ * bar's Home glyph in `#C8C8C8`) is drawn — after `홈` on guide line 3; -1 means no icon on that
+ * line. It counts characters of [text] with the icon not yet inserted.
+ */
+data class AodGuideLine(
+    val text: String,
+    val yellowStart: Int = -1,
+    val yellowEnd: Int = -1,
+    val iconAfter: Int = -1,
+)
+
+/**
+ * Custom 버전30: everything the AOD screen shows besides the huge navigation rows — the top
+ * `안전운전 하겠습니다.` header, the three passenger guide lines (bottom-left), the two physical
+ * button hints (bottom-right) and the camera sticker notice (bottom-centre, all yellow).
+ */
+data class AodGuide(
+    val header: String,
+    val lines: List<AodGuideLine>,
+    val powerHint: AodGuideLine,
+    val volumeHint: AodGuideLine,
+    val cameraNotice: String,
+)
+
 /** One default-route (or other) gateway candidate, flattened from LinkProperties.RouteInfo for testing. */
 data class GatewayCandidate(
     val address: String?,
@@ -420,6 +450,66 @@ object MiniHudContract {
 
         if (rows.isEmpty()) return AodDisplay(false, emptyList())
         return AodDisplay(true, rows)
+    }
+
+    // --- Custom 버전30: the passenger guide and physical button hints ---------------------------
+
+    /**
+     * Custom 버전30: the minutes the guide line 3 promises — `(N분 후 내비 화면으로 돌아갑니다)`.
+     * When 자동 AOD 전환 is on it is the owner's configured minutes (`1분 / 2분 / 3분 / 5분`), so the
+     * screen always tells the passenger the truth; with it off (`꺼짐`, 0) the guide falls back to
+     * the sample's **2분** ([AOD_GUIDE_FALLBACK_MINUTES]).
+     */
+    const val AOD_GUIDE_FALLBACK_MINUTES = 2
+
+    /** Custom 버전30: the return-time minutes shown in guide line 3 — configured minutes when > 0, else 2. */
+    fun aodGuideMinutes(aodAutoMinutes: Int): Int =
+        if (aodAutoMinutes > 0) aodAutoMinutes else AOD_GUIDE_FALLBACK_MINUTES
+
+    /**
+     * Custom 버전30: the yellow range of [text] — the last parenthetical `(...)`, both parentheses
+     * included; null when there is none. The owner's rule: "괄호안 노란색" — yellow strictly inside
+     * the parentheses.
+     */
+    fun aodYellowParenRange(text: String): IntRange? {
+        val close = text.lastIndexOf(')')
+        if (close < 0) return null
+        val open = text.lastIndexOf('(', close)
+        if (open < 0) return null
+        return open..close
+    }
+
+    /**
+     * Custom 버전30: build the AOD passenger guide from already-resolved text (Compose passes
+     * `stringResource(...)`), marking each parenthetical yellow. `line3` carries the minutes from
+     * [aodGuideMinutes] already formatted in. [homeWord] is the word naming the Home tab (`홈`): the
+     * home icon sits right after its first occurrence on line 3 (blank or missing → no icon).
+     */
+    fun formatAodGuide(
+        header: String,
+        line1: String,
+        line2: String,
+        line3: String,
+        powerHint: String,
+        volumeHint: String,
+        cameraNotice: String,
+        homeWord: String,
+    ): AodGuide {
+        fun line(text: String): AodGuideLine {
+            val range = aodYellowParenRange(text)
+            return if (range == null) AodGuideLine(text) else AodGuideLine(text, range.first, range.last + 1)
+        }
+        val third = line(line3).let { base ->
+            val at = if (homeWord.isBlank()) -1 else line3.indexOf(homeWord)
+            if (at < 0) base else base.copy(iconAfter = at + homeWord.length)
+        }
+        return AodGuide(
+            header = header,
+            lines = listOf(line(line1), line(line2), third),
+            powerHint = line(powerHint),
+            volumeHint = line(volumeHint),
+            cameraNotice = cameraNotice,
+        )
     }
 
     /**

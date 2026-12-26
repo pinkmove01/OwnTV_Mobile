@@ -12,6 +12,8 @@ import org.junit.Test
  * Custom 버전29: the auto-AOD choices now include 2분 (default 3분) and playback holds the auto-AOD
  * back — a playing/buffering engine or an open player screen stops it however long the wait, and
  * the idle timer starts its full window over the moment playback ends.
+ * Custom 버전30: the passenger guide — header, three numbered lines, physical button hints and the
+ * camera notice — with every parenthetical yellow and the return minutes following 자동 AOD 전환.
  */
 class MiniHudAodContractTest {
 
@@ -273,5 +275,160 @@ class MiniHudAodContractTest {
         // Ticks after playback ends do not move the anchor on their own.
         assertEquals(anchor, MiniHudContract.nextAodIdleAnchor(anchor, playbackEnd + 30_000L, playbackActive = false))
         assertEquals(30_000L, MiniHudContract.aodIdleMs(playbackEnd + 30_000L, anchor, playbackActive = false))
+    }
+
+    // --- Custom 버전30: the passenger guide, physical button hints and camera notice ----------
+
+    private fun guide(
+        autoMinutes: Int = 2,
+        line3Template: String = "3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 (%1\$d분 후 내비 화면으로 돌아갑니다)",
+        homeWord: String = "홈",
+    ): AodGuide = MiniHudContract.formatAodGuide(
+        header = "안전운전 하겠습니다.",
+        line1 = "1. 화면을 터치하면 바로 피클티비가 열립니다.",
+        line2 = "2. 원하시는 영상 맘편히 사용하세요. (무료)",
+        line3 = String.format(line3Template, MiniHudContract.aodGuideMinutes(autoMinutes)),
+        powerHint = "우측 측면 버튼 (전원)",
+        volumeHint = "우측 아래 버튼 2개 (볼륨 업·다운)",
+        cameraNotice = "카메라는 스티커로 가렸습니다. 만지지 마세요^^",
+        homeWord = homeWord,
+    )
+
+    private fun AodGuideLine.yellowText(): String =
+        if (yellowStart >= 0 && yellowEnd > yellowStart) text.substring(yellowStart, yellowEnd) else ""
+
+    /** What the AOD screen draws for this line: the home icon is inserted at [AodGuideLine.iconAfter]. */
+    private fun AodGuideLine.renderedText(): String =
+        if (iconAfter in 0..text.length) text.substring(0, iconAfter) + "⌂" + text.substring(iconAfter) else text
+
+    @Test
+    fun `the v30 guide carries the exact passenger-facing wording`() {
+        val g = guide(autoMinutes = 2)
+        assertEquals("안전운전 하겠습니다.", g.header)
+        assertFalse(g.header.contains("태블릿 사용법"))
+        assertEquals(
+            listOf(
+                "1. 화면을 터치하면 바로 피클티비가 열립니다.",
+                "2. 원하시는 영상 맘편히 사용하세요. (무료)",
+                "3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 (2분 후 내비 화면으로 돌아갑니다)",
+            ),
+            g.lines.map { it.text },
+        )
+        assertEquals("우측 측면 버튼 (전원)", g.powerHint.text)
+        assertEquals("우측 아래 버튼 2개 (볼륨 업·다운)", g.volumeHint.text)
+        assertEquals("카메라는 스티커로 가렸습니다. 만지지 마세요^^", g.cameraNotice)
+    }
+
+    @Test
+    fun `line 3 puts the home icon inline right after 홈 and nowhere else`() {
+        val g = guide(autoMinutes = 2)
+        val line3 = g.lines[2]
+        assertTrue(line3.iconAfter in 1..line3.text.length - 1)
+        assertEquals("홈", line3.text.substring(line3.iconAfter - 1, line3.iconAfter))
+        assertTrue(line3.text.substring(0, line3.iconAfter).endsWith("원치 않으시면 홈"))
+        assertTrue(line3.text.substring(line3.iconAfter).startsWith(" 아이콘을 누르세요 "))
+        assertEquals(
+            "3. 영상 시청 중 원치 않으시면 홈⌂ 아이콘을 누르세요 (2분 후 내비 화면으로 돌아갑니다)",
+            line3.renderedText(),
+        )
+        // Only line 3 carries the icon; line 1, line 2 and the button hints never do.
+        assertEquals(-1, g.lines[0].iconAfter)
+        assertEquals(-1, g.lines[1].iconAfter)
+        assertEquals(-1, g.powerHint.iconAfter)
+        assertEquals(-1, g.volumeHint.iconAfter)
+        // The icon sits before the yellow parenthetical, so the yellow range is untouched by it.
+        assertTrue(line3.yellowStart > line3.iconAfter)
+        assertEquals("(2분 후 내비 화면으로 돌아갑니다)", line3.yellowText())
+        // The icon does not count inside the text's own indices: the yellow range is still in-bounds.
+        assertTrue(line3.yellowEnd <= line3.text.length)
+        assertEquals('(', line3.text[line3.yellowStart])
+        assertEquals(')', line3.text[line3.yellowEnd - 1])
+    }
+
+    @Test
+    fun `no home icon is placed when the home word is absent or blank`() {
+        assertEquals(-1, guide(homeWord = "").lines[2].iconAfter)
+        assertEquals(-1, guide(homeWord = "없는말").lines[2].iconAfter)
+        val noIcon = guide(homeWord = "").lines[2]
+        assertEquals(noIcon.text, noIcon.renderedText())
+    }
+
+    @Test
+    fun `yellow strictly wraps each parenthetical including its parentheses`() {
+        val g = guide(autoMinutes = 2)
+        // Line 1 has no parenthetical → no yellow at all.
+        assertEquals(-1, g.lines[0].yellowStart)
+        assertEquals(-1, g.lines[0].yellowEnd)
+        assertEquals("", g.lines[0].yellowText())
+
+        assertEquals("(무료)", g.lines[1].yellowText())
+        assertEquals("2. 원하시는 영상 맘편히 사용하세요. ", g.lines[1].text.substring(0, g.lines[1].yellowStart))
+        assertEquals(g.lines[1].text.length, g.lines[1].yellowEnd)
+
+        assertEquals("(2분 후 내비 화면으로 돌아갑니다)", g.lines[2].yellowText())
+        assertEquals("3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 ", g.lines[2].text.substring(0, g.lines[2].yellowStart))
+        assertEquals(g.lines[2].text.length, g.lines[2].yellowEnd)
+
+        assertEquals("(전원)", g.powerHint.yellowText())
+        assertEquals("우측 측면 버튼 ", g.powerHint.text.substring(0, g.powerHint.yellowStart))
+        assertEquals(g.powerHint.text.length, g.powerHint.yellowEnd)
+
+        assertEquals("(볼륨 업·다운)", g.volumeHint.yellowText())
+        assertEquals("우측 아래 버튼 2개 ", g.volumeHint.text.substring(0, g.volumeHint.yellowStart))
+        assertEquals(g.volumeHint.text.length, g.volumeHint.yellowEnd)
+
+        // Every yellow range stays inside its line and starts on `(` and ends on `)`.
+        for (line in g.lines + listOf(g.powerHint, g.volumeHint)) {
+            if (line.yellowStart >= 0) {
+                assertTrue(line.yellowEnd > line.yellowStart)
+                assertTrue(line.yellowEnd <= line.text.length)
+                assertEquals('(', line.text[line.yellowStart])
+                assertEquals(')', line.text[line.yellowEnd - 1])
+            }
+        }
+    }
+
+    @Test
+    fun `the yellow range helper finds the last parenthetical or nothing`() {
+        assertEquals(null, MiniHudContract.aodYellowParenRange("괄호 없음"))
+        assertEquals(null, MiniHudContract.aodYellowParenRange("("))
+        assertEquals(null, MiniHudContract.aodYellowParenRange(")"))
+        assertEquals(2..4, MiniHudContract.aodYellowParenRange("가 (나)"))
+        val text = "앞 (하나) (둘)"
+        val range = MiniHudContract.aodYellowParenRange(text)!!
+        assertEquals("(둘)", text.substring(range.first, range.last + 1))
+    }
+
+    @Test
+    fun `guide minutes follow the configured auto AOD minutes and fall back to 2 when off`() {
+        assertEquals(2, MiniHudContract.AOD_GUIDE_FALLBACK_MINUTES)
+        assertEquals(2, MiniHudContract.aodGuideMinutes(0))
+        assertEquals(2, MiniHudContract.aodGuideMinutes(-1))
+        assertEquals(1, MiniHudContract.aodGuideMinutes(1))
+        assertEquals(2, MiniHudContract.aodGuideMinutes(2))
+        assertEquals(3, MiniHudContract.aodGuideMinutes(3))
+        assertEquals(5, MiniHudContract.aodGuideMinutes(5))
+        // Every configured choice maps onto the same number the AOD screen promises the passenger.
+        for (choice in MiniHudContract.AOD_AUTO_MINUTE_CHOICES) {
+            val shown = MiniHudContract.aodGuideMinutes(choice)
+            if (choice > 0) assertEquals(choice, shown) else assertEquals(2, shown)
+        }
+    }
+
+    @Test
+    fun `when off the guide still shows the 2 minute sample but follows a picked setting`() {
+        val off = guide(autoMinutes = 0)
+        assertEquals("3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 (2분 후 내비 화면으로 돌아갑니다)", off.lines[2].text)
+        assertEquals("(2분 후 내비 화면으로 돌아갑니다)", off.lines[2].yellowText())
+
+        val defaultThree = guide(autoMinutes = MiniHudContract.AOD_AUTO_DEFAULT_MINUTES)
+        assertEquals("3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 (3분 후 내비 화면으로 돌아갑니다)", defaultThree.lines[2].text)
+        assertEquals("(3분 후 내비 화면으로 돌아갑니다)", defaultThree.lines[2].yellowText())
+
+        val five = guide(autoMinutes = 5)
+        assertEquals("(5분 후 내비 화면으로 돌아갑니다)", five.lines[2].yellowText())
+        assertEquals("3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 ", five.lines[2].text.substring(0, five.lines[2].yellowStart))
+        // The home icon stays right after 홈 whatever the minutes are.
+        assertEquals("3. 영상 시청 중 원치 않으시면 홈⌂ 아이콘을 누르세요 (5분 후 내비 화면으로 돌아갑니다)", five.lines[2].renderedText())
     }
 }
