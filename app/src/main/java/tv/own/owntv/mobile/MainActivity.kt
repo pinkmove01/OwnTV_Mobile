@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import tv.own.owntv.core.i18n.AppLocale
@@ -97,6 +98,9 @@ open class MainActivity : FragmentActivity() {
     /** Set when *this* class dropped the picture on the way off screen, so returning restores it —
      *  and a sound-only mode the user chose themselves is left exactly as they left it. */
     private var droppedVideoForBackground = false
+
+    /** Custom 버전28: the last moment the user touched or typed in this activity (auto AOD timer). */
+    private var lastUserInteractionMs = System.currentTimeMillis()
 
     /** Set the moment the floating window opens, and cleared by whichever comes first: coming back to
      *  full screen, or the window being closed — see [onPictureInPictureModeChanged]. */
@@ -185,6 +189,23 @@ open class MainActivity : FragmentActivity() {
         lifecycleScope.launch { settings.backgroundPlayback.collect { backgroundPlayback = it } }
         lifecycleScope.launch { settings.audioOnScreenOff.collect { audioOnScreenOff = it } }
         keepScreenOnWhileThereIsAPicture()
+        // Custom 버전28: 일정 시간 조작 없을 때 자동 AOD 전환 (default 꺼짐). The setting is read every
+        // tick, so turning it on or off in 미니 HUD 설정 applies without restarting the app.
+        lastUserInteractionMs = System.currentTimeMillis()
+        lifecycleScope.launch {
+            val aodStore = tv.own.owntv.mobile.hud.MiniHudStore.get(this@MainActivity)
+            while (isActive) {
+                kotlinx.coroutines.delay(AOD_IDLE_CHECK_MS)
+                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) continue
+                val idle = System.currentTimeMillis() - lastUserInteractionMs
+                if (tv.own.owntv.mobile.hud.MiniHudContract.shouldEnterAod(aodStore.aodAutoMinutes.value, idle)) {
+                    lastUserInteractionMs = System.currentTimeMillis()
+                    runCatching {
+                        startActivity(Intent(this@MainActivity, tv.own.owntv.mobile.hud.MiniHudAodActivity::class.java))
+                    }
+                }
+            }
+        }
         // Before the first frame, so a phone whose lock points sideways never draws the app sideways.
         if (!pip.playerOnScreen.value) {
             requestedOrientation = tv.own.owntv.mobile.ui.player.ScreenOrientation.browse(this)
@@ -443,6 +464,14 @@ open class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         wasInPipWindow = false
+        // Custom 버전28: back from the AOD screen (or any pause) — the auto AOD timer starts over.
+        lastUserInteractionMs = System.currentTimeMillis()
+    }
+
+    /** Custom 버전28: every touch or key press in the app resets the auto AOD idle timer. */
+    override fun onUserInteraction() {
+        lastUserInteractionMs = System.currentTimeMillis()
+        super.onUserInteraction()
     }
 
     override fun onStart() {
@@ -600,5 +629,8 @@ open class MainActivity : FragmentActivity() {
          */
         private const val MIN_PIP_ASPECT = 0.43f
         private const val MAX_PIP_ASPECT = 2.35f
+
+        /** Custom 버전28: how often the idle monitor checks the auto AOD timeout (5 s). */
+        private const val AOD_IDLE_CHECK_MS = 5_000L
     }
 }

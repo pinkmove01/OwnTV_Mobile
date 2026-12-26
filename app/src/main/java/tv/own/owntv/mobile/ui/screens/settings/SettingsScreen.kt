@@ -239,6 +239,9 @@ private val LEAF_ROWS: List<Pair<SettingsLeaf, Int>> = listOf(
     SettingsLeaf.HUD to R.string.settings_hud_always,
     SettingsLeaf.HUD to R.string.settings_hud_hide_idle,
     SettingsLeaf.HUD to R.string.settings_hud_server,
+    // Custom 버전28: the fullscreen AOD navi screen and its auto switch.
+    SettingsLeaf.HUD to R.string.settings_hud_aod_button,
+    SettingsLeaf.HUD to R.string.settings_hud_aod_auto,
 )
 
 /** Quick: the pinned rows, in the pinned order, each drawn as it is on its own page. */

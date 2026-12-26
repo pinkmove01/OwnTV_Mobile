@@ -69,6 +69,8 @@ class MiniHudOverlayService : Service() {
     private var hudView: TextView? = null
     private var lastText: String = ""
     private var activeStyle: Boolean? = null
+    /** Custom 버전28: true while the fullscreen AOD navi screen is in front — the pill hides itself. */
+    private var aodShowing = false
     private val clockFormat = SimpleDateFormat(CLOCK_PATTERN, Locale.getDefault())
     private val stabilizer = MiniHudStabilizer()
 
@@ -87,6 +89,19 @@ class MiniHudOverlayService : Service() {
         }
         scope.launch {
             store.enabled.collect { enabled -> if (!enabled) stopSelf() }
+        }
+        // Custom 버전28: the AOD screen shows the same route fullscreen; the pill steps aside until
+        // it is closed, then comes straight back with its last line (the next poll repaints it).
+        scope.launch {
+            MiniHudAodState.showing.collect { showing ->
+                aodShowing = showing
+                val view = hudView ?: return@collect
+                if (showing) {
+                    if (view.visibility != View.GONE) view.visibility = View.GONE
+                } else if (lastText.isNotEmpty() && (activeStyle == true || !store.hideIdleClock.value)) {
+                    if (view.visibility != View.VISIBLE) view.visibility = View.VISIBLE
+                }
+            }
         }
         scope.launch { pollLoop() }
     }
@@ -250,6 +265,11 @@ class MiniHudOverlayService : Service() {
         val now = System.currentTimeMillis()
         val shown = stabilizer.onPoll(snapshot, now)
         val active = shown?.active == true
+        // Custom 버전28: no duplicate pill while the fullscreen AOD screen is showing.
+        if (aodShowing) {
+            if (view.visibility != View.GONE) view.visibility = View.GONE
+            return
+        }
         if (!active && store.hideIdleClock.value) {
             if (view.visibility != View.GONE) view.visibility = View.GONE
             return

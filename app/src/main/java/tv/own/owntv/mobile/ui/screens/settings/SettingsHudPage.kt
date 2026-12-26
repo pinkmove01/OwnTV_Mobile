@@ -24,11 +24,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tv.own.owntv.mobile.R
+import tv.own.owntv.mobile.hud.MiniHudAodActivity
+import tv.own.owntv.mobile.hud.MiniHudContract
 import tv.own.owntv.mobile.hud.MiniHudNetwork
 import tv.own.owntv.mobile.hud.MiniHudOverlayService
 import tv.own.owntv.mobile.hud.MiniHudStore
+import tv.own.owntv.mobile.ui.components.MobileBottomSheet
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
+import tv.own.owntv.mobile.ui.stage.StageChevron
+import tv.own.owntv.mobile.ui.stage.StageMenuItem
+import tv.own.owntv.mobile.ui.stage.StageRowValue
+import tv.own.owntv.mobile.ui.stage.StageSettingRow
 import tv.own.owntv.mobile.ui.stage.StageTextRow
 import tv.own.owntv.mobile.ui.stage.stageText
 
@@ -45,6 +52,8 @@ fun SettingsHudPage(modifier: Modifier = Modifier) {
     val enabled by store.enabled.collectAsStateWithLifecycle()
     val hideIdle by store.hideIdleClock.collectAsStateWithLifecycle()
     val serverHost by store.serverHost.collectAsStateWithLifecycle()
+    val aodAuto by store.aodAutoMinutes.collectAsStateWithLifecycle()
+    var showAodSheet by remember { mutableStateOf(false) }
     var granted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var awaitingPermission by remember { mutableStateOf(false) }
 
@@ -77,6 +86,25 @@ fun SettingsHudPage(modifier: Modifier = Modifier) {
 
     SettingsStagePage(modifier) {
         item(key = "note") { PageNote(stringResource(R.string.settings_hud_description)) }
+        // Custom 버전28: the fullscreen black AOD navi screen, and the optional idle auto switch.
+        item(key = "aod") {
+            StageSettingRow(
+                title = stringResource(R.string.settings_hud_aod_button),
+                subtitle = stringResource(R.string.settings_hud_aod_button_line),
+                icon = MobileIcons.Bedtime,
+                onClick = {
+                    runCatching { context.startActivity(Intent(context, MiniHudAodActivity::class.java)) }
+                },
+            )
+        }
+        item(key = "aod_auto") {
+            StageSettingRow(
+                title = stringResource(R.string.settings_hud_aod_auto),
+                subtitle = stringResource(R.string.settings_hud_aod_auto_line),
+                icon = MobileIcons.Schedule,
+                onClick = { showAodSheet = true },
+            ) { StageRowValue(aodAutoLabel(aodAuto), StageChevron.DOWN) }
+        }
         item(key = "always") {
             SettingItemRow(
                 switchItem(
@@ -140,7 +168,32 @@ fun SettingsHudPage(modifier: Modifier = Modifier) {
             }
         }
     }
+
+    // Custom 버전28: 꺼짐 / 1분 / 3분 / 5분 for the auto AOD switch.
+    if (showAodSheet) {
+        MobileBottomSheet(
+            onDismissRequest = { showAodSheet = false },
+            title = stringResource(R.string.settings_hud_aod_auto),
+        ) {
+            MiniHudContract.AOD_AUTO_MINUTE_CHOICES.forEach { minutes ->
+                StageMenuItem(
+                    label = aodAutoLabel(minutes),
+                    onClick = {
+                        store.setAodAutoMinutes(minutes)
+                        showAodSheet = false
+                    },
+                    checked = aodAuto == minutes,
+                )
+            }
+        }
+    }
 }
+
+/** `꺼짐`, `1분`, `3분`, `5분` — the label of one 자동 AOD 전환 choice. */
+@Composable
+private fun aodAutoLabel(minutes: Int): String =
+    if (minutes <= 0) stringResource(R.string.settings_hud_aod_auto_off)
+    else stringResource(R.string.settings_hud_aod_auto_minutes, minutes)
 
 /** Opens this app's `다른 앱 위에 표시` (SYSTEM_ALERT_WINDOW) screen, with a fallback to app details. */
 private fun openOverlayPermission(context: Context) {

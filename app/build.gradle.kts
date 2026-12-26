@@ -51,13 +51,13 @@ android {
         minSdk = 26
         targetSdk = 36
         // This fork's custom APK carries a Korean-build version code above the upstream dev build
-        // (99999) and the earlier custom builds (버전01–버전26: 100001–100026), so it installs straight
-        // over the previous custom APK without uninstalling. 버전27 continues the 피클티비 line: plain
-        // versionName "27" pairs with core's `버전 %1$s` label so About reads `버전 27`
-        // (never `버전 버전27`). CI's dev VERSION_NAME/VERSION_CODE (99.99.99 / 99999) are
-        // intentionally not used here: the workflow still runs, but the APK reports 27 (100027).
-        versionCode = 100027
-        versionName = "27"
+        // (99999) and the earlier custom builds (버전01–버전27: 100001–100027), so it installs straight
+        // over the previous custom APK without uninstalling. 버전28 continues the 피클티비 line: plain
+        // versionName "28" pairs with core's `버전 %1$s` label so About reads `버전 28`
+        // (never `버전 버전28`). CI's dev VERSION_NAME/VERSION_CODE (99.99.99 / 99999) are
+        // intentionally not used here: the workflow still runs, but the APK reports 28 (100028).
+        versionCode = 100028
+        versionName = "28"
 
         // The three switches core reads through CoreBuildInfo. Same resolution order as the TV app:
         // env var (CI) > Gradle property > the out-of-repo properties file.

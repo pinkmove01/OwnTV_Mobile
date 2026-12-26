@@ -398,6 +398,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- Custom 버전28: the fullscreen AOD (always-on display style) navi screen — pure black,
+             dimmed backlight, the DroidPod route in huge centred text. Opened from 미니 HUD 설정
+             (AOD 대기 화면 켜기) or by the optional idle auto switch; a tap finishes it. -->
+        <activity
+            android:name=".hud.MiniHudAodActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.OwnTVMobile.Aod" />
+
     </application>
 
 </manifest>

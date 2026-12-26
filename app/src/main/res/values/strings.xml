@@ -113,4 +113,13 @@
     <string name="settings_hud_channel_name" tools:ignore="MissingTranslation">미니 HUD</string>
     <string name="settings_hud_notification_title" tools:ignore="MissingTranslation">미니 HUD 표시 중</string>
     <string name="settings_hud_notification_text" tools:ignore="MissingTranslation">화면 오른쪽 위에 시계와 운행 정보를 표시합니다.</string>
+
+    <!-- Custom 버전28: Settings › App › 미니 HUD — the fullscreen black AOD navi screen and the
+         optional auto switch after a period without touch. Korean-only on purpose. -->
+    <string name="settings_hud_aod_button" tools:ignore="MissingTranslation">AOD 대기 화면 켜기</string>
+    <string name="settings_hud_aod_button_line" tools:ignore="MissingTranslation">검은 화면에 큰 내비 정보(도착 시각·남은 시간·거리·방향)만 띄웁니다. 화면을 한 번 톡 누르면 피클티비로 돌아옵니다.</string>
+    <string name="settings_hud_aod_auto" tools:ignore="MissingTranslation">일정 시간 조작 없을 때 자동 AOD 전환</string>
+    <string name="settings_hud_aod_auto_line" tools:ignore="MissingTranslation">피클티비를 누르지 않고 지정한 시간이 지나면 AOD 대기 화면으로 넘어갑니다. 기본은 꺼짐입니다.</string>
+    <string name="settings_hud_aod_auto_off" tools:ignore="MissingTranslation">꺼짐</string>
+    <string name="settings_hud_aod_auto_minutes" tools:ignore="MissingTranslation">%1$d분</string>
 </resources>

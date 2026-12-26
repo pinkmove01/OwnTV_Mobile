@@ -60,6 +60,27 @@ data class HudLine(
     val minutesWordEnd: Int = -1,
 )
 
+/**
+ * Custom 버전28: one big row of the fullscreen AOD screen — [text] plus the character range the
+ * screen paints bright green (#4ADE80), exactly like the mini HUD pill: `도착`, the trailing `남음`
+ * word, and the turn arrow glyph. -1 / -1 means no green part in that row.
+ */
+data class AodRow(
+    val text: String,
+    val greenStart: Int = -1,
+    val greenEnd: Int = -1,
+)
+
+/**
+ * Custom 버전28: what the AOD screen draws. While navigating ([active]) [rows] holds up to three
+ * centred rows, biggest first: `14:14 도착`, `23분 남음 · 10km`, `↱ 43m`. Idle (or a route with no
+ * field to show) is [active] false with no rows — the screen then shows the large dimmed clock.
+ */
+data class AodDisplay(
+    val active: Boolean,
+    val rows: List<AodRow>,
+)
+
 /** One default-route (or other) gateway candidate, flattened from LinkProperties.RouteInfo for testing. */
 data class GatewayCandidate(
     val address: String?,
@@ -277,6 +298,89 @@ object MiniHudContract {
             minutesWordStart = minutesWordStart,
             minutesWordEnd = minutesWordEnd,
         )
+    }
+
+    // --- Custom 버전28: the fullscreen AOD (always-on display) navi screen ------------------------
+
+    /**
+     * Custom 버전28: the AOD screen's window brightness (`window.attributes.screenBrightness`) —
+     * 8 % keeps the LCD tablet gentle on the eyes at night and saves battery while the screen stays
+     * on (`FLAG_KEEP_SCREEN_ON`). A per-window override, so leaving the screen restores the normal
+     * backlight at once.
+     */
+    const val AOD_WINDOW_BRIGHTNESS = 0.08f
+
+    /** The 자동 AOD 전환 choices, in minutes: `꺼짐 / 1분 / 3분 / 5분`. 0 means off (the default). */
+    val AOD_AUTO_MINUTE_CHOICES = listOf(0, 1, 3, 5)
+
+    /** Default 자동 AOD 전환 = 꺼짐 — nothing interrupts a film by accident. */
+    const val AOD_AUTO_DEFAULT_MINUTES = 0
+
+    /**
+     * Custom 버전28: `일정 시간 조작 없을 때 자동 AOD 전환` in milliseconds. Any non-positive value
+     * (꺼짐, an unknown stored value) is 0 = never.
+     */
+    fun aodAutoTimeoutMs(minutes: Int): Long = if (minutes <= 0) 0L else minutes.toLong() * 60_000L
+
+    /** True when the idle monitor should open the AOD screen: the option is on and [idleMs] elapsed. */
+    fun shouldEnterAod(autoMinutes: Int, idleMs: Long): Boolean {
+        val timeout = aodAutoTimeoutMs(autoMinutes)
+        return timeout > 0L && idleMs >= timeout
+    }
+
+    /**
+     * Custom 버전28: the AOD screen's rows — the same DroidPod v8 facts and colour convention as
+     * [formatLine], laid out for reading from across the car at night:
+     *  1. `14:14 도착` — `도착` green, the time white.
+     *  2. `23분 남음 · 10km` — `남음` green; missing parts drop out, never a dangling separator.
+     *  3. `↱ 43m` — the arrow glyph green, the distance white (omitted without turn info).
+     * Idle, null, or an active route with nothing to show → inactive with no rows (idle clock).
+     */
+    fun formatAod(snapshot: HudSnapshot?, labels: HudLabels): AodDisplay {
+        if (snapshot == null || !snapshot.active) return AodDisplay(false, emptyList())
+        val rows = ArrayList<AodRow>(3)
+
+        snapshot.eta?.let { eta ->
+            val text = eta + labels.arrivalSuffix
+            val word = labels.arrivalSuffix.trim()
+            val at = if (word.isEmpty()) -1 else text.indexOf(word, eta.length)
+            rows.add(if (at >= 0) AodRow(text, at, at + word.length) else AodRow(text))
+        }
+
+        val detail = StringBuilder()
+        var minutesWordStart = -1
+        var minutesWordEnd = -1
+        snapshot.remainingMin?.let { min ->
+            val partStart = detail.length
+            val suffix = labels.minutesSuffix
+            detail.append(min).append(suffix)
+            // The trailing word of `분 남음` (i.e. `남음`) is the green part, as on the pill.
+            val trimmed = suffix.trimEnd()
+            val word = trimmed.substringAfterLast(' ', "").trim()
+            if (word.isNotEmpty()) {
+                val end = partStart + min.toString().length + trimmed.length
+                val start = end - word.length
+                if (start >= partStart && end <= detail.length) {
+                    minutesWordStart = start
+                    minutesWordEnd = end
+                }
+            }
+        }
+        snapshot.remainingDistance?.let { distance ->
+            if (detail.isNotEmpty()) detail.append(labels.detailSeparator)
+            detail.append(distance)
+        }
+        if (detail.isNotEmpty()) {
+            rows.add(AodRow(detail.toString(), minutesWordStart, minutesWordEnd))
+        }
+
+        formatTurn(snapshot)?.let { turn ->
+            val arrow = turnArrow(snapshot.turnDir)
+            rows.add(if (arrow != null) AodRow(turn, 0, arrow.length) else AodRow(turn))
+        }
+
+        if (rows.isEmpty()) return AodDisplay(false, emptyList())
+        return AodDisplay(true, rows)
     }
 
     /**

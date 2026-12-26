@@ -29,6 +29,13 @@ class MiniHudStore private constructor(context: Context) {
     /** `HUD 서버 주소 (선택)` — blank means auto-detect the Wi-Fi gateway (공폰 핫스팟). */
     val serverHost: StateFlow<String> = _serverHost.asStateFlow()
 
+    /**
+     * Custom 버전28: `일정 시간 조작 없을 때 자동 AOD 전환` in minutes — one of
+     * [MiniHudContract.AOD_AUTO_MINUTE_CHOICES] (`꺼짐 / 1분 / 3분 / 5분`), default 0 (꺼짐).
+     */
+    private val _aodAutoMinutes = MutableStateFlow(sanitizeAodMinutes(prefs.getInt(KEY_AOD_AUTO_MINUTES, MiniHudContract.AOD_AUTO_DEFAULT_MINUTES)))
+    val aodAutoMinutes: StateFlow<Int> = _aodAutoMinutes.asStateFlow()
+
     fun setEnabled(value: Boolean) {
         if (_enabled.value == value) return
         _enabled.value = value
@@ -48,11 +55,22 @@ class MiniHudStore private constructor(context: Context) {
         prefs.edit().putString(KEY_SERVER_HOST, trimmed).apply()
     }
 
+    fun setAodAutoMinutes(minutes: Int) {
+        val clean = sanitizeAodMinutes(minutes)
+        if (_aodAutoMinutes.value == clean) return
+        _aodAutoMinutes.value = clean
+        prefs.edit().putInt(KEY_AOD_AUTO_MINUTES, clean).apply()
+    }
+
+    private fun sanitizeAodMinutes(value: Int): Int =
+        if (value in MiniHudContract.AOD_AUTO_MINUTE_CHOICES) value else MiniHudContract.AOD_AUTO_DEFAULT_MINUTES
+
     companion object {
         private const val PREFS_NAME = "owntv_mini_hud"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_HIDE_IDLE_CLOCK = "hide_idle_clock"
         private const val KEY_SERVER_HOST = "server_host"
+        private const val KEY_AOD_AUTO_MINUTES = "aod_auto_minutes"
 
         @Volatile
         private var instance: MiniHudStore? = null

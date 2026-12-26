@@ -1,5 +1,6 @@
 package tv.own.owntv.mobile.ui.shell
 
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -655,13 +656,25 @@ private val MobileDestination.navIcon
     get() = if (this == MobileDestination.MORE) MobileIcons.Tiles else icon
 
 /**
- * The page header (`.hdr`): the page's own title (28 / 800) with the top-right [cluster] beside it, and
+ * Custom 버전28: the largest a page's header title may be. On the real tablet photo the `영화` title
+ * (34 sp) towered over the 36 dp top-left icon cluster and sat lower than it; at 22 sp bold on the
+ * cluster's centre line the title matches the height of the icon buttons beside it.
+ */
+internal const val HEADER_TITLE_MAX_SP = 22f
+
+/**
+ * The page header (`.hdr`): the page's own title with the top-right [cluster] beside it, and
  * under it the crumb — "‹ where you came from" on a pushed page, which goes back when tapped (the
  * title names the page, the crumb says where from). Home has no title, only its [heading] once scrolled;
  * a detail page has only the crumb. A title page ([backPill]: a film, a show) has neither — only the
  * cluster over its own backdrop, and the page names itself below. Custom 버전10: the round `<` back pill
  * that used to sit at the top-left of a title page is gone — the bottom bar's [창+화살표 뒤로] button
  * already goes back.
+ *
+ * Custom 버전28: the title is vertically centred on the icon cluster's centre line
+ * ([Alignment.CenterVertically], line height 1.0, no font padding) and capped at
+ * [HEADER_TITLE_MAX_SP] (22 sp), so `영화` / `드라마·예능` / `실시간 TV` line up with the
+ * `• · YouTube · 카카오내비 · N · +` chips instead of standing over them.
  */
 @Composable
 fun StagePageHeader(
@@ -679,6 +692,8 @@ fun StagePageHeader(
     val palette = LocalStagePalette.current
     // Custom 버전19: a phone's page header sits closer to the edges.
     val phone = LocalPhoneUi.current
+    // Custom 버전28: capped to the icon cluster's visual height (see HEADER_TITLE_MAX_SP).
+    val headerTitleSize = titleSize.coerceAtMost(HEADER_TITLE_MAX_SP)
     if (backPill) {
         // Custom 버전10: the round `<` back pill at the top-left of a film's or show's detail page is
         // removed (the bottom bar's [창+화살표 뒤로] button already goes back). Only the cluster stays
@@ -693,7 +708,9 @@ fun StagePageHeader(
     }
     Column(modifier.fillMaxWidth().padding(start = if (phone) 12.dp else 16.dp, end = if (phone) 12.dp else 16.dp, top = if (phone) 8.dp else 12.dp)) {
         Row(
-            verticalAlignment = if (heading != null || backLabel != null) Alignment.CenterVertically else Alignment.Top,
+            // Custom 버전28: the title sits on the icon cluster's centre line on every page
+            // (was Alignment.Top for a place page, which left `영화` hanging below the chips).
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Custom 버전26: the shortcut + Settings cluster moved from the top-right to the
@@ -725,12 +742,16 @@ fun StagePageHeader(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BasicText(
                             title,
-                            style = stageText(titleSize, 800, (-0.6f / 28f).em, lineHeight = 1.05f).copy(color = palette.text),
+                            style = stageText(headerTitleSize, 800, (-0.6f / 28f).em, lineHeight = 1f).copy(
+                                color = palette.text,
+                                // Custom 버전28: no extra top/bottom font padding — the glyph box is
+                                // centred exactly on the cluster's centre line.
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = titleSize.sp, stepSize = 0.5.sp),
-                            // The cluster is 36 dp tall; a one-line title sits on its centre line.
-                            modifier = Modifier.padding(top = 2.dp).weight(1f, fill = false),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = headerTitleSize.sp, stepSize = 0.5.sp),
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (inlineCrumb && crumb != null) PageCrumbRow(crumb, Modifier.weight(1f, fill = false))
                     }
