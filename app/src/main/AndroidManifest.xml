@@ -22,6 +22,13 @@
          this line and the update rows in Settings → App come out together.** -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Custom 버전25: the always-on 미니 HUD. It floats over every app (피클티비, YouTube, the home
+         screen) through SYSTEM_ALERT_WINDOW and is kept alive by a minimal foreground service of the
+         specialUse type; after a reboot or an app update it comes back on its own. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Reading the phone's subtitle folder by path: READ through API 32, All files access from 11. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
@@ -368,6 +375,28 @@
             android:name=".playback.PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Custom 버전25: the top-right 미니 HUD pill (`미니 HUD 항상 표시`). A quiet foreground service
+             that polls DroidPod's /hud endpoint and draws one non-touchable overlay window. -->
+        <service
+            android:name=".hud.MiniHudOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Always-on driving info mini HUD overlay on the tablet screen" />
+        </service>
+
+        <!-- Custom 버전25: bring the HUD back after the tablet reboots or 피클티비 is updated. -->
+        <receiver
+            android:name=".hud.MiniHudBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

@@ -235,6 +235,10 @@ private val LEAF_ROWS: List<Pair<SettingsLeaf, Int>> = listOf(
     SettingsLeaf.SUBTITLE_APPEARANCE to R.string.settings_subtitle_background_transparency,
     SettingsLeaf.PROXY to R.string.settings_use_proxy,
     SettingsLeaf.DNS to R.string.settings_dns_use_custom,
+    // Custom 버전25: the mini HUD page's three rows.
+    SettingsLeaf.HUD to R.string.settings_hud_always,
+    SettingsLeaf.HUD to R.string.settings_hud_hide_idle,
+    SettingsLeaf.HUD to R.string.settings_hud_server,
 )
 
 /** Quick: the pinned rows, in the pinned order, each drawn as it is on its own page. */

@@ -449,6 +449,10 @@ open class MainActivity : FragmentActivity() {
         super.onStart()
         // Custom 버전06: the screen is back. The next screen-off is a fresh request.
         screenOffHandled = false
+        // Custom 버전25: an enabled 미니 HUD runs while the app is in front — the moment Android
+        // allows a foreground service to be started; the overlay service then outlives the app over
+        // every other app. Disabled or permission-less, this stops any leftover instance.
+        runCatching { tv.own.owntv.mobile.hud.MiniHudOverlayService.sync(this) }
         // Back in the foreground: interval refreshes only; core throttles a quick in-and-out.
         lifecycleScope.launch { autoRefresh.check(includeStartup = false) }
         // Not before the relock check is done: what it found sealed must not come back first.

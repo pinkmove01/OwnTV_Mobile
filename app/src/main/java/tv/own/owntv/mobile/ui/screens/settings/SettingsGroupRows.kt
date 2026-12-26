@@ -56,6 +56,7 @@ import tv.own.owntv.core.theme.ThemeMode
 import tv.own.owntv.core.theme.UiZoom
 import tv.own.owntv.core.theme.roles
 import tv.own.owntv.mobile.R
+import tv.own.owntv.mobile.hud.MiniHudStore
 import tv.own.owntv.mobile.ui.components.ColorPickerSheet
 import tv.own.owntv.mobile.ui.components.MobileBottomSheet
 import tv.own.owntv.mobile.ui.components.MobileIcons
@@ -628,11 +629,24 @@ private fun appSections(vm: SettingsViewModel): List<SettingSection> {
 
     val lockVm: tv.own.owntv.mobile.ui.categorylock.SettingsPinViewModel = org.koin.androidx.compose.koinViewModel()
     val settingsLock by lockVm.lock.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val hudStore = remember { MiniHudStore.get(context) }
+    val hudOn by hudStore.enabled.collectAsStateWithLifecycle()
     var channelSheet by remember { mutableStateOf(false) }
     if (channelSheet) {
         StartupChannelSheet(vm, onPick = { picked -> vm.setStartupChannel(picked); channelSheet = false }, onDismiss = { channelSheet = false })
     }
     return listOf(
+        // Custom 버전25: the always-on top-right mini HUD (clock + DroidPod 운행 정보).
+        SettingSection(
+            stringResource(R.string.settings_hud_title),
+            listOf(
+                pageItem(
+                    "tab_HUD", MobileIcons.Now, stringResource(R.string.settings_hud_title), stringResource(R.string.settings_hud_line),
+                    if (hudOn) on else off, SettingsLeaf.HUD.route,
+                ),
+            ),
+        ),
         SettingSection(
             stringResource(R.string.settings_app_group),
             listOf(

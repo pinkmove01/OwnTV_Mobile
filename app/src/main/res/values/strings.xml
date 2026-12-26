@@ -86,4 +86,30 @@
          실시간TV playlist's channels (the rows carrying the 실시간T mark), plus its empty sentence. -->
     <string name="live_tab_realtime" tools:ignore="MissingTranslation">실시간TV</string>
     <string name="live_tab_empty" tools:ignore="MissingTranslation">실시간TV 채널이 없어요</string>
+
+    <!-- Custom build (버전25): Settings › App › 미니 HUD — the always-on top-right overlay on the
+         backseat taxi tablet. The pill shows the clock plus DroidPod v7's 운행 정보 (`10:25 | 10:32 도착
+         · 7분 · 2.4km · 48km/h`), falling back to the clock alone when navigation is off. Korean-only
+         on purpose. -->
+    <string name="settings_hud_title" tools:ignore="MissingTranslation">미니 HUD</string>
+    <string name="settings_hud_line" tools:ignore="MissingTranslation">화면 오른쪽 위에 시계·운행 정보를 항상 표시</string>
+    <string name="settings_hud_description" tools:ignore="MissingTranslation">피클티비·유튜브·홈 화면 등 어떤 앱 위에서도 오른쪽 위 구석에 작은 알약 모양 HUD를 띄웁니다. 공폰 DroidPod의 운행 정보(도착 시각·남은 시간·거리·속도)를 1.5초마다 읽어 시계 옆에 보여 줍니다.</string>
+    <string name="settings_hud_always" tools:ignore="MissingTranslation">미니 HUD 항상 표시</string>
+    <string name="settings_hud_always_line" tools:ignore="MissingTranslation">켜면 ‘다른 앱 위에 표시’ 권한을 확인한 뒤 HUD를 띄웁니다.</string>
+    <string name="settings_hud_hide_idle" tools:ignore="MissingTranslation">대기 중(내비 꺼짐)에는 시계 숨기기</string>
+    <string name="settings_hud_hide_idle_line" tools:ignore="MissingTranslation">내비 운행 정보가 없을 때는 HUD를 아예 감춥니다. 끄면 작은 시계만 남습니다.</string>
+    <string name="settings_hud_server" tools:ignore="MissingTranslation">HUD 서버 주소 (선택)</string>
+    <string name="settings_hud_server_hint" tools:ignore="MissingTranslation">비우면 핫스팟 공폰 자동 감지</string>
+    <string name="settings_hud_server_custom" tools:ignore="MissingTranslation">직접 입력한 주소 사용: %1$s (포트 기본 18480)</string>
+    <string name="settings_hud_server_auto" tools:ignore="MissingTranslation">자동 감지된 주소: %1$s (Wi-Fi 게이트웨이 = 공폰 핫스팟)</string>
+    <string name="settings_hud_server_auto_none" tools:ignore="MissingTranslation">지금은 Wi-Fi 게이트웨이를 찾지 못했습니다. 공폰 핫스팟에 연결되면 자동으로 잡힙니다.</string>
+    <string name="settings_hud_permission_missing" tools:ignore="MissingTranslation">‘다른 앱 위에 표시’ 권한이 없어 HUD가 뜨지 않습니다. 위 스위치를 켜면 권한 화면으로 안내합니다.</string>
+    <string name="settings_hud_eta_suffix" tools:ignore="MissingTranslation"> 도착</string>
+    <string name="settings_hud_min_suffix" tools:ignore="MissingTranslation">분</string>
+    <string name="settings_hud_kmh_suffix" tools:ignore="MissingTranslation">km/h</string>
+    <string name="settings_hud_detail_separator" tools:ignore="MissingTranslation"> · </string>
+    <string name="settings_hud_clock_separator" tools:ignore="MissingTranslation"> | </string>
+    <string name="settings_hud_channel_name" tools:ignore="MissingTranslation">미니 HUD</string>
+    <string name="settings_hud_notification_title" tools:ignore="MissingTranslation">미니 HUD 표시 중</string>
+    <string name="settings_hud_notification_text" tools:ignore="MissingTranslation">화면 오른쪽 위에 시계와 운행 정보를 표시합니다.</string>
 </resources>

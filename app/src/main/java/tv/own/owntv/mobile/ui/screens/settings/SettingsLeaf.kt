@@ -47,6 +47,9 @@ enum class SettingsLeaf(
     PROXY(SettingsGroup.APP, "proxy", R.string.common_proxy),
     DNS(SettingsGroup.APP, "dns", R.string.settings_dns),
 
+    // Custom 버전25: the always-on top-right mini HUD for the backseat taxi tablet.
+    HUD(SettingsGroup.APP, "hud", R.string.settings_hud_title),
+
     // Sports Hub: one page in App, and the pages its rows open.
     SPORTS(SettingsGroup.APP, "sports", R.string.sports_title),
     SPORTS_LEAGUES(SettingsGroup.APP, "sports/leagues", R.string.sports_leagues),
