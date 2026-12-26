@@ -21,12 +21,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +39,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -87,15 +83,24 @@ import java.util.Locale
  *   - centre: the huge navigation rows (unchanged colours) or the idle clock
  *   - a thin `#262626` divider above the bottom guide zone (at 70 % of the height)
  *   - bottom-left: the three numbered guide lines (`#C8C8C8`, every parenthetical `#FACC15`);
- *     line 3 reads `3. 원치 않으시면 홈 ⌂ 아이콘을 누르세요 (...)` with the bottom bar's own home
- *     glyph drawn inline right after `홈`, and its minutes follow the configured 자동 AOD 전환
- *     ([MiniHudContract.aodGuideMinutes], 2분 when it is off)
- *   - bottom-right: `우측 측면 버튼 (전원) →` and `우측 아래 버튼 2개 (볼륨 업·다운)` with a
- *     painted yellow `→` at the right edge and `↓` under it, pointing at the physical buttons
- *   - bottom-centre: `카메라는 스티커로 가렸습니다. 만지지 마세요^^` all `#FACC15`
- *   - bottom-left corner: the tiny dimmed current clock (`#6E6E6E`)
+ *     line 3 reads `3. 영상 시청 중 원치 않으시면 홈 [icon] 아이콘을 누르세요` with the bottom bar's
+ *     own home glyph between `홈` and `아이콘을 누르세요` — a real vector `Icon` inside a `Row`
+ *     with the text split around it (Custom 버전31)
+ *   - bottom-right: `우측 측면 버튼 (전원) →` and, stacked under it, the label `우측 아래 버튼 2개`
+ *     above the all-yellow `(볼륨 업·다운)` with a painted yellow `→` at the right edge and `↓`
+ *     under it, pointing at the physical buttons
+ *   - bottom-centre: `카메라는 스티커로 가렸습니다.` all `#FACC15`
  * The anti-burn-in drift moves only the centre navigation block, so the bottom arrows keep
  * pointing at the tablet's real buttons.
+ *
+ * Custom 버전31 (owner's real-tablet photo `camera-a3069bb6…`): four tiny surgical polishes on the
+ * v30 screen — ① the volume hint's `(볼륨 업·다운)` wrapped onto its own right-aligned yellow line
+ * right under `우측 아래 버튼 2개` and right above the ↓ arrow; ② guide line 3's home icon is now
+ * a plain Compose `Row` + `Icon(MobileIcons.Home)` instead of the v30 inline placeholder
+ * (`InlineTextContent` / U+FFFC), which rendered as a literal `[OBJ]` box on the owner's Android 13
+ * tablet; ③ the faint bottom-left corner clock is gone; ④ `(N분 후 내비 화면으로 돌아갑니다)` is
+ * gone from line 3. The hint rows run a little tighter ([AOD_HINT_LINE_HEIGHT], [AOD_HINT_BOTTOM])
+ * so the now three-line hint stack still starts below the divider.
  */
 class MiniHudAodActivity : ComponentActivity() {
 
@@ -155,7 +160,6 @@ private val AodGuideGrey = Color(0xFFC8C8C8)
 private val AodYellow = Color(0xFFFACC15)
 private val AodDivider = Color(0xFF262626)
 private val AodDimClock = Color(0xB3FFFFFF)
-private val AodCornerClock = Color(0xFF6E6E6E)
 
 /** Custom 버전28: the subtle anti-burn-in drift — the route block steps ±8 dp once a minute. */
 private const val AOD_DRIFT_DP = 8
@@ -187,9 +191,11 @@ private const val AOD_GUIDE_BOTTOM = 0.1283f       // 154 / 1200
 private const val AOD_GUIDE_FRACTION = 0.017f      // 34 / 2000
 private const val AOD_GUIDE_LINE_HEIGHT = 0.029f   // 58 / 2000
 private const val AOD_HINT_FRACTION = 0.016f       // 32 / 2000
-private const val AOD_HINT_LINE_HEIGHT = 0.035f    // 70 / 2000
+// Custom 버전31: the hint block is now three rows (power, volume label, volume parenthetical) plus
+// the ↓ arrow, so its rows sit a little tighter and the block starts just below the divider.
+private const val AOD_HINT_LINE_HEIGHT = 0.030f    // 60 / 2000 (was 70 in v30)
 private const val AOD_HINT_RIGHT = 0.009f          // 18 / 2000
-private const val AOD_HINT_BOTTOM = 0.0817f        // 98 / 1200
+private const val AOD_HINT_BOTTOM = 0.070f         // 84 / 1200 (was 98 in v30)
 private const val AOD_HINT_ARROW_GAP = 0.0115f     // 23 / 2000
 private const val AOD_HINT_ROW2_END = 0.0485f      // 97 / 2000
 private const val AOD_HINT_DOWN_END = 0.016f       // 32 / 2000
@@ -199,9 +205,10 @@ private const val AOD_ARROW_DOWN_W = 0.014f        // 28 / 2000
 private const val AOD_ARROW_DOWN_H = 0.041f        // 82 / 2000
 private const val AOD_CAMERA_BOTTOM = 0.043f       // 51 / 1200
 private const val AOD_CAMERA_FRACTION = 0.016f     // 32 / 2000
-private const val AOD_CLOCK_START = 0.042f         // 84 / 2000
-private const val AOD_CLOCK_BOTTOM = 0.0417f       // 50 / 1200
-private const val AOD_CLOCK_FRACTION = 0.012f      // 24 / 2000
+
+/** Custom 버전31: the inline home icon on guide line 3 — a real vector Icon inside a Row. */
+private const val AOD_GUIDE_ICON_WIDTH = 1.05f     // icon width in font-size units (v30 placeholder)
+private const val AOD_GUIDE_ICON_GAP = 0.24f       // air either side of the icon, in font-size units
 
 @Composable
 private fun AodScreen(onExit: () -> Unit) {
@@ -213,12 +220,11 @@ private fun AodScreen(onExit: () -> Unit) {
         detailSeparator = stringResource(R.string.settings_hud_detail_separator),
         clockSeparator = stringResource(R.string.settings_hud_clock_separator),
     )
-    val autoMinutes by store.aodAutoMinutes.collectAsState()
     val guide = MiniHudContract.formatAodGuide(
         header = stringResource(R.string.settings_hud_aod_safe_drive),
         line1 = stringResource(R.string.settings_hud_aod_guide_1),
         line2 = stringResource(R.string.settings_hud_aod_guide_2),
-        line3 = stringResource(R.string.settings_hud_aod_guide_3, MiniHudContract.aodGuideMinutes(autoMinutes)),
+        line3 = stringResource(R.string.settings_hud_aod_guide_3),
         powerHint = stringResource(R.string.settings_hud_aod_button_power),
         volumeHint = stringResource(R.string.settings_hud_aod_button_volume),
         cameraNotice = stringResource(R.string.settings_hud_aod_camera_notice),
@@ -332,22 +338,33 @@ private fun AodScreen(onExit: () -> Unit) {
                 .background(AodDivider),
         )
 
-        // 4. Bottom-left: the three passenger guide lines.
+        // 4. Bottom-left: the three passenger guide lines. Line 3 has the home icon as a real
+        //    vector Icon inside a Row (Custom 버전31 — no inline placeholder character).
         Column(
             Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = widthDp * AOD_GUIDE_START, bottom = heightDp * AOD_GUIDE_BOTTOM),
         ) {
             guide.lines.forEach { line ->
-                AodGuideText(
-                    line = line,
-                    fontSize = widthDp.value * AOD_GUIDE_FRACTION,
-                    lineHeight = widthDp.value * AOD_GUIDE_LINE_HEIGHT,
-                )
+                if (line.iconAfter in 1 until line.text.length) {
+                    AodGuideIconRow(
+                        line = line,
+                        fontSize = widthDp.value * AOD_GUIDE_FRACTION,
+                        lineHeight = widthDp.value * AOD_GUIDE_LINE_HEIGHT,
+                    )
+                } else {
+                    AodGuideText(
+                        line = line,
+                        fontSize = widthDp.value * AOD_GUIDE_FRACTION,
+                        lineHeight = widthDp.value * AOD_GUIDE_LINE_HEIGHT,
+                    )
+                }
             }
         }
 
         // 5. Bottom-right: the physical button hints with yellow arrows at the tablet's edge.
+        //    Custom 버전31: the volume hint is two stacked right-aligned lines — `우측 아래 버튼 2개`
+        //    above the all-yellow `(볼륨 업·다운)`, right above the ↓ arrow.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -367,6 +384,14 @@ private fun AodScreen(onExit: () -> Unit) {
                 lineHeight = hintLineHeight,
                 modifier = Modifier.padding(end = widthDp * AOD_HINT_ROW2_END),
             )
+            guide.volumeHintParen?.let { paren ->
+                AodGuideText(
+                    line = paren,
+                    fontSize = hintSize,
+                    lineHeight = hintLineHeight,
+                    modifier = Modifier.padding(end = widthDp * AOD_HINT_ROW2_END),
+                )
+            }
             AodArrowDown(
                 Modifier
                     .padding(end = widthDp * AOD_HINT_DOWN_END)
@@ -388,20 +413,6 @@ private fun AodScreen(onExit: () -> Unit) {
                 .align(Alignment.BottomCenter)
                 .padding(bottom = heightDp * AOD_CAMERA_BOTTOM),
         )
-
-        // 7. Bottom-left corner: the tiny dimmed current clock.
-        Text(
-            text = clock,
-            color = AodCornerClock,
-            fontSize = (widthDp.value * AOD_CLOCK_FRACTION).sp,
-            lineHeight = (widthDp.value * AOD_CLOCK_FRACTION * AOD_ROW_LINE_HEIGHT).sp,
-            fontWeight = FontWeight.Normal,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = widthDp * AOD_CLOCK_START, bottom = heightDp * AOD_CLOCK_BOTTOM),
-        )
     }
 }
 
@@ -421,34 +432,59 @@ private fun AodHeader(text: String, fontSize: Float, modifier: Modifier = Modifi
     )
 }
 
-/** Custom 버전30: the inline slot character the home icon is drawn over inside guide line 3. */
-private const val AOD_HOME_ICON_SLOT = "\uFFFC"
+/**
+ * Custom 버전31: guide line 3 with the home icon in the middle — a plain Compose [Row] holding
+ * `3. 영상 시청 중 원치 않으시면 홈`, the crisp [MobileIcons.Home] vector and
+ * `아이콘을 누르세요`. The v30 inline placeholder (`InlineTextContent` / U+FFFC) rendered as a
+ * literal `[OBJ]` box on the owner's Android 13 tablet, so the line is split at
+ * [AodGuideLine.iconAfter] instead and no slot character exists anywhere.
+ */
+@Composable
+private fun AodGuideIconRow(line: AodGuideLine, fontSize: Float, lineHeight: Float) {
+    val at = line.iconAfter
+    if (at !in 1 until line.text.length) {
+        AodGuideText(line = line, fontSize = fontSize, lineHeight = lineHeight)
+        return
+    }
+    val rawBefore = line.text.substring(0, at)
+    val rawAfter = line.text.substring(at)
+    val before = rawBefore.trimEnd()
+    val after = rawAfter.trimStart()
+    val afterFrom = at + (rawAfter.length - after.length)
+    val iconGap = (fontSize * AOD_GUIDE_ICON_GAP).dp
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (before.isNotEmpty()) {
+            AodGuideText(aodGuideSlice(line, 0, before.length), fontSize, lineHeight)
+        }
+        Spacer(Modifier.width(iconGap))
+        Icon(
+            imageVector = MobileIcons.Home,
+            contentDescription = null,
+            tint = AodGuideGrey,
+            modifier = Modifier.size(
+                width = (fontSize * AOD_GUIDE_ICON_WIDTH).dp,
+                height = fontSize.dp,
+            ),
+        )
+        Spacer(Modifier.width(iconGap))
+        if (after.isNotEmpty()) {
+            AodGuideText(aodGuideSlice(line, afterFrom, line.text.length), fontSize, lineHeight)
+        }
+    }
+}
+
+/** Custom 버전31: the `from`..`to` part of a guide line, its yellow range shifted to match (if any). */
+private fun aodGuideSlice(line: AodGuideLine, from: Int, to: Int): AodGuideLine {
+    val text = line.text.substring(from, to)
+    if (line.yellowStart < 0) return AodGuideLine(text)
+    val start = (line.yellowStart - from).coerceIn(0, text.length)
+    val end = (line.yellowEnd - from).coerceIn(0, text.length)
+    return if (end > start) AodGuideLine(text, start, end) else AodGuideLine(text)
+}
 
 /** Custom 버전30: one guide line — soft white with the parenthetical range painted yellow. */
 @Composable
 private fun AodGuideText(line: AodGuideLine, fontSize: Float, lineHeight: Float, modifier: Modifier = Modifier) {
-    val hasHomeIcon = line.iconAfter in 0..line.text.length
-    val inlineContent = if (hasHomeIcon) {
-        mapOf(
-            AOD_HOME_ICON_SLOT to InlineTextContent(
-                Placeholder(
-                    width = (fontSize * 1.05f).sp,
-                    height = fontSize.sp,
-                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter,
-                ),
-            ) {
-                // The same home glyph as the bottom tab bar's Home tab, in the guide's soft white.
-                Icon(
-                    imageVector = MobileIcons.Home,
-                    contentDescription = null,
-                    tint = AodGuideGrey,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            },
-        )
-    } else {
-        emptyMap()
-    }
     Text(
         text = aodGuideAnnotated(line),
         color = AodGuideGrey,
@@ -457,25 +493,14 @@ private fun AodGuideText(line: AodGuideLine, fontSize: Float, lineHeight: Float,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         softWrap = false,
-        inlineContent = inlineContent,
         modifier = modifier,
     )
 }
 
 private fun aodGuideAnnotated(line: AodGuideLine): AnnotatedString = buildAnnotatedString {
-    // The home icon sits right after `홈`: the placeholder expands the line by one character, so the
-    // yellow range after it shifts by one as well.
-    val iconAt = if (line.iconAfter in 0..line.text.length) line.iconAfter else -1
-    if (iconAt >= 0) {
-        append(line.text.substring(0, iconAt))
-        append(AOD_HOME_ICON_SLOT)
-        append(line.text.substring(iconAt))
-    } else {
-        append(line.text)
-    }
-    val shift = if (iconAt >= 0 && line.yellowStart >= iconAt) 1 else 0
+    append(line.text)
     if (line.yellowStart >= 0 && line.yellowEnd > line.yellowStart && line.yellowEnd <= line.text.length) {
-        addStyle(SpanStyle(color = AodYellow), line.yellowStart + shift, line.yellowEnd + shift)
+        addStyle(SpanStyle(color = AodYellow), line.yellowStart, line.yellowEnd)
     }
 }
 

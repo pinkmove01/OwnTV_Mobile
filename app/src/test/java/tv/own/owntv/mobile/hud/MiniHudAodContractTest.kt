@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Custom 버전28: the fullscreen AOD navi screen's contract — three big rows from the DroidPod v8
@@ -13,7 +14,11 @@ import org.junit.Test
  * back — a playing/buffering engine or an open player screen stops it however long the wait, and
  * the idle timer starts its full window over the moment playback ends.
  * Custom 버전30: the passenger guide — header, three numbered lines, physical button hints and the
- * camera notice — with every parenthetical yellow and the return minutes following 자동 AOD 전환.
+ * camera notice — with every parenthetical yellow.
+ * Custom 버전31: four polishes on the real tablet photo — the volume hint is stacked as
+ * `우측 아래 버튼 2개` above an all-yellow `(볼륨 업·다운)` line, guide line 3 drops its
+ * return-minutes parenthetical and splits around a real Compose Row home icon (no U+FFFC /
+ * InlineTextContent placeholder), and the faint bottom-left corner clock is gone.
  */
 class MiniHudAodContractTest {
 
@@ -277,72 +282,88 @@ class MiniHudAodContractTest {
         assertEquals(30_000L, MiniHudContract.aodIdleMs(playbackEnd + 30_000L, anchor, playbackActive = false))
     }
 
-    // --- Custom 버전30: the passenger guide, physical button hints and camera notice ----------
+    // --- Custom 버전30/31: the passenger guide, physical button hints and camera notice ----------
 
     private fun guide(
-        autoMinutes: Int = 2,
-        line3Template: String = "3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 (%1\$d분 후 내비 화면으로 돌아갑니다)",
+        line3: String = "3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요",
         homeWord: String = "홈",
+        volumeHint: String = "우측 아래 버튼 2개 (볼륨 업·다운)",
     ): AodGuide = MiniHudContract.formatAodGuide(
         header = "안전운전 하겠습니다.",
         line1 = "1. 화면을 터치하면 바로 피클티비가 열립니다.",
         line2 = "2. 원하시는 영상 맘편히 사용하세요. (무료)",
-        line3 = String.format(line3Template, MiniHudContract.aodGuideMinutes(autoMinutes)),
+        line3 = line3,
         powerHint = "우측 측면 버튼 (전원)",
-        volumeHint = "우측 아래 버튼 2개 (볼륨 업·다운)",
-        cameraNotice = "카메라는 스티커로 가렸습니다. 만지지 마세요^^",
+        volumeHint = volumeHint,
+        cameraNotice = "카메라는 스티커로 가렸습니다.",
         homeWord = homeWord,
     )
 
     private fun AodGuideLine.yellowText(): String =
         if (yellowStart >= 0 && yellowEnd > yellowStart) text.substring(yellowStart, yellowEnd) else ""
 
-    /** What the AOD screen draws for this line: the home icon is inserted at [AodGuideLine.iconAfter]. */
+    /** What the AOD screen draws for this line: the home icon is drawn at [AodGuideLine.iconAfter]. */
     private fun AodGuideLine.renderedText(): String =
         if (iconAfter in 0..text.length) text.substring(0, iconAfter) + "⌂" + text.substring(iconAfter) else text
 
+    private fun AodGuide.allText(): List<String> =
+        lines.map { it.text } + listOfNotNull(powerHint.text, volumeHint.text, volumeHintParen?.text, cameraNotice)
+
     @Test
-    fun `the v30 guide carries the exact passenger-facing wording`() {
-        val g = guide(autoMinutes = 2)
+    fun `the v31 guide carries the exact passenger-facing wording`() {
+        val g = guide()
         assertEquals("안전운전 하겠습니다.", g.header)
         assertFalse(g.header.contains("태블릿 사용법"))
         assertEquals(
             listOf(
                 "1. 화면을 터치하면 바로 피클티비가 열립니다.",
                 "2. 원하시는 영상 맘편히 사용하세요. (무료)",
-                "3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 (2분 후 내비 화면으로 돌아갑니다)",
+                "3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요",
             ),
             g.lines.map { it.text },
         )
         assertEquals("우측 측면 버튼 (전원)", g.powerHint.text)
-        assertEquals("우측 아래 버튼 2개 (볼륨 업·다운)", g.volumeHint.text)
-        assertEquals("카메라는 스티커로 가렸습니다. 만지지 마세요^^", g.cameraNotice)
+        assertEquals("우측 아래 버튼 2개", g.volumeHint.text)
+        assertEquals("(볼륨 업·다운)", g.volumeHintParen!!.text)
+        assertEquals("카메라는 스티커로 가렸습니다.", g.cameraNotice)
+        assertFalse(g.cameraNotice.contains("만지지 마세요"))
     }
 
     @Test
-    fun `line 3 puts the home icon inline right after 홈 and nowhere else`() {
-        val g = guide(autoMinutes = 2)
+    fun `line 3 drops the return-minutes suffix and has no yellow or placeholder character`() {
+        val line3 = guide().lines[2]
+        assertFalse(line3.text.contains("내비 화면으로 돌아갑니다"))
+        assertFalse(line3.text.contains("분 후"))
+        assertFalse(line3.text.contains("("))
+        assertFalse(line3.text.contains(")"))
+        // No yellow on line 3 at all — the whole line is soft white.
+        assertEquals(-1, line3.yellowStart)
+        assertEquals(-1, line3.yellowEnd)
+        assertEquals("", line3.yellowText())
+        // The v30 inline slot character must not appear anywhere in the guide.
+        val g = guide()
+        for (text in g.allText() + g.header) {
+            assertFalse(text.contains('\uFFFC'))
+        }
+    }
+
+    @Test
+    fun `line 3 splits at the home icon right after 홈 and nowhere else`() {
+        val g = guide()
         val line3 = g.lines[2]
-        assertTrue(line3.iconAfter in 1..line3.text.length - 1)
+        assertTrue(line3.iconAfter in 1 until line3.text.length)
         assertEquals("홈", line3.text.substring(line3.iconAfter - 1, line3.iconAfter))
-        assertTrue(line3.text.substring(0, line3.iconAfter).endsWith("원치 않으시면 홈"))
-        assertTrue(line3.text.substring(line3.iconAfter).startsWith(" 아이콘을 누르세요 "))
+        assertEquals("3. 영상 시청 중 원치 않으시면 홈", line3.text.substring(0, line3.iconAfter))
+        assertEquals(" 아이콘을 누르세요", line3.text.substring(line3.iconAfter))
         assertEquals(
-            "3. 영상 시청 중 원치 않으시면 홈⌂ 아이콘을 누르세요 (2분 후 내비 화면으로 돌아갑니다)",
+            "3. 영상 시청 중 원치 않으시면 홈⌂ 아이콘을 누르세요",
             line3.renderedText(),
         )
-        // Only line 3 carries the icon; line 1, line 2 and the button hints never do.
+        // Only line 3 carries the icon; line 1, line 2 and the hints never do.
         assertEquals(-1, g.lines[0].iconAfter)
         assertEquals(-1, g.lines[1].iconAfter)
         assertEquals(-1, g.powerHint.iconAfter)
-        assertEquals(-1, g.volumeHint.iconAfter)
-        // The icon sits before the yellow parenthetical, so the yellow range is untouched by it.
-        assertTrue(line3.yellowStart > line3.iconAfter)
-        assertEquals("(2분 후 내비 화면으로 돌아갑니다)", line3.yellowText())
-        // The icon does not count inside the text's own indices: the yellow range is still in-bounds.
-        assertTrue(line3.yellowEnd <= line3.text.length)
-        assertEquals('(', line3.text[line3.yellowStart])
-        assertEquals(')', line3.text[line3.yellowEnd - 1])
+        // (volume hint fields are checked in the volume-hint test below)
     }
 
     @Test
@@ -354,8 +375,32 @@ class MiniHudAodContractTest {
     }
 
     @Test
+    fun `volume hint is stacked as the label then the all-yellow parenthetical`() {
+        val g = guide()
+        val paren = g.volumeHintParen!!
+        assertEquals("우측 아래 버튼 2개", g.volumeHint.text)
+        assertEquals(-1, g.volumeHint.yellowStart)
+        assertEquals(-1, g.volumeHint.yellowEnd)
+        assertEquals(-1, g.volumeHint.iconAfter)
+        assertEquals("(볼륨 업·다운)", paren.text)
+        // The whole parenthetical line is yellow, parentheses included.
+        assertEquals(0, paren.yellowStart)
+        assertEquals(paren.text.length, paren.yellowEnd)
+        assertEquals("(볼륨 업·다운)", paren.yellowText())
+        assertEquals('(', paren.text.first())
+        assertEquals(')', paren.text.last())
+        assertEquals(-1, paren.iconAfter)
+        // The label and the parenthetical are the one original hint line, cut at the '('.
+        assertEquals("우측 아래 버튼 2개 (볼륨 업·다운)", g.volumeHint.text + " " + paren.text)
+        // Without a parenthetical there is no second line to draw.
+        val bare = guide(volumeHint = "우측 아래 버튼 2개")
+        assertEquals("우측 아래 버튼 2개", bare.volumeHint.text)
+        assertEquals(null, bare.volumeHintParen)
+    }
+
+    @Test
     fun `yellow strictly wraps each parenthetical including its parentheses`() {
-        val g = guide(autoMinutes = 2)
+        val g = guide()
         // Line 1 has no parenthetical → no yellow at all.
         assertEquals(-1, g.lines[0].yellowStart)
         assertEquals(-1, g.lines[0].yellowEnd)
@@ -365,23 +410,23 @@ class MiniHudAodContractTest {
         assertEquals("2. 원하시는 영상 맘편히 사용하세요. ", g.lines[1].text.substring(0, g.lines[1].yellowStart))
         assertEquals(g.lines[1].text.length, g.lines[1].yellowEnd)
 
-        assertEquals("(2분 후 내비 화면으로 돌아갑니다)", g.lines[2].yellowText())
-        assertEquals("3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 ", g.lines[2].text.substring(0, g.lines[2].yellowStart))
-        assertEquals(g.lines[2].text.length, g.lines[2].yellowEnd)
+        // v31: line 3 has no parenthetical any more.
+        assertEquals("", g.lines[2].yellowText())
+        assertEquals(-1, g.lines[2].yellowStart)
 
         assertEquals("(전원)", g.powerHint.yellowText())
         assertEquals("우측 측면 버튼 ", g.powerHint.text.substring(0, g.powerHint.yellowStart))
         assertEquals(g.powerHint.text.length, g.powerHint.yellowEnd)
 
-        assertEquals("(볼륨 업·다운)", g.volumeHint.yellowText())
-        assertEquals("우측 아래 버튼 2개 ", g.volumeHint.text.substring(0, g.volumeHint.yellowStart))
-        assertEquals(g.volumeHint.text.length, g.volumeHint.yellowEnd)
-
-        // Every yellow range stays inside its line and starts on `(` and ends on `)`.
-        for (line in g.lines + listOf(g.powerHint, g.volumeHint)) {
+        // Every yellow range stays inside its line.
+        for (line in g.lines + listOfNotNull(g.powerHint, g.volumeHint, g.volumeHintParen)) {
             if (line.yellowStart >= 0) {
                 assertTrue(line.yellowEnd > line.yellowStart)
                 assertTrue(line.yellowEnd <= line.text.length)
+            }
+        }
+        for (line in g.lines + g.powerHint) {
+            if (line.yellowStart >= 0) {
                 assertEquals('(', line.text[line.yellowStart])
                 assertEquals(')', line.text[line.yellowEnd - 1])
             }
@@ -400,35 +445,29 @@ class MiniHudAodContractTest {
     }
 
     @Test
-    fun `guide minutes follow the configured auto AOD minutes and fall back to 2 when off`() {
-        assertEquals(2, MiniHudContract.AOD_GUIDE_FALLBACK_MINUTES)
-        assertEquals(2, MiniHudContract.aodGuideMinutes(0))
-        assertEquals(2, MiniHudContract.aodGuideMinutes(-1))
-        assertEquals(1, MiniHudContract.aodGuideMinutes(1))
-        assertEquals(2, MiniHudContract.aodGuideMinutes(2))
-        assertEquals(3, MiniHudContract.aodGuideMinutes(3))
-        assertEquals(5, MiniHudContract.aodGuideMinutes(5))
-        // Every configured choice maps onto the same number the AOD screen promises the passenger.
-        for (choice in MiniHudContract.AOD_AUTO_MINUTE_CHOICES) {
-            val shown = MiniHudContract.aodGuideMinutes(choice)
-            if (choice > 0) assertEquals(choice, shown) else assertEquals(2, shown)
-        }
-    }
-
-    @Test
-    fun `when off the guide still shows the 2 minute sample but follows a picked setting`() {
-        val off = guide(autoMinutes = 0)
-        assertEquals("3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 (2분 후 내비 화면으로 돌아갑니다)", off.lines[2].text)
-        assertEquals("(2분 후 내비 화면으로 돌아갑니다)", off.lines[2].yellowText())
-
-        val defaultThree = guide(autoMinutes = MiniHudContract.AOD_AUTO_DEFAULT_MINUTES)
-        assertEquals("3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 (3분 후 내비 화면으로 돌아갑니다)", defaultThree.lines[2].text)
-        assertEquals("(3분 후 내비 화면으로 돌아갑니다)", defaultThree.lines[2].yellowText())
-
-        val five = guide(autoMinutes = 5)
-        assertEquals("(5분 후 내비 화면으로 돌아갑니다)", five.lines[2].yellowText())
-        assertEquals("3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 ", five.lines[2].text.substring(0, five.lines[2].yellowStart))
-        // The home icon stays right after 홈 whatever the minutes are.
-        assertEquals("3. 영상 시청 중 원치 않으시면 홈⌂ 아이콘을 누르세요 (5분 후 내비 화면으로 돌아갑니다)", five.lines[2].renderedText())
+    fun `the AOD activity uses a real Row home icon and has no placeholder or corner clock`() {
+        val source = File("src/main/java/tv/own/owntv/mobile/hud/MiniHudAodActivity.kt")
+        assertTrue("expected to run from the app module, cwd=${File(".").absolutePath}", source.isFile)
+        // Comments explain the old v30 approach; only the compiled code is checked.
+        val code = source.readText()
+            .replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(Regex("//.*"), "")
+        // v31: no inline placeholder character (it rendered as a literal [OBJ] box on the tablet).
+        assertFalse(code.contains("InlineTextContent"))
+        assertFalse(code.contains("Placeholder"))
+        assertFalse(code.contains("uFFFC", ignoreCase = true))
+        assertFalse(code.contains("\uFFFC"))
+        // v31: the faint bottom-left corner clock is gone; the centre idle clock stays.
+        assertFalse(code.contains("AodCornerClock"))
+        assertFalse(code.contains("AOD_CLOCK_START"))
+        assertFalse(code.contains("AOD_CLOCK_BOTTOM"))
+        assertFalse(code.contains("AOD_CLOCK_FRACTION"))
+        assertTrue(code.contains("formatAodClock"))
+        // v31: line 3 carries no return-minutes suffix, and the volume hint is two Texts.
+        assertFalse(code.contains("aodGuideMinutes"))
+        assertFalse(code.contains("내비 화면으로 돌아갑니다"))
+        assertFalse(code.contains("만지지 마세요"))
+        assertTrue(code.contains("MobileIcons.Home"))
+        assertTrue(code.contains("volumeHintParen"))
     }
 }

@@ -125,14 +125,16 @@
 
     <!-- Custom 버전30: the AOD screen's passenger guide, the physical button hints and the camera
          sticker notice. Everything inside `(...)` is painted yellow (#FACC15) on screen; the rest is
-         soft white. Korean-only on purpose. -->
+         soft white. Korean-only on purpose.
+         Custom 버전31: guide line 3 no longer shows a return-minutes suffix, and the volume hint's
+         parenthetical is drawn on its own yellow line under `우측 아래 버튼 2개`. -->
     <string name="settings_hud_aod_safe_drive" tools:ignore="MissingTranslation">안전운전 하겠습니다.</string>
     <string name="settings_hud_aod_guide_1" tools:ignore="MissingTranslation">1. 화면을 터치하면 바로 피클티비가 열립니다.</string>
     <string name="settings_hud_aod_guide_2" tools:ignore="MissingTranslation">2. 원하시는 영상 맘편히 사용하세요. (무료)</string>
-    <string name="settings_hud_aod_guide_3" tools:ignore="MissingTranslation">3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요 (%1$d분 후 내비 화면으로 돌아갑니다)</string>
+    <string name="settings_hud_aod_guide_3" tools:ignore="MissingTranslation">3. 영상 시청 중 원치 않으시면 홈 아이콘을 누르세요</string>
     <!-- The word the inline home icon sits right after (the same word as the bottom bar's Home tab). -->
     <string name="settings_hud_aod_guide_home_word" tools:ignore="MissingTranslation">홈</string>
     <string name="settings_hud_aod_button_power" tools:ignore="MissingTranslation">우측 측면 버튼 (전원)</string>
     <string name="settings_hud_aod_button_volume" tools:ignore="MissingTranslation">우측 아래 버튼 2개 (볼륨 업·다운)</string>
-    <string name="settings_hud_aod_camera_notice" tools:ignore="MissingTranslation">카메라는 스티커로 가렸습니다. 만지지 마세요^^</string>
+    <string name="settings_hud_aod_camera_notice" tools:ignore="MissingTranslation">카메라는 스티커로 가렸습니다.</string>
 </resources>
