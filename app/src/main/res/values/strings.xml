@@ -104,11 +104,11 @@
     <string name="settings_hud_server_auto" tools:ignore="MissingTranslation">자동 감지된 주소: %1$s (Wi-Fi 게이트웨이 = 공폰 핫스팟)</string>
     <string name="settings_hud_server_auto_none" tools:ignore="MissingTranslation">지금은 Wi-Fi 게이트웨이를 찾지 못했습니다. 공폰 핫스팟에 연결되면 자동으로 잡힙니다.</string>
     <string name="settings_hud_permission_missing" tools:ignore="MissingTranslation">‘다른 앱 위에 표시’ 권한이 없어 HUD가 뜨지 않습니다. 위 스위치를 켜면 권한 화면으로 안내합니다.</string>
-    <string name="settings_hud_eta_suffix" tools:ignore="MissingTranslation"> 도착</string>
+    <string name="settings_hud_eta_suffix" tools:ignore="MissingTranslation">" 도착"</string>
     <string name="settings_hud_min_suffix" tools:ignore="MissingTranslation">분</string>
     <string name="settings_hud_kmh_suffix" tools:ignore="MissingTranslation">km/h</string>
-    <string name="settings_hud_detail_separator" tools:ignore="MissingTranslation"> · </string>
-    <string name="settings_hud_clock_separator" tools:ignore="MissingTranslation"> | </string>
+    <string name="settings_hud_detail_separator" tools:ignore="MissingTranslation">" · "</string>
+    <string name="settings_hud_clock_separator" tools:ignore="MissingTranslation">" | "</string>
     <string name="settings_hud_channel_name" tools:ignore="MissingTranslation">미니 HUD</string>
     <string name="settings_hud_notification_title" tools:ignore="MissingTranslation">미니 HUD 표시 중</string>
     <string name="settings_hud_notification_text" tools:ignore="MissingTranslation">화면 오른쪽 위에 시계와 운행 정보를 표시합니다.</string>
