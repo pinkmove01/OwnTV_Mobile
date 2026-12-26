@@ -35,9 +35,11 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -189,17 +191,28 @@ open class MainActivity : FragmentActivity() {
         lifecycleScope.launch { settings.backgroundPlayback.collect { backgroundPlayback = it } }
         lifecycleScope.launch { settings.audioOnScreenOff.collect { audioOnScreenOff = it } }
         keepScreenOnWhileThereIsAPicture()
-        // Custom 버전28: 일정 시간 조작 없을 때 자동 AOD 전환 (default 꺼짐). The setting is read every
+        // Custom 버전28–29: 일정 시간 조작 없을 때 자동 AOD 전환 (기본 3분). The setting is read every
         // tick, so turning it on or off in 미니 HUD 설정 applies without restarting the app.
+        // Custom 버전29: 재생 중에는 절대 넘어가지 않는다 — an open player screen or an engine that is
+        // playing/buffering holds the idle timer at zero, and the anchor moves on every tick spent
+        // playing (and the moment playback ends), so returning from a film starts the full idle
+        // window again.
         lastUserInteractionMs = System.currentTimeMillis()
+        val aodPlayback = aodPlaybackActive().stateIn(lifecycleScope, SharingStarted.Eagerly, false)
+        lifecycleScope.launch {
+            aodPlayback.collect { lastUserInteractionMs = System.currentTimeMillis() }
+        }
         lifecycleScope.launch {
             val aodStore = tv.own.owntv.mobile.hud.MiniHudStore.get(this@MainActivity)
             while (isActive) {
                 kotlinx.coroutines.delay(AOD_IDLE_CHECK_MS)
                 if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) continue
-                val idle = System.currentTimeMillis() - lastUserInteractionMs
-                if (tv.own.owntv.mobile.hud.MiniHudContract.shouldEnterAod(aodStore.aodAutoMinutes.value, idle)) {
-                    lastUserInteractionMs = System.currentTimeMillis()
+                val now = System.currentTimeMillis()
+                val playing = aodPlayback.value
+                lastUserInteractionMs = tv.own.owntv.mobile.hud.MiniHudContract.nextAodIdleAnchor(lastUserInteractionMs, now, playing)
+                val idle = tv.own.owntv.mobile.hud.MiniHudContract.aodIdleMs(now, lastUserInteractionMs, playing)
+                if (tv.own.owntv.mobile.hud.MiniHudContract.shouldEnterAod(aodStore.aodAutoMinutes.value, idle, playing)) {
+                    lastUserInteractionMs = now
                     runCatching {
                         startActivity(Intent(this@MainActivity, tv.own.owntv.mobile.hud.MiniHudAodActivity::class.java))
                     }
@@ -472,6 +485,33 @@ open class MainActivity : FragmentActivity() {
     override fun onUserInteraction() {
         lastUserInteractionMs = System.currentTimeMillis()
         super.onUserInteraction()
+    }
+
+    /**
+     * Custom 버전29: true while something is playing or a player screen is open — the auto-AOD
+     * monitor holds the idle timer at zero for as long as this stays true.
+     *
+     * Both engines the app owns are watched: mpv ([tuner.player], which is also the VOD engine — one
+     * shared mpv) for films, episodes, recordings, local files and radio, and the live ExoPlayer
+     * ([tuner.exoEngine]) for live channels and the live preview in the channel list. Buffering counts
+     * as playing, the same rule [keepScreenOnWhileThereIsAPicture] uses. The player screens come from
+     * [pip.playerOnScreen] (the full screen video player, Multiview grid included) and
+     * [tv.own.owntv.mobile.hud.AodIdleGuard.audioPlayerOnScreen] (the Audio Player).
+     */
+    private fun aodPlaybackActive(): kotlinx.coroutines.flow.Flow<Boolean> {
+        val mpvBusy = combine(tuner.player.isPlaying, tuner.player.buffering) { playing, buffering -> playing || buffering }
+        val exoBusy = combine(tuner.exoEngine.isPlaying, tuner.exoEngine.buffering) { playing, buffering -> playing || buffering }
+        return combine(
+            mpvBusy,
+            exoBusy,
+            pip.playerOnScreen,
+            tv.own.owntv.mobile.hud.AodIdleGuard.audioPlayerOnScreen,
+        ) { mpv, exo, videoPlayerOnScreen, audioPlayerOnScreen ->
+            tv.own.owntv.mobile.hud.MiniHudContract.isAodPlaybackActive(
+                playerScreenVisible = videoPlayerOnScreen || audioPlayerOnScreen,
+                enginePlaying = mpv || exo,
+            )
+        }.distinctUntilChanged()
     }
 
     override fun onStart() {

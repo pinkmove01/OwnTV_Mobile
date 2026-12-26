@@ -169,7 +169,7 @@ fun SettingsHudPage(modifier: Modifier = Modifier) {
         }
     }
 
-    // Custom 버전28: 꺼짐 / 1분 / 3분 / 5분 for the auto AOD switch.
+    // Custom 버전28–29: 꺼짐 / 1분 / 2분 / 3분 / 5분 for the auto AOD switch.
     if (showAodSheet) {
         MobileBottomSheet(
             onDismissRequest = { showAodSheet = false },
@@ -189,7 +189,7 @@ fun SettingsHudPage(modifier: Modifier = Modifier) {
     }
 }
 
-/** `꺼짐`, `1분`, `3분`, `5분` — the label of one 자동 AOD 전환 choice. */
+/** `꺼짐`, `1분`, `2분`, `3분`, `5분` — the label of one 자동 AOD 전환 choice. */
 @Composable
 private fun aodAutoLabel(minutes: Int): String =
     if (minutes <= 0) stringResource(R.string.settings_hud_aod_auto_off)

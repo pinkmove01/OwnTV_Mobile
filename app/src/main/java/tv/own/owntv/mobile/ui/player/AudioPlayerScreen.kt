@@ -74,6 +74,12 @@ internal fun AudioPlayerScreen(player: OwnTVPlayer, onMinimize: () -> Unit, onCl
     LaunchedEffect(activity) {
         activity?.let { it.requestedOrientation = ScreenOrientation.player(it, turned = false) }
     }
+    // Custom 버전29: an open player screen holds the auto-AOD back — music paused on this screen
+    // must not drop into the black navi AOD while nobody touches it.
+    DisposableEffect(Unit) {
+        tv.own.owntv.mobile.hud.AodIdleGuard.setAudioPlayerOnScreen(true)
+        onDispose { tv.own.owntv.mobile.hud.AodIdleGuard.setAudioPlayerOnScreen(false) }
+    }
     val meta by player.currentMeta.collectAsStateWithLifecycle()
     val queue by player.audioQueue.collectAsStateWithLifecycle()
     val shuffle by player.audioShuffle.collectAsStateWithLifecycle()

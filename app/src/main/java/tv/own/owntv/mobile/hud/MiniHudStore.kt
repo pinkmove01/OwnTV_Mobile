@@ -30,8 +30,10 @@ class MiniHudStore private constructor(context: Context) {
     val serverHost: StateFlow<String> = _serverHost.asStateFlow()
 
     /**
-     * Custom 버전28: `일정 시간 조작 없을 때 자동 AOD 전환` in minutes — one of
-     * [MiniHudContract.AOD_AUTO_MINUTE_CHOICES] (`꺼짐 / 1분 / 3분 / 5분`), default 0 (꺼짐).
+     * Custom 버전28–29: `일정 시간 조작 없을 때 자동 AOD 전환` in minutes — one of
+     * [MiniHudContract.AOD_AUTO_MINUTE_CHOICES] (`꺼짐 / 1분 / 2분 / 3분 / 5분`). A value already
+     * saved (v28 stored it only when the user picked one, 꺼짐 included) is kept; with nothing saved
+     * yet the default is 3분 ([MiniHudContract.AOD_AUTO_DEFAULT_MINUTES]).
      */
     private val _aodAutoMinutes = MutableStateFlow(sanitizeAodMinutes(prefs.getInt(KEY_AOD_AUTO_MINUTES, MiniHudContract.AOD_AUTO_DEFAULT_MINUTES)))
     val aodAutoMinutes: StateFlow<Int> = _aodAutoMinutes.asStateFlow()

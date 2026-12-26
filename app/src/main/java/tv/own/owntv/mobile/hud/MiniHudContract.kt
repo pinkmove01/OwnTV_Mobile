@@ -310,11 +310,18 @@ object MiniHudContract {
      */
     const val AOD_WINDOW_BRIGHTNESS = 0.08f
 
-    /** The 자동 AOD 전환 choices, in minutes: `꺼짐 / 1분 / 3분 / 5분`. 0 means off (the default). */
-    val AOD_AUTO_MINUTE_CHOICES = listOf(0, 1, 3, 5)
+    /**
+     * Custom 버전29: the 자동 AOD 전환 choices, in minutes: `꺼짐 / 1분 / 2분 / 3분 / 5분`. 0 means off.
+     * `2분` was added for the owner's "목록에서 2~3분 가만히 있을 때" — the default is 3 minutes.
+     */
+    val AOD_AUTO_MINUTE_CHOICES = listOf(0, 1, 2, 3, 5)
 
-    /** Default 자동 AOD 전환 = 꺼짐 — nothing interrupts a film by accident. */
-    const val AOD_AUTO_DEFAULT_MINUTES = 0
+    /**
+     * Default 자동 AOD 전환 = 3분 — with the playback guard below, a listed screen turns into the
+     * black navi AOD after three quiet minutes while a film or channel keeps playing untouched.
+     * A value the owner already stored (including an explicit 꺼짐) is kept as it is.
+     */
+    const val AOD_AUTO_DEFAULT_MINUTES = 3
 
     /**
      * Custom 버전28: `일정 시간 조작 없을 때 자동 AOD 전환` in milliseconds. Any non-positive value
@@ -322,11 +329,43 @@ object MiniHudContract {
      */
     fun aodAutoTimeoutMs(minutes: Int): Long = if (minutes <= 0) 0L else minutes.toLong() * 60_000L
 
-    /** True when the idle monitor should open the AOD screen: the option is on and [idleMs] elapsed. */
-    fun shouldEnterAod(autoMinutes: Int, idleMs: Long): Boolean {
+    /**
+     * Custom 버전29: whether playback holds the auto-AOD back. A player screen that is open (the full
+     * screen video player, Audio Player or Multiview) or an engine that is playing or buffering (a
+     * live channel, a preview, a film, a recording, a local file or music) means the passenger is
+     * watching something, so the screen must stay as it is however long nobody touches it.
+     */
+    fun isAodPlaybackActive(
+        playerScreenVisible: Boolean,
+        enginePlaying: Boolean,
+        engineBuffering: Boolean = false,
+    ): Boolean = playerScreenVisible || enginePlaying || engineBuffering
+
+    /**
+     * Custom 버전29: true when the idle monitor should open the AOD screen — the option is on,
+     * [idleMs] elapsed and nothing is playing ([playbackActive]). Playback always wins: a film left
+     * running for hours never drops into AOD.
+     */
+    fun shouldEnterAod(autoMinutes: Int, idleMs: Long, playbackActive: Boolean = false): Boolean {
+        if (playbackActive) return false
         val timeout = aodAutoTimeoutMs(autoMinutes)
         return timeout > 0L && idleMs >= timeout
     }
+
+    /**
+     * Custom 버전29: idle time since the last touch, key, or end of playback. While [playbackActive]
+     * the clock reads zero, so the full idle window starts over once playback ends.
+     */
+    fun aodIdleMs(nowMs: Long, lastInteractionMs: Long, playbackActive: Boolean): Long =
+        if (playbackActive) 0L else (nowMs - lastInteractionMs).coerceAtLeast(0L)
+
+    /**
+     * Custom 버전29: the next anchor the idle timer counts from. Every tick spent with [playbackActive]
+     * moves the anchor to now, so returning from a movie gives the passenger the whole idle window
+     * again (a film that ran for two hours is not followed by an AOD a second after it ends).
+     */
+    fun nextAodIdleAnchor(lastInteractionMs: Long, nowMs: Long, playbackActive: Boolean): Long =
+        if (playbackActive) nowMs else lastInteractionMs
 
     /**
      * Custom 버전28: the AOD screen's rows — the same DroidPod v8 facts and colour convention as
